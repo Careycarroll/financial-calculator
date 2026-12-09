@@ -59,6 +59,7 @@ function ensureModalDOM() {
           <div class="asset-modal-title-row">
             <h3 id="asset-modal-title">Select Asset / Benchmark</h3>
             <span class="asset-modal-target-badge" id="asset-modal-badge">Target Asset</span>
+            <span class="asset-modal-freshness-badge" title="Latest date in built-in Stooq historical dataset">Built-in Data: as of 2026-11-11</span>
           </div>
           <button type="button" class="modal-close-btn" id="btn-close-asset-modal" aria-label="Close modal">✕</button>
         </div>
@@ -123,6 +124,13 @@ function ensureModalDOM() {
           <div class="dropzone-progress hidden" id="asset-modal-dropzone-progress">
             <div class="dropzone-progress-bar" id="asset-modal-dropzone-progress-bar"></div>
             <span class="dropzone-progress-text" id="asset-modal-dropzone-progress-text">Importing files...</span>
+          </div>
+          <div class="asset-modal-source-hint" style="margin-top:0.55rem; font-size:0.75rem; color:#94a3b8; text-align:center;">
+            Need fresher or custom tickers? Download daily CSV/TXT from
+            <a href="https://stooq.com/" target="_blank" rel="noopener noreferrer" style="color:#38bdf8; text-decoration:underline;">Stooq</a>
+            or
+            <a href="https://finance.yahoo.com/" target="_blank" rel="noopener noreferrer" style="color:#38bdf8; text-decoration:underline;">Yahoo Finance</a>
+            and drop them above.
           </div>
         </div>
       </div>
