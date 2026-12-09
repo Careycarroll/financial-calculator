@@ -623,3 +623,14 @@
 .corr-pill-remove:hover {
   color: #f87171;
 }
+
+.asset-modal-freshness-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #2dd4bf;
+  background: rgba(45, 212, 191, 0.12);
+  border: 1px solid rgba(45, 212, 191, 0.25);
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
