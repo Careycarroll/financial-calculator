@@ -120,6 +120,72 @@ export const SUB_CATEGORIES_BY_ASSET_CLASS = {
 };
 
 /**
+ * Static style/factor and related industries metadata for common preset tickers.
+ */
+export const FUND_STYLE_INDUSTRY_MAP = {
+  VOO:   { styleFactor: 'Blend', industries: ['Broad Market (Tech-Tilted)', 'Financials', 'Healthcare'] },
+  SPY:   { styleFactor: 'Blend', industries: ['Broad Market (Tech-Tilted)', 'Financials', 'Healthcare'] },
+  IVV:   { styleFactor: 'Blend', industries: ['Broad Market (Tech-Tilted)', 'Financials', 'Healthcare'] },
+  SPLG:  { styleFactor: 'Blend', industries: ['Broad Market (Tech-Tilted)', 'Financials', 'Healthcare'] },
+  VTI:   { styleFactor: 'Blend', industries: ['Total US Market', 'Technology', 'Financials'] },
+  ITOT:  { styleFactor: 'Blend', industries: ['Total US Market', 'Technology', 'Financials'] },
+  VFIAX: { styleFactor: 'Blend', industries: ['Broad Market (Tech-Tilted)', 'Financials', 'Healthcare'] },
+  VTSAX: { styleFactor: 'Blend', industries: ['Total US Market', 'Technology', 'Financials'] },
+  FXAIX: { styleFactor: 'Blend', industries: ['Broad Market (Tech-Tilted)', 'Financials', 'Healthcare'] },
+  FZROX: { styleFactor: 'Blend', industries: ['Total US Market', 'Technology', 'Financials'] },
+  SWPPX: { styleFactor: 'Blend', industries: ['Broad Market (Tech-Tilted)', 'Financials', 'Healthcare'] },
+  SWTSX: { styleFactor: 'Blend', industries: ['Total US Market', 'Technology', 'Financials'] },
+  QQQ:   { styleFactor: 'Growth / Momentum', industries: ['Technology', 'Communication Services', 'Consumer Discretionary'] },
+  QQQM:  { styleFactor: 'Growth / Momentum', industries: ['Technology', 'Communication Services', 'Consumer Discretionary'] },
+  VUG:   { styleFactor: 'Growth', industries: ['Technology', 'Consumer Discretionary', 'Communication Services'] },
+  VGT:   { styleFactor: 'Growth', industries: ['Technology', 'Semiconductors', 'Software'] },
+  XLK:   { styleFactor: 'Growth', industries: ['Technology', 'Semiconductors', 'Software'] },
+  IWF:   { styleFactor: 'Growth', industries: ['Technology', 'Consumer Discretionary', 'Healthcare'] },
+  SCHG:  { styleFactor: 'Growth', industries: ['Technology', 'Consumer Discretionary', 'Communication Services'] },
+  VIGAX: { styleFactor: 'Growth', industries: ['Technology', 'Consumer Discretionary', 'Communication Services'] },
+  SCHD:  { styleFactor: 'Value / Quality', industries: ['Financials', 'Healthcare', 'Industrials', 'Consumer Staples'] },
+  VYM:   { styleFactor: 'Value / Dividend', industries: ['Financials', 'Consumer Staples', 'Energy', 'Industrials'] },
+  VIG:   { styleFactor: 'Quality / Dividend', industries: ['Technology', 'Financials', 'Industrials', 'Healthcare'] },
+  DGRO:  { styleFactor: 'Quality / Dividend', industries: ['Financials', 'Technology', 'Healthcare', 'Industrials'] },
+  JEPI:  { styleFactor: 'Income / Low-Vol', industries: ['Technology', 'Healthcare', 'Financials', 'Covered Call Overlay'] },
+  VTV:   { styleFactor: 'Value', industries: ['Financials', 'Healthcare', 'Industrials', 'Energy'] },
+  NOBL:  { styleFactor: 'Quality / Dividend', industries: ['Consumer Staples', 'Industrials', 'Materials', 'Financials'] },
+  VDADX: { styleFactor: 'Quality / Dividend', industries: ['Technology', 'Financials', 'Industrials', 'Healthcare'] },
+  IWM:   { styleFactor: 'Small-Cap Blend', industries: ['Financials', 'Industrials', 'Healthcare', 'Technology'] },
+  VB:    { styleFactor: 'Small-Cap Blend', industries: ['Industrials', 'Financials', 'Technology', 'Healthcare'] },
+  AVUV:  { styleFactor: 'Value / Small-Cap', industries: ['Financials', 'Energy', 'Industrials', 'Consumer Discretionary'] },
+  VO:    { styleFactor: 'Mid-Cap Blend', industries: ['Industrials', 'Technology', 'Financials', 'Utilities'] },
+  IJH:   { styleFactor: 'Mid-Cap Blend', industries: ['Industrials', 'Financials', 'Consumer Discretionary', 'Technology'] },
+  VSMAX: { styleFactor: 'Small-Cap Blend', industries: ['Industrials', 'Financials', 'Technology', 'Healthcare'] },
+  VIMAX: { styleFactor: 'Mid-Cap Blend', industries: ['Industrials', 'Technology', 'Financials', 'Utilities'] },
+  VXUS:  { styleFactor: 'International Blend', industries: ['Financials', 'Industrials', 'Technology', 'Consumer Discretionary'] },
+  VEA:   { styleFactor: 'International Blend', industries: ['Financials', 'Industrials', 'Healthcare', 'Consumer Discretionary'] },
+  VWO:   { styleFactor: 'Emerging Markets', industries: ['Technology', 'Financials', 'Consumer Discretionary', 'Materials'] },
+  IXUS:  { styleFactor: 'International Blend', industries: ['Financials', 'Industrials', 'Technology', 'Consumer Discretionary'] },
+  VT:    { styleFactor: 'Global Blend', industries: ['Global Broad Market', 'Technology', 'Financials'] },
+  VTIAX: { styleFactor: 'International Blend', industries: ['Financials', 'Industrials', 'Technology', 'Consumer Discretionary'] },
+  FZILX: { styleFactor: 'International Blend', industries: ['Financials', 'Industrials', 'Technology', 'Healthcare'] },
+  BND:   { styleFactor: 'Fixed Income', industries: ['US Treasuries', 'Agency MBS', 'Investment-Grade Corporate'] },
+  AGG:   { styleFactor: 'Fixed Income', industries: ['US Treasuries', 'Agency MBS', 'Investment-Grade Corporate'] },
+  TLT:   { styleFactor: 'Fixed Income (Long)', industries: ['Long-Term US Treasuries'] },
+  SHY:   { styleFactor: 'Fixed Income (Short)', industries: ['Short-Term US Treasuries'] },
+  BNDX:  { styleFactor: 'Fixed Income (Intl)', industries: ['International Sovereign', 'International Corporate'] },
+  VBTLX: { styleFactor: 'Fixed Income', industries: ['US Treasuries', 'Agency MBS', 'Investment-Grade Corporate'] },
+  FXNAX: { styleFactor: 'Fixed Income', industries: ['US Treasuries', 'Agency MBS', 'Investment-Grade Corporate'] },
+  VBIAX: { styleFactor: 'Balanced (60/40)', industries: ['Total US Market', 'US Treasuries', 'Investment-Grade Corporate'] }
+};
+
+export function getFundStyleAndIndustries(fund, fallbackCategory = 'General') {
+  const ticker = (fund?.ticker || '').toUpperCase();
+  const mapped = FUND_STYLE_INDUSTRY_MAP[ticker];
+  const styleFactor = fund?.styleFactor || mapped?.styleFactor || fallbackCategory;
+  const industries = Array.isArray(fund?.industries) && fund.industries.length
+    ? fund.industries
+    : (mapped?.industries || [fallbackCategory]);
+  return { styleFactor, industries };
+}
+
+/**
  * Infers Fund Type (ETF, Mutual Fund, Closed-End Fund) based on ticker conventions and metadata.
  * @param {object} fund
  * @returns {'ETF' | 'Mutual Fund' | 'Closed-End Fund'}
@@ -359,6 +425,7 @@ export function buildFundScreenerProfile(fund, benchmarkFund, options = {}) {
   const dualBeta = regression?.dualBeta;
 
   const taxonomy = classifyFundTaxonomy(fund);
+  const { styleFactor, industries } = getFundStyleAndIndustries(fund, taxonomy.category);
 
   return {
     ticker: fund.ticker.toUpperCase(),
@@ -366,6 +433,8 @@ export function buildFundScreenerProfile(fund, benchmarkFund, options = {}) {
     fundType: taxonomy.fundType,
     assetClass: taxonomy.assetClass,
     category: taxonomy.category,
+    styleFactor,
+    industries,
     color: fund.color || '#38bdf8',
     isPreset: !!fund.isPreset,
     expenseRatio: fund.expenseRatio || '—',
@@ -433,6 +502,8 @@ export function filterFundProfiles(profiles, filters = {}) {
   const fundType = filters.fundType || 'all';
   const assetClass = filters.assetClass || 'all';
   const subCategory = filters.subCategory || 'all';
+  const styleFactor = filters.styleFactor || 'all';
+  const industry = filters.industry || 'all';
   const minHistoryYears = filters.minHistoryYears ? parseInt(filters.minHistoryYears, 10) : 0;
   const maxExpenseRatio = filters.maxExpenseRatio != null && filters.maxExpenseRatio !== 'all'
     ? parseFloat(filters.maxExpenseRatio)
@@ -442,14 +513,28 @@ export function filterFundProfiles(profiles, filters = {}) {
   const maxDrawdown = filters.maxDrawdown != null ? parseFloat(filters.maxDrawdown) : null;
 
   return profiles.filter(p => {
-    // 1. Text Search (Ticker, Name, Asset Class, Category, Fund Type)
+    // 1. Text Search (Ticker, Name, Asset Class, Category, Fund Type, Style/Factor, Industries)
     if (query) {
+      const industriesText = Array.isArray(p.industries) ? p.industries.join(' ').toLowerCase() : '';
       const match = p.ticker.toLowerCase().includes(query) ||
                     p.name.toLowerCase().includes(query) ||
                     p.assetClass.toLowerCase().includes(query) ||
                     p.category.toLowerCase().includes(query) ||
-                    p.fundType.toLowerCase().includes(query);
+                    p.fundType.toLowerCase().includes(query) ||
+                    (p.styleFactor || '').toLowerCase().includes(query) ||
+                    industriesText.includes(query);
       if (!match) return false;
+    }
+
+    // 1b. Style / Factor Filter
+    if (styleFactor !== 'all') {
+      if (!(p.styleFactor || '').toLowerCase().includes(styleFactor.toLowerCase())) return false;
+    }
+
+    // 1c. Industry Filter
+    if (industry !== 'all') {
+      const hasIndustry = Array.isArray(p.industries) && p.industries.some(ind => ind.toLowerCase().includes(industry.toLowerCase()));
+      if (!hasIndustry) return false;
     }
 
     // 2. Fund Type Filter (ETF, Mutual Fund, Closed-End Fund)

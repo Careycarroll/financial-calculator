@@ -8,7 +8,13 @@
     "expenseRatio": "0.03%",
     "provider": "Vanguard",
     "description": "Top choice for S&P 500 exposure; ultra-low cost.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VOO/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VOO/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Broad Market (Tech-Tilted)",
+      "Financials",
+      "Healthcare"
+    ]
   },
   {
     "id": 2,
@@ -19,7 +25,13 @@
     "expenseRatio": "0.09%",
     "provider": "State Street",
     "description": "The original 1993 ETF; highest liquidity in the world.",
-    "yahooUrl": "https://finance.yahoo.com/quote/SPY/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/SPY/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Broad Market (Tech-Tilted)",
+      "Financials",
+      "Healthcare"
+    ]
   },
   {
     "id": 3,
@@ -30,7 +42,13 @@
     "expenseRatio": "0.03%",
     "provider": "BlackRock / iShares",
     "description": "BlackRock’s flagship low-fee S&P 500 tracker.",
-    "yahooUrl": "https://finance.yahoo.com/quote/IVV/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/IVV/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Broad Market (Tech-Tilted)",
+      "Financials",
+      "Healthcare"
+    ]
   },
   {
     "id": 4,
@@ -41,7 +59,13 @@
     "expenseRatio": "0.02%",
     "provider": "State Street",
     "description": "State Street's lowest-cost retail S&P 500 vehicle.",
-    "yahooUrl": "https://finance.yahoo.com/quote/SPLG/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/SPLG/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Broad Market (Tech-Tilted)",
+      "Financials",
+      "Healthcare"
+    ]
   },
   {
     "id": 5,
@@ -52,7 +76,13 @@
     "expenseRatio": "0.03%",
     "provider": "Vanguard",
     "description": "Entire investable US market (Large, Mid, Small).",
-    "yahooUrl": "https://finance.yahoo.com/quote/VTI/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VTI/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Total US Market",
+      "Technology",
+      "Financials"
+    ]
   },
   {
     "id": 6,
@@ -63,7 +93,13 @@
     "expenseRatio": "0.03%",
     "provider": "BlackRock / iShares",
     "description": "S&P Total Market Index across ~3,500 holdings.",
-    "yahooUrl": "https://finance.yahoo.com/quote/ITOT/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/ITOT/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Total US Market",
+      "Technology",
+      "Financials"
+    ]
   },
   {
     "id": 7,
@@ -74,7 +110,13 @@
     "expenseRatio": "0.04%",
     "provider": "Vanguard",
     "description": "The mutual fund share class twin of VOO.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VFIAX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VFIAX/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Broad Market (Tech-Tilted)",
+      "Financials",
+      "Healthcare"
+    ]
   },
   {
     "id": 8,
@@ -85,7 +127,13 @@
     "expenseRatio": "0.04%",
     "provider": "Vanguard",
     "description": "The largest mutual fund in the world; twin of VTI.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VTSAX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VTSAX/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Total US Market",
+      "Technology",
+      "Financials"
+    ]
   },
   {
     "id": 9,
@@ -96,7 +144,13 @@
     "expenseRatio": "0.015%",
     "provider": "Fidelity",
     "description": "Fidelity’s ultra-cheap staple 401(k) S&P 500 fund.",
-    "yahooUrl": "https://finance.yahoo.com/quote/FXAIX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/FXAIX/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Broad Market (Tech-Tilted)",
+      "Financials",
+      "Healthcare"
+    ]
   },
   {
     "id": 10,
@@ -107,7 +161,13 @@
     "expenseRatio": "0.00%",
     "provider": "Fidelity",
     "description": "Zero expense ratio total market fund for Fidelity accounts.",
-    "yahooUrl": "https://finance.yahoo.com/quote/FZROX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/FZROX/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Total US Market",
+      "Technology",
+      "Financials"
+    ]
   },
   {
     "id": 11,
@@ -118,7 +178,13 @@
     "expenseRatio": "0.02%",
     "provider": "Charles Schwab",
     "description": "Charles Schwab’s low-cost S&P 500 mutual fund.",
-    "yahooUrl": "https://finance.yahoo.com/quote/SWPPX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/SWPPX/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Broad Market (Tech-Tilted)",
+      "Financials",
+      "Healthcare"
+    ]
   },
   {
     "id": 12,
@@ -129,7 +195,13 @@
     "expenseRatio": "0.03%",
     "provider": "Charles Schwab",
     "description": "Schwab’s whole-market mutual fund counter to VTSAX.",
-    "yahooUrl": "https://finance.yahoo.com/quote/SWTSX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/SWTSX/history",
+    "styleFactor": "Blend",
+    "industries": [
+      "Total US Market",
+      "Technology",
+      "Financials"
+    ]
   },
   {
     "id": 13,
@@ -140,7 +212,13 @@
     "expenseRatio": "0.20%",
     "provider": "Invesco",
     "description": "Top 100 non-financial stocks on Nasdaq (tech powerhouse).",
-    "yahooUrl": "https://finance.yahoo.com/quote/QQQ/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/QQQ/history",
+    "styleFactor": "Growth / Momentum",
+    "industries": [
+      "Technology",
+      "Communication Services",
+      "Consumer Discretionary"
+    ]
   },
   {
     "id": 14,
@@ -151,7 +229,13 @@
     "expenseRatio": "0.15%",
     "provider": "Invesco",
     "description": "Lower-cost twin of QQQ designed specifically for buy-and-hold DCA.",
-    "yahooUrl": "https://finance.yahoo.com/quote/QQQM/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/QQQM/history",
+    "styleFactor": "Growth / Momentum",
+    "industries": [
+      "Technology",
+      "Communication Services",
+      "Consumer Discretionary"
+    ]
   },
   {
     "id": 15,
@@ -162,7 +246,13 @@
     "expenseRatio": "0.04%",
     "provider": "Vanguard",
     "description": "Large-cap growth (CRSP US Large Cap Growth Index).",
-    "yahooUrl": "https://finance.yahoo.com/quote/VUG/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VUG/history",
+    "styleFactor": "Growth",
+    "industries": [
+      "Technology",
+      "Consumer Discretionary",
+      "Communication Services"
+    ]
   },
   {
     "id": 16,
@@ -173,7 +263,13 @@
     "expenseRatio": "0.10%",
     "provider": "Vanguard",
     "description": "Pure-play tech sector (Apple, Microsoft, Nvidia, etc.).",
-    "yahooUrl": "https://finance.yahoo.com/quote/VGT/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VGT/history",
+    "styleFactor": "Growth",
+    "industries": [
+      "Technology",
+      "Semiconductors",
+      "Software"
+    ]
   },
   {
     "id": 17,
@@ -184,7 +280,13 @@
     "expenseRatio": "0.09%",
     "provider": "State Street",
     "description": "The S&P 500 tech sector tracker.",
-    "yahooUrl": "https://finance.yahoo.com/quote/XLK/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/XLK/history",
+    "styleFactor": "Growth",
+    "industries": [
+      "Technology",
+      "Semiconductors",
+      "Software"
+    ]
   },
   {
     "id": 18,
@@ -195,7 +297,13 @@
     "expenseRatio": "0.19%",
     "provider": "BlackRock / iShares",
     "description": "Institutional growth standard tracking the Russell 1000.",
-    "yahooUrl": "https://finance.yahoo.com/quote/IWF/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/IWF/history",
+    "styleFactor": "Growth",
+    "industries": [
+      "Technology",
+      "Consumer Discretionary",
+      "Healthcare"
+    ]
   },
   {
     "id": 19,
@@ -206,7 +314,13 @@
     "expenseRatio": "0.04%",
     "provider": "Charles Schwab",
     "description": "Schwab's ultra-low fee growth alternative to VUG.",
-    "yahooUrl": "https://finance.yahoo.com/quote/SCHG/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/SCHG/history",
+    "styleFactor": "Growth",
+    "industries": [
+      "Technology",
+      "Consumer Discretionary",
+      "Communication Services"
+    ]
   },
   {
     "id": 20,
@@ -217,7 +331,13 @@
     "expenseRatio": "0.05%",
     "provider": "Vanguard",
     "description": "Mutual fund share class twin of VUG.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VIGAX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VIGAX/history",
+    "styleFactor": "Growth",
+    "industries": [
+      "Technology",
+      "Consumer Discretionary",
+      "Communication Services"
+    ]
   },
   {
     "id": 21,
@@ -228,7 +348,14 @@
     "expenseRatio": "0.06%",
     "provider": "Charles Schwab",
     "description": "High quality, 10+ yr dividend growers (~3.5% yield).",
-    "yahooUrl": "https://finance.yahoo.com/quote/SCHD/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/SCHD/history",
+    "styleFactor": "Value / Quality",
+    "industries": [
+      "Financials",
+      "Healthcare",
+      "Industrials",
+      "Consumer Staples"
+    ]
   },
   {
     "id": 22,
@@ -239,7 +366,14 @@
     "expenseRatio": "0.06%",
     "provider": "Vanguard",
     "description": "Above-average dividend yielding companies (~2.8% yield).",
-    "yahooUrl": "https://finance.yahoo.com/quote/VYM/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VYM/history",
+    "styleFactor": "Value / Dividend",
+    "industries": [
+      "Financials",
+      "Consumer Staples",
+      "Energy",
+      "Industrials"
+    ]
   },
   {
     "id": 23,
@@ -250,7 +384,14 @@
     "expenseRatio": "0.06%",
     "provider": "Vanguard",
     "description": "Focuses on companies with 10+ years of increasing payouts.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VIG/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VIG/history",
+    "styleFactor": "Quality / Dividend",
+    "industries": [
+      "Technology",
+      "Financials",
+      "Industrials",
+      "Healthcare"
+    ]
   },
   {
     "id": 24,
@@ -261,7 +402,14 @@
     "expenseRatio": "0.08%",
     "provider": "BlackRock / iShares",
     "description": "Screened for dividend sustainability and payout ratio.",
-    "yahooUrl": "https://finance.yahoo.com/quote/DGRO/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/DGRO/history",
+    "styleFactor": "Quality / Dividend",
+    "industries": [
+      "Financials",
+      "Technology",
+      "Healthcare",
+      "Industrials"
+    ]
   },
   {
     "id": 25,
@@ -272,7 +420,14 @@
     "expenseRatio": "0.35%",
     "provider": "JPMorgan",
     "description": "Active covered-call ETF for high monthly distributions (~7–8%).",
-    "yahooUrl": "https://finance.yahoo.com/quote/JEPI/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/JEPI/history",
+    "styleFactor": "Income / Low-Vol",
+    "industries": [
+      "Technology",
+      "Healthcare",
+      "Financials",
+      "Covered Call Overlay"
+    ]
   },
   {
     "id": 26,
@@ -283,7 +438,14 @@
     "expenseRatio": "0.04%",
     "provider": "Vanguard",
     "description": "Large-cap value (Financials, Healthcare, Industrials).",
-    "yahooUrl": "https://finance.yahoo.com/quote/VTV/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VTV/history",
+    "styleFactor": "Value",
+    "industries": [
+      "Financials",
+      "Healthcare",
+      "Industrials",
+      "Energy"
+    ]
   },
   {
     "id": 27,
@@ -294,7 +456,14 @@
     "expenseRatio": "0.35%",
     "provider": "ProShares",
     "description": "Only companies with 25+ consecutive years of dividend hikes.",
-    "yahooUrl": "https://finance.yahoo.com/quote/NOBL/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/NOBL/history",
+    "styleFactor": "Quality / Dividend",
+    "industries": [
+      "Consumer Staples",
+      "Industrials",
+      "Materials",
+      "Financials"
+    ]
   },
   {
     "id": 28,
@@ -305,7 +474,14 @@
     "expenseRatio": "0.08%",
     "provider": "Vanguard",
     "description": "Mutual fund twin of VIG.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VDADX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VDADX/history",
+    "styleFactor": "Quality / Dividend",
+    "industries": [
+      "Technology",
+      "Financials",
+      "Industrials",
+      "Healthcare"
+    ]
   },
   {
     "id": 29,
@@ -316,7 +492,14 @@
     "expenseRatio": "0.19%",
     "provider": "BlackRock / iShares",
     "description": "The benchmark for US small-cap equities.",
-    "yahooUrl": "https://finance.yahoo.com/quote/IWM/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/IWM/history",
+    "styleFactor": "Small-Cap Blend",
+    "industries": [
+      "Financials",
+      "Industrials",
+      "Healthcare",
+      "Technology"
+    ]
   },
   {
     "id": 30,
@@ -327,7 +510,14 @@
     "expenseRatio": "0.05%",
     "provider": "Vanguard",
     "description": "Broad CRSP US Small Cap index tracker.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VB/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VB/history",
+    "styleFactor": "Small-Cap Blend",
+    "industries": [
+      "Industrials",
+      "Financials",
+      "Technology",
+      "Healthcare"
+    ]
   },
   {
     "id": 31,
@@ -338,7 +528,14 @@
     "expenseRatio": "0.25%",
     "provider": "Avantis / American Century",
     "description": "Highly popular systematic factor ETF for small-cap value.",
-    "yahooUrl": "https://finance.yahoo.com/quote/AVUV/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/AVUV/history",
+    "styleFactor": "Value / Small-Cap",
+    "industries": [
+      "Financials",
+      "Energy",
+      "Industrials",
+      "Consumer Discretionary"
+    ]
   },
   {
     "id": 32,
@@ -349,7 +546,14 @@
     "expenseRatio": "0.04%",
     "provider": "Vanguard",
     "description": "Mid-sized businesses positioned between large and small caps.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VO/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VO/history",
+    "styleFactor": "Mid-Cap Blend",
+    "industries": [
+      "Industrials",
+      "Technology",
+      "Financials",
+      "Utilities"
+    ]
   },
   {
     "id": 33,
@@ -360,7 +564,14 @@
     "expenseRatio": "0.05%",
     "provider": "BlackRock / iShares",
     "description": "S&P MidCap 400 index benchmark.",
-    "yahooUrl": "https://finance.yahoo.com/quote/IJH/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/IJH/history",
+    "styleFactor": "Mid-Cap Blend",
+    "industries": [
+      "Industrials",
+      "Financials",
+      "Consumer Discretionary",
+      "Technology"
+    ]
   },
   {
     "id": 34,
@@ -371,7 +582,14 @@
     "expenseRatio": "0.05%",
     "provider": "Vanguard",
     "description": "Mutual fund twin of VB.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VSMAX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VSMAX/history",
+    "styleFactor": "Small-Cap Blend",
+    "industries": [
+      "Industrials",
+      "Financials",
+      "Technology",
+      "Healthcare"
+    ]
   },
   {
     "id": 35,
@@ -382,7 +600,14 @@
     "expenseRatio": "0.05%",
     "provider": "Vanguard",
     "description": "Mutual fund twin of VO.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VIMAX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VIMAX/history",
+    "styleFactor": "Mid-Cap Blend",
+    "industries": [
+      "Industrials",
+      "Technology",
+      "Financials",
+      "Utilities"
+    ]
   },
   {
     "id": 36,
@@ -393,7 +618,14 @@
     "expenseRatio": "0.08%",
     "provider": "Vanguard",
     "description": "Entire global market outside the U.S. (~8,000 stocks).",
-    "yahooUrl": "https://finance.yahoo.com/quote/VXUS/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VXUS/history",
+    "styleFactor": "International Blend",
+    "industries": [
+      "Financials",
+      "Industrials",
+      "Technology",
+      "Consumer Discretionary"
+    ]
   },
   {
     "id": 37,
@@ -404,7 +636,14 @@
     "expenseRatio": "0.06%",
     "provider": "Vanguard",
     "description": "Developed international (Japan, UK, Germany, Canada, etc.).",
-    "yahooUrl": "https://finance.yahoo.com/quote/VEA/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VEA/history",
+    "styleFactor": "International Blend",
+    "industries": [
+      "Financials",
+      "Industrials",
+      "Healthcare",
+      "Consumer Discretionary"
+    ]
   },
   {
     "id": 38,
@@ -415,7 +654,14 @@
     "expenseRatio": "0.08%",
     "provider": "Vanguard",
     "description": "Emerging economies (China, India, Taiwan, Brazil).",
-    "yahooUrl": "https://finance.yahoo.com/quote/VWO/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VWO/history",
+    "styleFactor": "Emerging Markets",
+    "industries": [
+      "Technology",
+      "Financials",
+      "Consumer Discretionary",
+      "Materials"
+    ]
   },
   {
     "id": 39,
@@ -426,7 +672,14 @@
     "expenseRatio": "0.07%",
     "provider": "BlackRock / iShares",
     "description": "BlackRock's comprehensive non-US stock ETF.",
-    "yahooUrl": "https://finance.yahoo.com/quote/IXUS/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/IXUS/history",
+    "styleFactor": "International Blend",
+    "industries": [
+      "Financials",
+      "Industrials",
+      "Technology",
+      "Consumer Discretionary"
+    ]
   },
   {
     "id": 40,
@@ -437,7 +690,13 @@
     "expenseRatio": "0.07%",
     "provider": "Vanguard",
     "description": "Complete global equity portfolio (~60% US, ~40% Ex-US).",
-    "yahooUrl": "https://finance.yahoo.com/quote/VT/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VT/history",
+    "styleFactor": "Global Blend",
+    "industries": [
+      "Global Broad Market",
+      "Technology",
+      "Financials"
+    ]
   },
   {
     "id": 41,
@@ -448,7 +707,14 @@
     "expenseRatio": "0.12%",
     "provider": "Vanguard",
     "description": "Mutual fund twin of VXUS.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VTIAX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VTIAX/history",
+    "styleFactor": "International Blend",
+    "industries": [
+      "Financials",
+      "Industrials",
+      "Technology",
+      "Consumer Discretionary"
+    ]
   },
   {
     "id": 42,
@@ -459,7 +725,14 @@
     "expenseRatio": "0.00%",
     "provider": "Fidelity",
     "description": "Zero expense ratio international fund for Fidelity accounts.",
-    "yahooUrl": "https://finance.yahoo.com/quote/FZILX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/FZILX/history",
+    "styleFactor": "International Blend",
+    "industries": [
+      "Financials",
+      "Industrials",
+      "Technology",
+      "Healthcare"
+    ]
   },
   {
     "id": 43,
@@ -470,7 +743,13 @@
     "expenseRatio": "0.03%",
     "provider": "Vanguard",
     "description": "Broad US investment-grade bonds (Treasuries + Corporates).",
-    "yahooUrl": "https://finance.yahoo.com/quote/BND/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/BND/history",
+    "styleFactor": "Fixed Income",
+    "industries": [
+      "US Treasuries",
+      "Agency MBS",
+      "Investment-Grade Corporate"
+    ]
   },
   {
     "id": 44,
@@ -481,7 +760,13 @@
     "expenseRatio": "0.03%",
     "provider": "BlackRock / iShares",
     "description": "BlackRock's total bond market index benchmark.",
-    "yahooUrl": "https://finance.yahoo.com/quote/AGG/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/AGG/history",
+    "styleFactor": "Fixed Income",
+    "industries": [
+      "US Treasuries",
+      "Agency MBS",
+      "Investment-Grade Corporate"
+    ]
   },
   {
     "id": 45,
@@ -492,7 +777,11 @@
     "expenseRatio": "0.15%",
     "provider": "BlackRock / iShares",
     "description": "Long-duration government bonds; high rate sensitivity.",
-    "yahooUrl": "https://finance.yahoo.com/quote/TLT/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/TLT/history",
+    "styleFactor": "Fixed Income (Long)",
+    "industries": [
+      "Long-Term US Treasuries"
+    ]
   },
   {
     "id": 46,
@@ -503,7 +792,11 @@
     "expenseRatio": "0.15%",
     "provider": "BlackRock / iShares",
     "description": "Short-term cash proxy with minimal interest rate risk.",
-    "yahooUrl": "https://finance.yahoo.com/quote/SHY/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/SHY/history",
+    "styleFactor": "Fixed Income (Short)",
+    "industries": [
+      "Short-Term US Treasuries"
+    ]
   },
   {
     "id": 47,
@@ -514,7 +807,12 @@
     "expenseRatio": "0.07%",
     "provider": "Vanguard",
     "description": "Hedged non-US investment-grade government/corporate bonds.",
-    "yahooUrl": "https://finance.yahoo.com/quote/BNDX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/BNDX/history",
+    "styleFactor": "Fixed Income (Intl)",
+    "industries": [
+      "International Sovereign",
+      "International Corporate"
+    ]
   },
   {
     "id": 48,
@@ -525,7 +823,13 @@
     "expenseRatio": "0.05%",
     "provider": "Vanguard",
     "description": "Mutual fund twin of BND.",
-    "yahooUrl": "https://finance.yahoo.com/quote/VBTLX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VBTLX/history",
+    "styleFactor": "Fixed Income",
+    "industries": [
+      "US Treasuries",
+      "Agency MBS",
+      "Investment-Grade Corporate"
+    ]
   },
   {
     "id": 49,
@@ -536,7 +840,13 @@
     "expenseRatio": "0.025%",
     "provider": "Fidelity",
     "description": "Fidelity’s low-cost total bond mutual fund.",
-    "yahooUrl": "https://finance.yahoo.com/quote/FXNAX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/FXNAX/history",
+    "styleFactor": "Fixed Income",
+    "industries": [
+      "US Treasuries",
+      "Agency MBS",
+      "Investment-Grade Corporate"
+    ]
   },
   {
     "id": 50,
@@ -547,6 +857,12 @@
     "expenseRatio": "0.07%",
     "provider": "Vanguard",
     "description": "The benchmark 60% Stock / 40% Bond all-in-one fund (dating back to 1992).",
-    "yahooUrl": "https://finance.yahoo.com/quote/VBIAX/history"
+    "yahooUrl": "https://finance.yahoo.com/quote/VBIAX/history",
+    "styleFactor": "Balanced (60/40)",
+    "industries": [
+      "Total US Market",
+      "US Treasuries",
+      "Investment-Grade Corporate"
+    ]
   }
 ]

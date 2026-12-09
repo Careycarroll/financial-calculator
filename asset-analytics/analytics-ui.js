@@ -1107,7 +1107,7 @@ function renderScreenerTable() {
   if (pageSlice.length === 0) {
     elements.screenerTableBody.innerHTML = `
       <tr>
-        <td colspan="18" style="text-align: center; padding: 2.5rem; color: var(--text-secondary);">
+        <td colspan="20" style="text-align: center; padding: 2.5rem; color: var(--text-secondary);">
           🔍 No funds match the active screen criteria. Try broadening your filters or uploading custom CSVs.
         </td>
       </tr>
@@ -1126,6 +1126,8 @@ function renderScreenerTable() {
           <td><span class="table-fund-name" data-ticker="${p.ticker}" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span></td>
           <td>${escapeHtml(p.assetClass)}</td>
           <td>${escapeHtml(p.category || '—')}</td>
+          <td><span class="style-factor-badge">${escapeHtml(p.styleFactor || '—')}</span></td>
+          <td title="${escapeHtml((p.industries || []).join(', '))}">${escapeHtml((p.industries || []).join(', ') || '—')}</td>
           <td class="num-col">${p.ytd != null ? formatPct(p.ytd) : '—'}</td>
           <td class="num-col">${p.return1y != null ? formatPct(p.return1y) : '—'}</td>
           <td class="num-col">${p.return3y != null ? formatPct(p.return3y) : '—'}</td>
