@@ -190,12 +190,6 @@ function loadCustomLibraryIntoUniverse() {
     data: f.data,
     isPreset: f.isPreset
   }));
-
-  allFunds.forEach(cf => {
-    if (!cf.isPreset) {
-      state.selectedTickers.add(cf.ticker);
-    }
-  });
 }
 
 function updatePickerButtons() {
