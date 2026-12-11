@@ -128,6 +128,7 @@ function ensureModalDOM() {
           <div class="asset-modal-source-hint" style="margin-top:0.55rem; font-size:0.75rem; color:#94a3b8; text-align:center;">
             Need fresher or custom tickers? Download daily CSV/TXT from
             <a href="https://stooq.com/db/h/" target="_blank" rel="noopener noreferrer" style="color:#38bdf8; text-decoration:underline;">Stooq</a>
+            <span style="color:#f59e0b; font-size:0.75rem; margin-left:0.35rem;">(${Math.max(0, Math.ceil((new Date('2027-01-01T00:00:00Z') - Date.now()) / 86400000))}d left before Stooq shuts down Jan 1, 2027)</span>
             or
             <a href="https://finance.yahoo.com/" target="_blank" rel="noopener noreferrer" style="color:#38bdf8; text-decoration:underline;">Yahoo Finance</a>
             and drop them above.
