@@ -457,7 +457,9 @@ function attachEventListeners() {
   }
 
   // Export CSV
-  elements.btnExportCSV.addEventListener('click', exportScorecardCSV);
+  if (elements.btnExportCSV) {
+    elements.btnExportCSV.addEventListener('click', exportScorecardCSV);
+  }
 
   // Search Universe Filter (debounced for large libraries)
   if (elements.inputUniverseSearch) {
