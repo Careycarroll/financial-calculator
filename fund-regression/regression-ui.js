@@ -241,10 +241,14 @@ function renderUniverseChips() {
     elements.savedCustomSection.style.display = 'block';
     elements.customUniverseChips.innerHTML = '';
     const customFrag = document.createDocumentFragment();
+    let renderedCustom = 0;
+    const MAX_RENDERED_CHIPS = 200;
     custom.forEach(cf => {
       const isMatch = !query || cf.ticker.toLowerCase().includes(query) || cf.name.toLowerCase().includes(query);
       if (!isMatch) return;
       matchCount++;
+      if (renderedCustom >= MAX_RENDERED_CHIPS) return;
+      renderedCustom++;
 
       const isSelected = state.selectedTickers.has(cf.ticker);
       const isBench = state.benchmarkTicker === cf.ticker;
@@ -447,11 +451,16 @@ function attachEventListeners() {
   // Export CSV
   elements.btnExportCSV.addEventListener('click', exportScorecardCSV);
 
-  // Search Universe Filter
+  // Search Universe Filter (debounced for large libraries)
   if (elements.inputUniverseSearch) {
+    let searchTimer = null;
     elements.inputUniverseSearch.addEventListener('input', e => {
-      state.searchQuery = e.target.value;
-      renderUniverseChips();
+      const val = e.target.value;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.searchQuery = val;
+        renderUniverseChips();
+      }, 150);
     });
   }
 
