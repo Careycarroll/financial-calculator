@@ -183,13 +183,21 @@ function saveCustomFundToLibrary(fund) {
 
 function loadCustomLibraryIntoUniverse() {
   const funds = getAllFundsSync();
-  allFunds = funds.map((f, idx) => ({
-    ticker: f.ticker,
-    name: f.name,
-    color: f.color || PALETTE[idx % PALETTE.length],
-    data: f.data,
-    isPreset: f.isPreset
-  }));
+  const byTicker = new Map();
+  funds.forEach((f, idx) => {
+    const key = f.ticker.toUpperCase();
+    // Prefer non-preset (session upload) if duplicate ticker exists, otherwise keep first
+    if (!byTicker.has(key) || !f.isPreset) {
+      byTicker.set(key, {
+        ticker: key,
+        name: f.name,
+        color: f.color || PALETTE[idx % PALETTE.length],
+        data: f.data,
+        isPreset: f.isPreset
+      });
+    }
+  });
+  allFunds = Array.from(byTicker.values());
 }
 
 function updatePickerButtons() {
