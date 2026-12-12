@@ -528,32 +528,33 @@ function attachEventListeners() {
   // Drag and Drop Upload
   const dropzone = elements.dropzone;
   const fileInput = elements.fileInput;
-
-  ['dragenter', 'dragover'].forEach(name => {
-    dropzone.addEventListener(name, e => {
-      e.preventDefault();
-      dropzone.classList.add('dragover');
+  if (dropzone && fileInput) {
+    ['dragenter', 'dragover'].forEach(name => {
+      dropzone.addEventListener(name, e => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
     });
-  });
-  ['dragleave', 'drop'].forEach(name => {
-    dropzone.addEventListener(name, e => {
-      e.preventDefault();
-      dropzone.classList.remove('dragover');
+    ['dragleave', 'drop'].forEach(name => {
+      dropzone.addEventListener(name, e => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+      });
     });
-  });
 
-  dropzone.addEventListener('drop', e => {
-    if (e.dataTransfer.files.length > 0) {
-      handleFiles(e.dataTransfer.files);
-    }
-  });
+    dropzone.addEventListener('drop', e => {
+      if (e.dataTransfer.files.length > 0) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
 
-  fileInput.addEventListener('change', e => {
-    if (e.target.files.length > 0) {
-      handleFiles(e.target.files);
-      fileInput.value = '';
-    }
-  });
+    fileInput.addEventListener('change', e => {
+      if (e.target.files.length > 0) {
+        handleFiles(e.target.files);
+        fileInput.value = '';
+      }
+    });
+  }
 
   // Canvas Mouse Dragging & Pan
   elements.canvas.addEventListener('mousedown', e => {
