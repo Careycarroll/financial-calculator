@@ -406,16 +406,20 @@ function attachEventListeners() {
   }
 
   // DRIP Toggle
-  elements.checkDRIP.addEventListener('change', e => {
-    state.useDRIP = e.target.checked;
-    runAnalysis();
-  });
+  if (elements.checkDRIP) {
+    elements.checkDRIP.addEventListener('change', e => {
+      state.useDRIP = e.target.checked;
+      runAnalysis();
+    });
+  }
 
   // Rolling Window Duration
-  elements.selectRollingWindow.addEventListener('change', e => {
-    state.windowMonths = parseInt(e.target.value, 10);
-    runAnalysis();
-  });
+  if (elements.selectRollingWindow) {
+    elements.selectRollingWindow.addEventListener('change', e => {
+      state.windowMonths = parseInt(e.target.value, 10);
+      runAnalysis();
+    });
+  }
 
   // Focus Fund for Rolling Chart Picker
   if (elements.btnPickerFocus) {
@@ -437,14 +441,16 @@ function attachEventListeners() {
   }
 
   // Chart Tabs
-  elements.chartTabButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      elements.chartTabButtons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.activeTab = btn.dataset.tab;
-      renderCurrentChart();
+  if (elements.chartTabButtons) {
+    elements.chartTabButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        elements.chartTabButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.activeTab = btn.dataset.tab;
+        renderCurrentChart();
+      });
     });
-  });
+  }
 
   // Matrix Subtabs (Factor & CAPM vs Risk Ratios vs All Metrics)
   if (elements.matrixSubtabs) {
