@@ -391,17 +391,19 @@ function attachEventListeners() {
   });
 
   // Quick Rf Buttons
-  elements.quickRfButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      elements.quickRfButtons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const rf = parseFloat(btn.dataset.rf);
-      elements.inputRf.value = rf.toFixed(2);
-      state.annualRf = rf / 100;
-      elements.statusRfRate.textContent = `${rf.toFixed(2)}% (Annual)`;
-      runAnalysis();
+  if (elements.quickRfButtons) {
+    elements.quickRfButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        elements.quickRfButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const rf = parseFloat(btn.dataset.rf);
+        elements.inputRf.value = rf.toFixed(2);
+        state.annualRf = rf / 100;
+        elements.statusRfRate.textContent = `${rf.toFixed(2)}% (Annual)`;
+        runAnalysis();
+      });
     });
-  });
+  }
 
   // DRIP Toggle
   elements.checkDRIP.addEventListener('change', e => {
