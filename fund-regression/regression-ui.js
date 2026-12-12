@@ -456,6 +456,28 @@ function attachEventListeners() {
     });
   }
 
+  // Open Shared Multi-Select Asset Modal for Fund Universe
+  const btnOpenUniverseModal = document.getElementById('btn-open-universe-modal');
+  if (btnOpenUniverseModal) {
+    btnOpenUniverseModal.addEventListener('click', () => {
+      openAssetModal({
+        title: 'Select Fund Universe',
+        badgeText: 'Universe',
+        isMulti: true,
+        selectedTickers: Array.from(state.selectedTickers),
+        minSelected: 2,
+        maxSelected: 25,
+        onApply: (tickers) => {
+          state.selectedTickers = new Set(tickers);
+          loadCustomLibraryIntoUniverse();
+          renderUniverseChips();
+          updatePickerButtons();
+          runAnalysis();
+        }
+      });
+    });
+  }
+
   // Export CSV
   if (elements.btnExportCSV) {
     elements.btnExportCSV.addEventListener('click', exportScorecardCSV);
