@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../engine/factor_engine.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
+import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
@@ -22,22 +23,30 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
 
   String _selectedModelId = 'ff3';
   int _rollingMonths = 36;
-  List<String> _activeTickers = ['IJS', 'IWN', 'RZV', 'VBR'];
-  String _focusTicker = 'IJS';
 
   final TextEditingController _bulkController = TextEditingController();
   final GlobalKey _chartCaptureKey = GlobalKey();
   String _bulkStatus = '';
   List<String> _suggestions = const [];
 
+  WorkspaceContext get _ws => WorkspaceContext.instance;
+  List<String> get _activeTickers => _ws.activeTickers;
+  String get _focusTicker => _ws.focusTicker;
+
   @override
   void initState() {
     super.initState();
+    _ws.addListener(_onWorkspaceChanged);
     _loadData();
+  }
+
+  void _onWorkspaceChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _ws.removeListener(_onWorkspaceChanged);
     _bulkController.dispose();
     super.dispose();
   }
@@ -48,15 +57,6 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       if (!mounted) return;
       setState(() {
         _dataset = ds;
-        final available = ds.preloadedFunds.map((f) => f.ticker).toSet();
-        final validDefaults = _activeTickers.where(available.contains).toList();
-        if (validDefaults.isNotEmpty) {
-          _activeTickers = validDefaults;
-          _focusTicker = validDefaults.first;
-        } else if (ds.preloadedFunds.isNotEmpty) {
-          _activeTickers = [ds.preloadedFunds.first.ticker];
-          _focusTicker = _activeTickers.first;
-        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -88,8 +88,8 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
 
     setState(() {
       if (res.found.isNotEmpty) {
-        _activeTickers = res.found.map((f) => f.ticker).toList();
-        _focusTicker = _activeTickers.first;
+        final foundTickers = res.found.map((f) => f.ticker).toList();
+        _ws.setActiveTickers(foundTickers, focus: foundTickers.first);
         _bulkStatus = 'Loaded ${res.found.length} fund${res.found.length == 1 ? '' : 's'}'
             '${res.missing.isNotEmpty ? ' · Not found: ${res.missing.join(', ')}' : ''}';
       } else {
@@ -134,7 +134,11 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       orElse: () => allFunds.first,
     );
 
-    final aligned = alignFundWithFactors(focusFund.returns, ds.factorSeries);
+    var aligned = alignFundWithFactors(focusFund.returns, ds.factorSeries);
+    final windowMonths = _ws.dateWindow.months;
+    if (windowMonths != null && aligned.length > windowMonths) {
+      aligned = aligned.sublist(aligned.length - windowMonths);
+    }
     RegressionResult? regression;
     List<RollingRegressionPoint> rolling = const [];
     FactorAttributionResult? attribution;
@@ -232,8 +236,8 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             if (!mounted) return;
             setState(() {
               if (res.found.isNotEmpty) {
-                _activeTickers = res.found.map((f) => f.ticker).toList();
-                _focusTicker = _activeTickers.first;
+                final foundTickers = res.found.map((f) => f.ticker).toList();
+                _ws.setActiveTickers(foundTickers, focus: foundTickers.first);
                 _bulkStatus = 'Loaded "${pf.name}" (${res.found.length} matched)';
               } else {
                 _bulkStatus = 'None of "${pf.name}" tickers found in preloaded or local data.';
@@ -323,12 +327,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                   )
                   .toList(),
               onSelectTicker: (ticker) {
-                setState(() {
-                  if (!_activeTickers.contains(ticker)) {
-                    _activeTickers = [..._activeTickers, ticker];
-                  }
-                  _focusTicker = ticker;
-                });
+                _ws.setFocusTicker(ticker);
               },
               bulkController: _bulkController,
               onLoadBulk: _applyBulkTickers,

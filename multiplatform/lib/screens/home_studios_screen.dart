@@ -1,0 +1,247 @@
+import 'package:flutter/material.dart';
+import '../navigation/studio_registry.dart';
+import '../services/workspace_context.dart';
+import '../theme/app_theme.dart';
+
+class HomeStudiosScreen extends StatefulWidget {
+  final List<StudioTool> tools;
+  final ValueChanged<StudioTool> onOpenTool;
+  final ValueChanged<GuidedWorkflow> onStartWorkflow;
+
+  const HomeStudiosScreen({
+    super.key,
+    required this.tools,
+    required this.onOpenTool,
+    required this.onStartWorkflow,
+  });
+
+  @override
+  State<HomeStudiosScreen> createState() => _HomeStudiosScreenState();
+}
+
+class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _query.trim().toLowerCase();
+    final filtered = widget.tools.where((t) {
+      if (q.isEmpty) return true;
+      return t.title.toLowerCase().contains(q) ||
+          t.description.toLowerCase().contains(q) ||
+          t.milestone.toLowerCase().contains(q);
+    }).toList();
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Financial Calculator Studios',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        '5-domain workspace — select any studio below or use the primary rail.',
+                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                  SizedBox(
+                    width: 280,
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (v) => setState(() => _query = v),
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search, size: 18),
+                        hintText: 'Search studios (e.g. CAPM, M2)...',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Guided Workflows (Shared Workspace)',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Start a step-by-step workflow where your tickers, benchmark, and date window carry across every tool.',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 14,
+                runSpacing: 14,
+                children: guidedWorkflows.map((wf) {
+                  return SizedBox(
+                    width: 420,
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              wf.title,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              wf.summary,
+                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: wf.steps
+                                  .map((s) => Chip(
+                                        label: Text(s.label, style: const TextStyle(fontSize: 11)),
+                                        visualDensity: VisualDensity.compact,
+                                      ))
+                                  .toList(),
+                            ),
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: FilledButton.tonalIcon(
+                                onPressed: () => widget.onStartWorkflow(wf),
+                                icon: const Icon(Icons.play_arrow, size: 16),
+                                label: const Text('Start Workflow'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'All Studios',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final cols = constraints.maxWidth >= 960
+                      ? 3
+                      : (constraints.maxWidth >= 600 ? 2 : 1);
+                  final itemW = (constraints.maxWidth - (cols - 1) * 14) / cols;
+
+                  return Wrap(
+                    spacing: 14,
+                    runSpacing: 14,
+                    children: filtered.map((tool) {
+                      return SizedBox(
+                        width: itemW,
+                        child: Card(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => widget.onOpenTool(tool),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Chip(
+                                        label: Text(
+                                          tool.isReady ? 'Active' : tool.milestone,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: tool.isReady
+                                                ? AppColors.positive
+                                                : AppColors.textSecondary,
+                                          ),
+                                        ),
+                                        backgroundColor: tool.isReady
+                                            ? AppColors.positive.withValues(alpha: 0.16)
+                                            : AppColors.surfaceElevated,
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      const Icon(
+                                        Icons.arrow_forward_ios,
+                                        size: 14,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    tool.title,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    tool.description,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
