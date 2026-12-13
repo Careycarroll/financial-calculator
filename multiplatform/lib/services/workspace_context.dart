@@ -1,0 +1,232 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'diagnostics_log.dart';
+
+enum DateWindowPreset {
+  max('Max', null),
+  y10('10Y', 120),
+  y5('5Y', 60),
+  y3('3Y', 36);
+
+  final String label;
+  final int? months;
+  const DateWindowPreset(this.label, this.months);
+}
+
+class GuidedWorkflowStep {
+  final String toolId;
+  final String label;
+  final String why;
+
+  const GuidedWorkflowStep({
+    required this.toolId,
+    required this.label,
+    required this.why,
+  });
+}
+
+class GuidedWorkflow {
+  final String id;
+  final String title;
+  final String summary;
+  final List<GuidedWorkflowStep> steps;
+
+  const GuidedWorkflow({
+    required this.id,
+    required this.title,
+    required this.summary,
+    required this.steps,
+  });
+}
+
+const guidedWorkflows = [
+  GuidedWorkflow(
+    id: 'evaluate-fund',
+    title: 'Evaluate a Fund / ETF',
+    summary: 'Screen candidates, check CAPM alpha/beta, verify factor tilts, and check correlation.',
+    steps: [
+      GuidedWorkflowStep(
+        toolId: 'factor-lab',
+        label: '1. Factor Lab',
+        why: 'Verify size, value, profitability, and momentum exposures.',
+      ),
+      GuidedWorkflowStep(
+        toolId: 'capm-sml',
+        label: '2. CAPM / SML',
+        why: 'Compare excess return vs. market beta against your benchmark.',
+      ),
+      GuidedWorkflowStep(
+        toolId: 'asset-correlation',
+        label: '3. Correlation',
+        why: 'Confirm diversification benefit against existing holdings.',
+      ),
+    ],
+  ),
+  GuidedWorkflow(
+    id: 'build-portfolio',
+    title: 'Build & Stress-Test a Portfolio',
+    summary: 'Optimize weights, inspect historical drawdowns, and simulate future outcomes.',
+    steps: [
+      GuidedWorkflowStep(
+        toolId: 'efficient-frontier',
+        label: '1. Efficient Frontier',
+        why: 'Find optimal risk-adjusted weights for your basket.',
+      ),
+      GuidedWorkflowStep(
+        toolId: 'portfolio-backtest',
+        label: '2. Backtest',
+        why: 'Inspect historical growth, CAGR, and worst drawdowns.',
+      ),
+      GuidedWorkflowStep(
+        toolId: 'monte-carlo',
+        label: '3. Monte Carlo',
+        why: 'Stress-test retirement/withdrawal probabilities.',
+      ),
+    ],
+  ),
+];
+
+/// Persistent global workspace holding shared assumptions across all studios.
+class WorkspaceContext extends ChangeNotifier {
+  static const _prefsKey = 'fc_workspace_v1';
+
+  WorkspaceContext._internal();
+  static final WorkspaceContext instance = WorkspaceContext._internal();
+
+  List<String> _activeTickers = ['IJS', 'IWN', 'RZV', 'VBR'];
+  Map<String, double> _weightsPct = {'IJS': 25, 'IWN': 25, 'RZV': 25, 'VBR': 25};
+  String _focusTicker = 'IJS';
+  String _benchmarkTicker = 'VOO';
+  double _riskFreeRateAnnual = 0.03;
+  DateWindowPreset _dateWindow = DateWindowPreset.max;
+  bool _loaded = false;
+
+  GuidedWorkflow? _activeWorkflow;
+  int _workflowStepIndex = 0;
+
+  List<String> get activeTickers => List.unmodifiable(_activeTickers);
+  Map<String, double> get weightsPct => Map.unmodifiable(_weightsPct);
+  String get focusTicker => _focusTicker;
+  String get benchmarkTicker => _benchmarkTicker;
+  double get riskFreeRateAnnual => _riskFreeRateAnnual;
+  DateWindowPreset get dateWindow => _dateWindow;
+  GuidedWorkflow? get activeWorkflow => _activeWorkflow;
+  int get workflowStepIndex => _workflowStepIndex;
+
+  Future<void> ensureLoaded() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getStringList('${_prefsKey}_tickers');
+      if (raw != null && raw.isNotEmpty) {
+        _activeTickers = raw;
+      }
+      _focusTicker = prefs.getString('${_prefsKey}_focus') ?? _activeTickers.first;
+      _benchmarkTicker = prefs.getString('${_prefsKey}_bench') ?? 'VOO';
+      _riskFreeRateAnnual = prefs.getDouble('${_prefsKey}_rf') ?? 0.03;
+      final winName = prefs.getString('${_prefsKey}_win');
+      if (winName != null) {
+        _dateWindow = DateWindowPreset.values.firstWhere(
+          (w) => w.name == winName,
+          orElse: () => DateWindowPreset.max,
+        );
+      }
+      notifyListeners();
+    } catch (e) {
+      DiagnosticsLog.instance.log('Workspace', 'Using in-memory defaults: $e');
+    }
+  }
+
+  Future<void> _savePrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('${_prefsKey}_tickers', _activeTickers);
+      await prefs.setString('${_prefsKey}_focus', _focusTicker);
+      await prefs.setString('${_prefsKey}_bench', _benchmarkTicker);
+      await prefs.setDouble('${_prefsKey}_rf', _riskFreeRateAnnual);
+      await prefs.setString('${_prefsKey}_win', _dateWindow.name);
+    } catch (_) {}
+  }
+
+  void setActiveTickers(
+    List<String> tickers, {
+    String? focus,
+    Map<String, double>? weightsPct,
+  }) {
+    if (tickers.isEmpty) return;
+    _activeTickers = List.from(tickers);
+    if (weightsPct != null) {
+      _weightsPct = Map.from(weightsPct);
+    } else {
+      final eq = 100.0 / _activeTickers.length;
+      _weightsPct = {for (final t in _activeTickers) t: eq};
+    }
+    if (focus != null && _activeTickers.contains(focus)) {
+      _focusTicker = focus;
+    } else if (!_activeTickers.contains(_focusTicker)) {
+      _focusTicker = _activeTickers.first;
+    }
+    _savePrefs();
+    notifyListeners();
+  }
+
+  void setFocusTicker(String ticker) {
+    if (!_activeTickers.contains(ticker)) {
+      _activeTickers = [..._activeTickers, ticker];
+    }
+    _focusTicker = ticker;
+    _savePrefs();
+    notifyListeners();
+  }
+
+  void setBenchmarkTicker(String ticker) {
+    final clean = ticker.trim().toUpperCase();
+    if (clean.isEmpty) return;
+    _benchmarkTicker = clean;
+    _savePrefs();
+    notifyListeners();
+  }
+
+  void setRiskFreeRateAnnual(double rate) {
+    _riskFreeRateAnnual = rate.clamp(0.0, 0.15);
+    _savePrefs();
+    notifyListeners();
+  }
+
+  void setDateWindow(DateWindowPreset preset) {
+    _dateWindow = preset;
+    _savePrefs();
+    notifyListeners();
+  }
+
+  void startWorkflow(GuidedWorkflow workflow, {int stepIndex = 0}) {
+    _activeWorkflow = workflow;
+    _workflowStepIndex = stepIndex.clamp(0, workflow.steps.length - 1);
+    notifyListeners();
+  }
+
+  void setWorkflowStep(int stepIndex) {
+    final wf = _activeWorkflow;
+    if (wf == null) return;
+    _workflowStepIndex = stepIndex.clamp(0, wf.steps.length - 1);
+    notifyListeners();
+  }
+
+  void exitWorkflow() {
+    _activeWorkflow = null;
+    _workflowStepIndex = 0;
+    notifyListeners();
+  }
+
+  void resetDefaults() {
+    _activeTickers = ['IJS', 'IWN', 'RZV', 'VBR'];
+    _weightsPct = {'IJS': 25, 'IWN': 25, 'RZV': 25, 'VBR': 25};
+    _focusTicker = 'IJS';
+    _benchmarkTicker = 'VOO';
+    _riskFreeRateAnnual = 0.03;
+    _dateWindow = DateWindowPreset.max;
+    _savePrefs();
+    notifyListeners();
+  }
+}

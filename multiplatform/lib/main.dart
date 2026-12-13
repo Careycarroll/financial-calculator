@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'screens/factor_regression_screen.dart';
-import 'screens/template_gallery_screen.dart';
+import 'navigation/studio_registry.dart';
+import 'screens/home_studios_screen.dart';
 import 'services/diagnostics_log.dart';
+import 'services/workspace_context.dart';
 import 'theme/app_theme.dart';
+import 'widgets/workspace_assumptions_bar.dart';
 
 void main() {
   runApp(const FinancialCalculatorApp());
@@ -32,17 +34,46 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  int _selectedIndex = 0;
+  late final List<StudioTool> _allTools;
+  StudioDomain _selectedDomain = StudioDomain.factors;
+  final Map<StudioDomain, String> _activeToolByDomain = {
+    StudioDomain.home: 'launcher',
+    StudioDomain.factors: 'factor-lab',
+    StudioDomain.portfolios: 'portfolio-backtest',
+    StudioDomain.simulation: 'monte-carlo',
+    StudioDomain.screener: 'fund-screener',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _allTools = buildStudioTools();
+    WorkspaceContext.instance.ensureLoaded();
+  }
+
+  void _openTool(StudioTool tool) {
+    setState(() {
+      _selectedDomain = tool.domain;
+      _activeToolByDomain[tool.domain] = tool.id;
+    });
+  }
+
+  void _openToolById(String toolId) {
+    final found = _allTools.where((t) => t.id == toolId).firstOrNull;
+    if (found != null) _openTool(found);
+  }
+
+  void _startWorkflow(GuidedWorkflow wf) {
+    WorkspaceContext.instance.startWorkflow(wf);
+    if (wf.steps.isNotEmpty) {
+      _openToolById(wf.steps.first.toolId);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 760;
-
-    final pages = const [
-      FactorRegressionScreen(),
-      TemplateGalleryScreen(),
-      _StudiosOverviewScreen(),
-    ];
+    final domainIdx = studioDomains.indexWhere((d) => d.domain == _selectedDomain);
 
     return Scaffold(
       appBar: AppBar(
@@ -88,56 +119,122 @@ class _AppShellState extends State<AppShell> {
               children: [
                 NavigationRail(
                   backgroundColor: AppColors.surface,
-                  selectedIndex: _selectedIndex,
-                  onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
+                  selectedIndex: domainIdx,
+                  onDestinationSelected: (idx) {
+                    setState(() => _selectedDomain = studioDomains[idx].domain);
+                  },
                   labelType: NavigationRailLabelType.all,
-                  destinations: const [
-                    NavigationRailDestination(
-                      icon: Icon(Icons.scatter_plot_outlined),
-                      selectedIcon: Icon(Icons.scatter_plot, color: AppColors.accent),
-                      label: Text('Factor Lab'),
-                    ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.widgets_outlined),
-                      selectedIcon: Icon(Icons.widgets, color: AppColors.accent),
-                      label: Text('Templates'),
-                    ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.grid_view_outlined),
-                      selectedIcon: Icon(Icons.grid_view, color: AppColors.accent),
-                      label: Text('Studios'),
-                    ),
-                  ],
+                  destinations: studioDomains
+                      .map(
+                        (d) => NavigationRailDestination(
+                          icon: Icon(d.icon),
+                          selectedIcon: Icon(d.selectedIcon, color: AppColors.accent),
+                          label: Text(d.label),
+                        ),
+                      )
+                      .toList(),
                 ),
                 const VerticalDivider(width: 1, color: AppColors.border),
-                Expanded(child: pages[_selectedIndex]),
+                Expanded(child: _buildDomainContent(context)),
               ],
             )
-          : pages[_selectedIndex],
+          : _buildDomainContent(context),
       bottomNavigationBar: isWide
           ? null
           : NavigationBar(
               backgroundColor: AppColors.surface,
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.scatter_plot_outlined),
-                  selectedIcon: Icon(Icons.scatter_plot),
-                  label: 'Factor Lab',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.widgets_outlined),
-                  selectedIcon: Icon(Icons.widgets),
-                  label: 'Templates',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.grid_view_outlined),
-                  selectedIcon: Icon(Icons.grid_view),
-                  label: 'Studios',
-                ),
-              ],
+              selectedIndex: domainIdx,
+              onDestinationSelected: (idx) {
+                setState(() => _selectedDomain = studioDomains[idx].domain);
+              },
+              destinations: studioDomains
+                  .map(
+                    (d) => NavigationDestination(
+                      icon: Icon(d.icon),
+                      selectedIcon: Icon(d.selectedIcon),
+                      label: d.label,
+                    ),
+                  )
+                  .toList(),
             ),
+    );
+  }
+
+  Widget _buildDomainContent(BuildContext context) {
+    final domainTools =
+        _allTools.where((t) => t.domain == _selectedDomain).toList();
+    final activeId = _activeToolByDomain[_selectedDomain];
+
+    if (_selectedDomain == StudioDomain.home) {
+      final homeTabs = [
+        (id: 'launcher', label: 'All Studios'),
+        for (final t in domainTools) (id: t.id, label: t.shortTitle),
+      ];
+      final currentId = activeId ?? 'launcher';
+      final body = currentId == 'launcher'
+          ? HomeStudiosScreen(
+              tools: _allTools,
+              onOpenTool: _openTool,
+              onStartWorkflow: _startWorkflow,
+            )
+          : domainTools
+              .firstWhere((t) => t.id == currentId, orElse: () => domainTools.first)
+              .builder(context);
+
+      return Column(
+        children: [
+          _buildToolStrip(homeTabs, currentId, (id) {
+            setState(() => _activeToolByDomain[StudioDomain.home] = id);
+          }),
+          Expanded(child: body),
+        ],
+      );
+    }
+
+    final activeTool = domainTools.firstWhere(
+      (t) => t.id == activeId,
+      orElse: () => domainTools.first,
+    );
+    final tabs = [for (final t in domainTools) (id: t.id, label: t.shortTitle)];
+
+    return Column(
+      children: [
+        _buildToolStrip(tabs, activeTool.id, (id) {
+          setState(() => _activeToolByDomain[_selectedDomain] = id);
+        }),
+        WorkspaceAssumptionsBar(onOpenToolId: _openToolById),
+        Expanded(child: activeTool.builder(context)),
+      ],
+    );
+  }
+
+  Widget _buildToolStrip(
+    List<({String id, String label})> tabs,
+    String selectedId,
+    ValueChanged<String> onSelect,
+  ) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (int i = 0; i < tabs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              ChoiceChip(
+                label: Text(tabs[i].label),
+                selected: tabs[i].id == selectedId,
+                onSelected: (_) => onSelect(tabs[i].id),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -210,58 +307,6 @@ class _AppShellState extends State<AppShell> {
           );
         },
       ),
-    );
-  }
-}
-
-class _StudiosOverviewScreen extends StatelessWidget {
-  const _StudiosOverviewScreen();
-
-  static const _studios = [
-    ('Factor Regression & Style Analysis', 'Active', 'CAPM, FF3, Carhart 4, FF5, FF6 + rolling windows & attribution'),
-    ('Fund Regression (CAPM / SML)', 'Planned', 'Security Market Line, alpha/beta scorecard, universe filter'),
-    ('Portfolio Optimization & Frontier', 'Planned', 'Mean-variance, Black-Litterman, rolling optimization'),
-    ('Portfolio Backtest & Tactical Allocation', 'Planned', 'Historical backtesting, adaptive allocation'),
-    ('Monte Carlo & Retirement Goals', 'Planned', 'Wealth trajectory, glide paths, ALM'),
-    ('Fixed Income & Bond Analytics', 'Planned', 'Duration, convexity, spot/forward curves, KRDs'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text(
-          'Multiplatform Studios (macOS & Web)',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Incremental Flutter/Dart migration of the financial-calculator suites.',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: 16),
-        ..._studios.map((s) {
-          final isActive = s.$2 == 'Active';
-          return Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              title: Text(s.$1, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(s.$3, style: const TextStyle(color: AppColors.textSecondary)),
-              trailing: Chip(
-                label: Text(s.$2),
-                backgroundColor: isActive
-                    ? AppColors.positive.withValues(alpha: 0.18)
-                    : AppColors.surfaceElevated,
-                labelStyle: TextStyle(
-                  color: isActive ? AppColors.positive : AppColors.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          );
-        }),
-      ],
     );
   }
 }
