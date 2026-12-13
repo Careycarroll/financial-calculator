@@ -215,15 +215,24 @@ function updatePickerButtons() {
 }
 
 function renderUniverseChips() {
-  const query = (state.searchQuery || '').trim().toLowerCase();
+  const rawQuery = (state.searchQuery || '').trim().toLowerCase();
+  const queryTokens = rawQuery ? rawQuery.split(/[,\s]+/).filter(Boolean) : [];
+  const matchesFund = (fund) => {
+    if (queryTokens.length === 0) return true;
+    const tickerLower = fund.ticker.toLowerCase();
+    if (queryTokens.length === 1) {
+      const q = queryTokens[0];
+      return tickerLower.includes(q) || (fund.name || '').toLowerCase().includes(q);
+    }
+    return queryTokens.some(q => tickerLower === q);
+  };
   let matchCount = 0;
 
   // Presets
   elements.presetUniverseChips.innerHTML = '';
   const presetFrag = document.createDocumentFragment();
   PRESET_BENCHMARKS.forEach(p => {
-    const isMatch = !query || p.ticker.toLowerCase().includes(query) || p.name.toLowerCase().includes(query);
-    if (!isMatch) return;
+    if (!matchesFund(p)) return;
     matchCount++;
 
     const isSelected = state.selectedTickers.has(p.ticker);
@@ -252,8 +261,7 @@ function renderUniverseChips() {
     let renderedCustom = 0;
     const MAX_RENDERED_CHIPS = 200;
     custom.forEach(cf => {
-      const isMatch = !query || cf.ticker.toLowerCase().includes(query) || cf.name.toLowerCase().includes(query);
-      if (!isMatch) return;
+      if (!matchesFund(cf)) return;
       matchCount++;
       if (renderedCustom >= MAX_RENDERED_CHIPS) return;
       renderedCustom++;
