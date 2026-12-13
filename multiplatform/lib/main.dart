@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'screens/factor_regression_screen.dart';
+import 'screens/template_gallery_screen.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -36,6 +37,7 @@ class _AppShellState extends State<AppShell> {
 
     final pages = const [
       FactorRegressionScreen(),
+      TemplateGalleryScreen(),
       _StudiosOverviewScreen(),
     ];
 
@@ -72,6 +74,11 @@ class _AppShellState extends State<AppShell> {
                       label: Text('Factor Lab'),
                     ),
                     NavigationRailDestination(
+                      icon: Icon(Icons.widgets_outlined),
+                      selectedIcon: Icon(Icons.widgets, color: AppColors.accent),
+                      label: Text('Templates'),
+                    ),
+                    NavigationRailDestination(
                       icon: Icon(Icons.grid_view_outlined),
                       selectedIcon: Icon(Icons.grid_view, color: AppColors.accent),
                       label: Text('Studios'),
@@ -94,6 +101,11 @@ class _AppShellState extends State<AppShell> {
                   icon: Icon(Icons.scatter_plot_outlined),
                   selectedIcon: Icon(Icons.scatter_plot),
                   label: 'Factor Lab',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.widgets_outlined),
+                  selectedIcon: Icon(Icons.widgets),
+                  label: 'Templates',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.grid_view_outlined),
