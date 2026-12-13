@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../screens/capm_regression_screen.dart';
 import '../screens/factor_regression_screen.dart';
+import '../screens/manager_performance_screen.dart';
+import '../screens/pca_screen.dart';
 import '../screens/template_gallery_screen.dart';
 
 enum StudioDomain {
@@ -121,12 +123,8 @@ List<StudioTool> buildStudioTools() => [
         description: 'Principal component scree plot, loadings & orthogonal eigen-portfolios.',
         domain: StudioDomain.factors,
         milestone: 'M2',
-        isReady: false,
-        builder: (_) => _plannedPlaceholder(
-          title: 'PCA & Eigen-Portfolios',
-          milestone: 'Milestone 2',
-          template: 'Template 1 (Analytics & Regression)',
-        ),
+        isReady: true,
+        builder: (_) => const PcaScreen(),
       ),
       StudioTool(
         id: 'manager-perf',
@@ -135,12 +133,8 @@ List<StudioTool> buildStudioTools() => [
         description: 'Active return, tracking error, rolling excess return & style matching.',
         domain: StudioDomain.factors,
         milestone: 'M2',
-        isReady: false,
-        builder: (_) => _plannedPlaceholder(
-          title: 'Manager Performance & Factor Matching',
-          milestone: 'Milestone 2',
-          template: 'Template 1 (Analytics & Regression)',
-        ),
+        isReady: true,
+        builder: (_) => const ManagerPerformanceScreen(),
       ),
 
       // Portfolios (M3)
