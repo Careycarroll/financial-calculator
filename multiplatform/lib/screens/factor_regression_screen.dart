@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../engine/factor_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/studio_templates.dart';
 
 class FactorRegressionScreen extends StatefulWidget {
   const FactorRegressionScreen({super.key});
@@ -148,88 +149,47 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       regError = e.toString();
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(ds, model),
-              const SizedBox(height: 16),
-              _buildControlsCard(ds, model),
-              const SizedBox(height: 16),
-              if (regError != null)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(regError, style: const TextStyle(color: AppColors.negative)),
-                  ),
-                )
-              else if (regression != null) ...[
-                _buildScorecards(focusFund, regression),
-                const SizedBox(height: 16),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final wide = constraints.maxWidth >= 860;
-                    final tableCard = _buildLoadingsTableCard(focusFund, model, regression!);
-                    final barCard = _buildLoadingsChartCard(focusFund, regression);
-                    if (wide) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 3, child: tableCard),
-                          const SizedBox(width: 16),
-                          Expanded(flex: 2, child: barCard),
-                        ],
-                      );
-                    }
-                    return Column(
-                      children: [
-                        tableCard,
-                        const SizedBox(height: 16),
-                        barCard,
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                _buildRollingCard(focusFund, regression, rolling),
-                if (attribution != null) ...[
-                  const SizedBox(height: 16),
-                  _buildAttributionCard(focusFund, attribution),
-                ],
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(FactorDataset ds, FactorModel model) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Factor Regression & Style Analysis',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
+    return StudioScaffold(
+      title: 'Factor Regression & Style Analysis',
+      subtitle:
           'Multivariate OLS across Kenneth French factors (${ds.factorSeries.first.date} to ${ds.factorSeries.last.date}) · ${model.name}',
-          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-        ),
+      sidebar: _buildSidebar(ds),
+      sections: [
+        if (regError != null)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(regError, style: const TextStyle(color: AppColors.negative)),
+            ),
+          )
+        else if (regression != null) ...[
+          _buildScorecards(focusFund, regression),
+          _buildLoadingsTable(focusFund, model, regression),
+          ChartCard(
+            title: '${focusFund.ticker} Exposure Profile',
+            child: FactorLoadingsChart(loadings: regression.loadings),
+          ),
+          ChartCard(
+            title: '${focusFund.ticker} Rolling Factor Drift (${_rollingMonths}M Window)',
+            trailing: Wrap(
+              spacing: 6,
+              children: [24, 36, 48, 60].map((w) {
+                return ChoiceChip(
+                  label: Text('${w}M'),
+                  selected: _rollingMonths == w,
+                  onSelected: (_) => setState(() => _rollingMonths = w),
+                );
+              }).toList(),
+            ),
+            child: RollingLoadingsChart(points: rolling, factorMeta: regression.loadings),
+          ),
+          if (attribution != null) _buildAttributionCard(focusFund, attribution),
+        ],
       ],
     );
   }
 
-  Widget _buildControlsCard(FactorDataset ds, FactorModel model) {
+  Widget _buildSidebar(FactorDataset ds) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -245,72 +205,37 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
               spacing: 8,
               runSpacing: 8,
               children: ds.models.map((m) {
-                final selected = m.id == _selectedModelId;
                 return ChoiceChip(
                   label: Text(m.shortName),
-                  selected: selected,
+                  selected: m.id == _selectedModelId,
                   onSelected: (_) => setState(() => _selectedModelId = m.id),
                 );
               }).toList(),
             ),
-            const SizedBox(height: 14),
-            const Text(
-              'Active Funds (click a chip to focus)',
-              style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: ds.preloadedFunds.map((f) {
-                final isFocus = f.ticker == _focusTicker;
-                final isActive = _activeTickers.contains(f.ticker);
-                return FilterChip(
-                  label: Text(f.ticker),
-                  tooltip: f.name,
-                  selected: isFocus,
-                  side: BorderSide(
-                    color: isFocus
-                        ? AppColors.accent
-                        : (isActive ? AppColors.positive.withValues(alpha: 0.6) : AppColors.border),
-                  ),
-                  onSelected: (_) {
-                    setState(() {
-                      if (!_activeTickers.contains(f.ticker)) {
-                        _activeTickers = [..._activeTickers, f.ticker];
-                      }
-                      _focusTicker = f.ticker;
-                    });
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _bulkController,
-                    decoration: const InputDecoration(
-                      hintText: 'Paste space, comma, or newline-delimited tickers (e.g. IJS IWN RZV VBR)...',
+            const SizedBox(height: 16),
+            TickerUniverseBar(
+              items: ds.preloadedFunds
+                  .map(
+                    (f) => UniverseTickerItem(
+                      ticker: f.ticker,
+                      name: f.name,
+                      isActive: _activeTickers.contains(f.ticker),
+                      isFocused: f.ticker == _focusTicker,
                     ),
-                    onSubmitted: _applyBulkTickers,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                FilledButton(
-                  onPressed: () => _applyBulkTickers(_bulkController.text),
-                  child: const Text('Load Tickers'),
-                ),
-              ],
+                  )
+                  .toList(),
+              onSelectTicker: (ticker) {
+                setState(() {
+                  if (!_activeTickers.contains(ticker)) {
+                    _activeTickers = [..._activeTickers, ticker];
+                  }
+                  _focusTicker = ticker;
+                });
+              },
+              bulkController: _bulkController,
+              onLoadBulk: _applyBulkTickers,
+              bulkStatus: _bulkStatus,
             ),
-            if (_bulkStatus.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                _bulkStatus,
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-            ],
           ],
         ),
       ),
@@ -322,161 +247,78 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
     final alphaSign = reg.alpha.annualized >= 0 ? '+' : '';
     final alphaColor = reg.alpha.annualized >= 0 ? AppColors.positive : AppColors.negative;
 
-    final cards = [
-      ('Model R²', '${(reg.rSquared * 100).toStringAsFixed(1)}%', 'Adj R²: ${(reg.adjRSquared * 100).toStringAsFixed(1)}%', AppColors.accent),
-      ('Annualized Alpha', '$alphaSign$alphaPct%${reg.alpha.stars}', 't = ${reg.alpha.tStat.toStringAsFixed(2)} (p = ${reg.alpha.pVal.toStringAsFixed(3)})', alphaColor),
-      ('Tracking Residual', '${(reg.annualizedResidualStdErr * 100).toStringAsFixed(2)}%', 'Monthly SE: ${(reg.residualStdErr * 100).toStringAsFixed(2)}%', AppColors.textPrimary),
-      ('F-Statistic', reg.fStat.toStringAsFixed(1), '${reg.sampleSize} months (${fund.ticker})', AppColors.textPrimary),
-    ];
+    return ScorecardGrid(
+      metrics: [
+        ScorecardMetric(
+          title: 'Model R²',
+          value: '${(reg.rSquared * 100).toStringAsFixed(1)}%',
+          subtitle: 'Adj R²: ${(reg.adjRSquared * 100).toStringAsFixed(1)}%',
+          valueColor: AppColors.accent,
+        ),
+        ScorecardMetric(
+          title: 'Annualized Alpha',
+          value: '$alphaSign$alphaPct%${reg.alpha.stars}',
+          subtitle: 't = ${reg.alpha.tStat.toStringAsFixed(2)} (p = ${reg.alpha.pVal.toStringAsFixed(3)})',
+          valueColor: alphaColor,
+        ),
+        ScorecardMetric(
+          title: 'Tracking Residual',
+          value: '${(reg.annualizedResidualStdErr * 100).toStringAsFixed(2)}%',
+          subtitle: 'Monthly SE: ${(reg.residualStdErr * 100).toStringAsFixed(2)}%',
+        ),
+        ScorecardMetric(
+          title: 'F-Statistic',
+          value: reg.fStat.toStringAsFixed(1),
+          subtitle: '${reg.sampleSize} months (${fund.ticker})',
+        ),
+      ],
+    );
+  }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cols = constraints.maxWidth >= 820 ? 4 : (constraints.maxWidth >= 460 ? 2 : 1);
-        final itemWidth = (constraints.maxWidth - (cols - 1) * 12) / cols;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: cards.map((c) {
-            return SizedBox(
-              width: itemWidth,
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(c.$1, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                      const SizedBox(height: 6),
-                      Text(c.$2, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: c.$4)),
-                      const SizedBox(height: 4),
-                      Text(c.$3, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                    ],
+  Widget _buildLoadingsTable(FactorFund fund, FactorModel model, RegressionResult reg) {
+    return AnalyticsTableCard(
+      title: '${fund.ticker} — ${model.name} Loadings',
+      columns: const [
+        DataColumn(label: Text('Factor')),
+        DataColumn(label: Text('Beta (β)'), numeric: true),
+        DataColumn(label: Text('Std Err'), numeric: true),
+        DataColumn(label: Text('t-Stat'), numeric: true),
+        DataColumn(label: Text('p-Value'), numeric: true),
+        DataColumn(label: Text('Sig')),
+      ],
+      rows: reg.loadings.map((l) {
+        return DataRow(
+          cells: [
+            DataCell(
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: colorFromHex(l.colorHex),
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                ),
-              ),
-            );
-          }).toList(),
-        );
-      },
-    );
-  }
-
-  Widget _buildLoadingsTableCard(FactorFund fund, FactorModel model, RegressionResult reg) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${fund.ticker} — ${model.name} Loadings',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                headingRowHeight: 36,
-                dataRowMinHeight: 36,
-                dataRowMaxHeight: 42,
-                columns: const [
-                  DataColumn(label: Text('Factor')),
-                  DataColumn(label: Text('Beta (β)'), numeric: true),
-                  DataColumn(label: Text('Std Err'), numeric: true),
-                  DataColumn(label: Text('t-Stat'), numeric: true),
-                  DataColumn(label: Text('p-Value'), numeric: true),
-                  DataColumn(label: Text('Sig')),
+                  const SizedBox(width: 8),
+                  Text(l.symbol, style: const TextStyle(fontWeight: FontWeight.w600)),
                 ],
-                rows: reg.loadings.map((l) {
-                  return DataRow(
-                    cells: [
-                      DataCell(
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: colorFromHex(l.colorHex),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(l.symbol, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                      ),
-                      DataCell(Text(l.beta.toStringAsFixed(3))),
-                      DataCell(Text(l.stdError.toStringAsFixed(3))),
-                      DataCell(Text(l.tStat.toStringAsFixed(2))),
-                      DataCell(Text(l.pVal.toStringAsFixed(4))),
-                      DataCell(Text(l.stars, style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w700))),
-                    ],
-                  );
-                }).toList(),
+              ),
+            ),
+            DataCell(Text(l.beta.toStringAsFixed(3))),
+            DataCell(Text(l.stdError.toStringAsFixed(3))),
+            DataCell(Text(l.tStat.toStringAsFixed(2))),
+            DataCell(Text(l.pVal.toStringAsFixed(4))),
+            DataCell(
+              Text(
+                l.stars,
+                style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w700),
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLoadingsChartCard(FactorFund fund, RegressionResult reg) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${fund.ticker} Exposure Profile',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 12),
-            FactorLoadingsChart(loadings: reg.loadings),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRollingCard(
-    FactorFund fund,
-    RegressionResult reg,
-    List<RollingRegressionPoint> rolling,
-  ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${fund.ticker} Rolling Factor Drift (${_rollingMonths}M Window)',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                ),
-                Wrap(
-                  spacing: 6,
-                  children: [24, 36, 48, 60].map((w) {
-                    return ChoiceChip(
-                      label: Text('${w}M'),
-                      selected: _rollingMonths == w,
-                      onSelected: (_) => setState(() => _rollingMonths = w),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            RollingLoadingsChart(points: rolling, factorMeta: reg.loadings),
-          ],
-        ),
-      ),
+        );
+      }).toList(),
     );
   }
 
@@ -489,7 +331,11 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
           children: [
             Text(
               '${fund.ticker} Annualized Excess Return Attribution',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 10),
             ...attribution.factors.map((f) {
@@ -499,8 +345,10 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('${f.symbol} (β = ${f.beta.toStringAsFixed(2)})',
-                        style: const TextStyle(color: AppColors.textSecondary)),
+                    Text(
+                      '${f.symbol} (β = ${f.beta.toStringAsFixed(2)})',
+                      style: const TextStyle(color: AppColors.textSecondary),
+                    ),
                     Text(
                       '${f.contribution >= 0 ? '+' : ''}$pct%',
                       style: TextStyle(
@@ -530,8 +378,10 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Total Explained Excess Return',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                const Text(
+                  'Total Explained Excess Return',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                ),
                 Text(
                   '${attribution.totalExplainedAnnualizedReturn >= 0 ? '+' : ''}${(attribution.totalExplainedAnnualizedReturn * 100).toStringAsFixed(2)}%/yr',
                   style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent),
