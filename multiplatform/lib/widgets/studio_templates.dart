@@ -402,3 +402,241 @@ class TickerUniverseBar extends StatelessWidget {
     );
   }
 }
+
+class WeightAllocationItem {
+  final String ticker;
+  final String name;
+  final double weightPct;
+
+  const WeightAllocationItem({
+    required this.ticker,
+    required this.name,
+    required this.weightPct,
+  });
+}
+
+/// Reusable portfolio weight/allocation editor with sliders, total indicator, and Normalize button.
+class WeightAllocationEditor extends StatelessWidget {
+  final String title;
+  final List<WeightAllocationItem> items;
+  final void Function(String ticker, double newWeightPct) onWeightChanged;
+  final VoidCallback? onNormalize;
+
+  const WeightAllocationEditor({
+    super.key,
+    this.title = 'Portfolio Weights',
+    required this.items,
+    required this.onWeightChanged,
+    this.onNormalize,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final total = items.fold<double>(0.0, (s, e) => s + e.weightPct);
+    final isBalanced = (total - 100.0).abs() < 0.1;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+            ),
+            Row(
+              children: [
+                Text(
+                  'Total: ${total.toStringAsFixed(1)}%',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isBalanced ? AppColors.positive : AppColors.warning,
+                  ),
+                ),
+                if (onNormalize != null && !isBalanced) ...[
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: onNormalize,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Normalize', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ...items.map((item) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      item.ticker,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      '${item.weightPct.toStringAsFixed(0)}%',
+                      style: const TextStyle(fontSize: 13, color: AppColors.accent),
+                    ),
+                  ],
+                ),
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 3,
+                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                  ),
+                  child: Slider(
+                    value: item.weightPct.clamp(0.0, 100.0),
+                    min: 0,
+                    max: 100,
+                    divisions: 100,
+                    onChanged: (v) => onWeightChanged(item.ticker, v),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+class ParameterSliderItem {
+  final String id;
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final String Function(double) formatValue;
+
+  const ParameterSliderItem({
+    required this.id,
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.formatValue,
+  });
+}
+
+/// Reusable parameter slider group for Monte Carlo, Retirement, and Fixed Income studios.
+class ParameterSliderGroup extends StatelessWidget {
+  final String title;
+  final List<ParameterSliderItem> items;
+  final void Function(String id, double newValue) onChanged;
+
+  const ParameterSliderGroup({
+    super.key,
+    required this.title,
+    required this.items,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+        ),
+        const SizedBox(height: 10),
+        ...items.map((p) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(p.label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                    Text(
+                      p.formatValue(p.value),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: p.value.clamp(p.min, p.max),
+                  min: p.min,
+                  max: p.max,
+                  divisions: p.divisions,
+                  onChanged: (v) => onChanged(p.id, v),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+/// Top filter & search toolbar for Screener and Matrix pages.
+class FilterToolbar extends StatelessWidget {
+  final TextEditingController searchController;
+  final String searchHint;
+  final ValueChanged<String> onSearchChanged;
+  final List<Widget> filters;
+
+  const FilterToolbar({
+    super.key,
+    required this.searchController,
+    this.searchHint = 'Filter by ticker, name, or category...',
+    required this.onSearchChanged,
+    this.filters = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(
+              width: 280,
+              child: TextField(
+                controller: searchController,
+                onChanged: onSearchChanged,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search, size: 18),
+                  hintText: searchHint,
+                ),
+              ),
+            ),
+            ...filters,
+          ],
+        ),
+      ),
+    );
+  }
+}
