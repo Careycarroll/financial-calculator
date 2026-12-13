@@ -10,6 +10,7 @@ class StudioScaffold extends StatelessWidget {
   final List<Widget> headerActions;
   final Widget? sidebar;
   final List<Widget> sections;
+  final GlobalKey? captureKey;
 
   const StudioScaffold({
     super.key,
@@ -18,16 +19,14 @@ class StudioScaffold extends StatelessWidget {
     this.headerActions = const [],
     this.sidebar,
     required this.sections,
+    this.captureKey,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1320),
-          child: Column(
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 1320),
+      child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Wrap(
@@ -89,7 +88,14 @@ class StudioScaffold extends StatelessWidget {
                 ),
             ],
           ),
-        ),
+        );
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: captureKey == null
+            ? content
+            : RepaintBoundary(key: captureKey, child: content),
       ),
     );
   }
@@ -331,6 +337,9 @@ class TickerUniverseBar extends StatelessWidget {
   final ValueChanged<String> onSelectTicker;
   final TextEditingController bulkController;
   final ValueChanged<String> onLoadBulk;
+  final ValueChanged<String>? onBulkInputChanged;
+  final List<String> suggestions;
+  final String? indexBadge;
   final String bulkStatus;
   final String hintText;
 
@@ -341,6 +350,9 @@ class TickerUniverseBar extends StatelessWidget {
     required this.onSelectTicker,
     required this.bulkController,
     required this.onLoadBulk,
+    this.onBulkInputChanged,
+    this.suggestions = const [],
+    this.indexBadge,
     this.bulkStatus = '',
     this.hintText = 'Paste space, comma, or newline-delimited tickers (e.g. IJS IWN RZV VBR)...',
   });
@@ -375,12 +387,20 @@ class TickerUniverseBar extends StatelessWidget {
           }).toList(),
         ),
         const SizedBox(height: 12),
+        if (indexBadge != null) ...[
+          Text(
+            indexBadge!,
+            style: const TextStyle(fontSize: 11, color: AppColors.positive, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 6),
+        ],
         Row(
           children: [
             Expanded(
               child: TextField(
                 controller: bulkController,
                 decoration: InputDecoration(hintText: hintText),
+                onChanged: onBulkInputChanged,
                 onSubmitted: onLoadBulk,
               ),
             ),
@@ -391,6 +411,19 @@ class TickerUniverseBar extends StatelessWidget {
             ),
           ],
         ),
+        if (suggestions.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: suggestions.map((sym) {
+              return ActionChip(
+                label: Text('+ $sym', style: const TextStyle(fontSize: 12)),
+                onPressed: () => onLoadBulk(sym),
+              );
+            }).toList(),
+          ),
+        ],
         if (bulkStatus.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
@@ -489,9 +522,13 @@ class WeightAllocationEditor extends StatelessWidget {
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    Text(
-                      '${item.weightPct.toStringAsFixed(0)}%',
-                      style: const TextStyle(fontSize: 13, color: AppColors.accent),
+                    _EditableMetricValue(
+                      rawValue: item.weightPct,
+                      formattedText: '${item.weightPct.toStringAsFixed(1)}%',
+                      min: 0,
+                      max: 100,
+                      color: AppColors.accent,
+                      onCommit: (v) => onWeightChanged(item.ticker, v),
                     ),
                   ],
                 ),
@@ -571,13 +608,13 @@ class ParameterSliderGroup extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(p.label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                    Text(
-                      p.formatValue(p.value),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
+                    _EditableMetricValue(
+                      rawValue: p.value,
+                      formattedText: p.formatValue(p.value),
+                      min: p.min,
+                      max: p.max,
+                      color: AppColors.textPrimary,
+                      onCommit: (v) => onChanged(p.id, v),
                     ),
                   ],
                 ),
@@ -635,6 +672,116 @@ class FilterToolbar extends StatelessWidget {
             ),
             ...filters,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Click-to-edit numeric value badge used by [WeightAllocationEditor] and [ParameterSliderGroup].
+class _EditableMetricValue extends StatefulWidget {
+  final double rawValue;
+  final String formattedText;
+  final double min;
+  final double max;
+  final Color color;
+  final ValueChanged<double> onCommit;
+
+  const _EditableMetricValue({
+    required this.rawValue,
+    required this.formattedText,
+    required this.min,
+    required this.max,
+    required this.color,
+    required this.onCommit,
+  });
+
+  @override
+  State<_EditableMetricValue> createState() => _EditableMetricValueState();
+}
+
+class _EditableMetricValueState extends State<_EditableMetricValue> {
+  bool _editing = false;
+  late TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _startEdit() {
+    final isWhole = (widget.rawValue - widget.rawValue.roundToDouble()).abs() < 1e-6;
+    _controller.text = isWhole
+        ? widget.rawValue.round().toString()
+        : widget.rawValue.toStringAsFixed(2);
+    _controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _controller.text.length,
+    );
+    setState(() => _editing = true);
+  }
+
+  void _commitEdit() {
+    if (!_editing) return;
+    final cleaned = _controller.text.replaceAll(RegExp(r'[^0-9.\-]'), '');
+    final parsed = double.tryParse(cleaned);
+    setState(() => _editing = false);
+    if (parsed != null) {
+      widget.onCommit(parsed.clamp(widget.min, widget.max).toDouble());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_editing) {
+      return TapRegion(
+        onTapOutside: (_) => _commitEdit(),
+        child: SizedBox(
+          width: 88,
+          height: 28,
+          child: TextField(
+            controller: _controller,
+            autofocus: true,
+            textAlign: TextAlign.right,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+            decoration: const InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            ),
+            onSubmitted: (_) => _commitEdit(),
+          ),
+        ),
+      );
+    }
+
+    return Tooltip(
+      message: 'Click to type exact value',
+      child: InkWell(
+        onTap: _startEdit,
+        borderRadius: BorderRadius.circular(4),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: widget.color.withValues(alpha: 0.45), width: 1),
+            ),
+          ),
+          child: Text(
+            widget.formattedText,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: widget.color,
+            ),
+          ),
         ),
       ),
     );

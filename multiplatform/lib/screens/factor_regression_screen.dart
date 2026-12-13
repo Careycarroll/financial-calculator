@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import '../engine/factor_engine.dart';
+import '../models/saved_portfolio.dart';
+import '../services/ticker_universe_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/ticker_import_dialog.dart';
 
 class FactorRegressionScreen extends StatefulWidget {
   const FactorRegressionScreen({super.key});
@@ -21,7 +26,9 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
   String _focusTicker = 'IJS';
 
   final TextEditingController _bulkController = TextEditingController();
+  final GlobalKey _chartCaptureKey = GlobalKey();
   String _bulkStatus = '';
+  List<String> _suggestions = const [];
 
   @override
   void initState() {
@@ -59,7 +66,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
     }
   }
 
-  void _applyBulkTickers(String raw) {
+  Future<void> _applyBulkTickers(String raw) async {
     final ds = _dataset;
     if (ds == null) return;
 
@@ -73,26 +80,20 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
 
     if (tokens.isEmpty) return;
 
-    final available = {for (final f in ds.preloadedFunds) f.ticker: f};
-    final valid = <String>[];
-    final unknown = <String>[];
-
-    for (final t in tokens) {
-      if (available.containsKey(t)) {
-        valid.add(t);
-      } else {
-        unknown.add(t);
-      }
-    }
+    final res = await TickerUniverseStore.instance.resolveTickers(
+      tokens,
+      ds.preloadedFunds,
+    );
+    if (!mounted) return;
 
     setState(() {
-      if (valid.isNotEmpty) {
-        _activeTickers = valid;
-        _focusTicker = valid.first;
-        _bulkStatus = 'Loaded ${valid.length} fund${valid.length == 1 ? '' : 's'}'
-            '${unknown.isNotEmpty ? ' · Not in preloaded set: ${unknown.join(', ')}' : ''}';
+      if (res.found.isNotEmpty) {
+        _activeTickers = res.found.map((f) => f.ticker).toList();
+        _focusTicker = _activeTickers.first;
+        _bulkStatus = 'Loaded ${res.found.length} fund${res.found.length == 1 ? '' : 's'}'
+            '${res.missing.isNotEmpty ? ' · Not found: ${res.missing.join(', ')}' : ''}';
       } else {
-        _bulkStatus = 'No matching preloaded funds for: ${unknown.join(', ')}';
+        _bulkStatus = 'No matching funds for: ${res.missing.join(', ')}';
       }
     });
   }
@@ -116,14 +117,21 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    final allFunds = <FactorFund>[
+      ...ds.preloadedFunds,
+      ...TickerUniverseStore.instance.importedFunds.where(
+        (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
+      ),
+    ];
+
     final model = ds.models.firstWhere(
       (m) => m.id == _selectedModelId,
       orElse: () => ds.models.first,
     );
 
-    final focusFund = ds.preloadedFunds.firstWhere(
+    final focusFund = allFunds.firstWhere(
       (f) => f.ticker == _focusTicker,
-      orElse: () => ds.preloadedFunds.first,
+      orElse: () => allFunds.first,
     );
 
     final aligned = alignFundWithFactors(focusFund.returns, ds.factorSeries);
@@ -150,10 +158,91 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
     }
 
     return StudioScaffold(
+      captureKey: _chartCaptureKey,
       title: 'Factor Regression & Style Analysis',
       subtitle:
           'Multivariate OLS across Kenneth French factors (${ds.factorSeries.first.date} to ${ds.factorSeries.last.date}) · ${model.name}',
-      sidebar: _buildSidebar(ds),
+      headerActions: [
+        TickerImportButton(onImported: () => setState(() {})),
+        ExportMenuButton(
+          buildPayload: regression == null
+              ? null
+              : () => ExportPayload(
+                    baseFileName: '${focusFund.ticker}_${model.id}_factors',
+                    pngBoundaryKey: _chartCaptureKey,
+                    csvHeaders: const [
+                      'Ticker',
+                      'Model',
+                      'Factor',
+                      'Beta',
+                      'StdError',
+                      'tStat',
+                      'pValue',
+                      'Significance',
+                    ],
+                    csvRows: [
+                      for (final l in regression!.loadings)
+                        [
+                          focusFund.ticker,
+                          model.shortName,
+                          l.symbol,
+                          l.beta.toStringAsFixed(4),
+                          l.stdError.toStringAsFixed(4),
+                          l.tStat.toStringAsFixed(3),
+                          l.pVal.toStringAsFixed(5),
+                          l.stars,
+                        ],
+                    ],
+                    jsonPayload: {
+                      'ticker': focusFund.ticker,
+                      'name': focusFund.name,
+                      'model': model.id,
+                      'sampleSize': regression.sampleSize,
+                      'rSquared': regression.rSquared,
+                      'adjRSquared': regression.adjRSquared,
+                      'fStat': regression.fStat,
+                      'alphaAnnualized': regression.alpha.annualized,
+                      'loadings': [
+                        for (final l in regression.loadings)
+                          {
+                            'factor': l.symbol,
+                            'beta': l.beta,
+                            'stdError': l.stdError,
+                            'tStat': l.tStat,
+                            'pVal': l.pVal,
+                            'stars': l.stars,
+                          },
+                      ],
+                    },
+                  ),
+        ),
+        PortfolioPickerButton(
+          currentHoldings: () {
+            final eqWeight = _activeTickers.isEmpty ? 100.0 : 100.0 / _activeTickers.length;
+            return _activeTickers
+                .map((t) => PortfolioHolding(ticker: t, weightPct: eqWeight))
+                .toList();
+          },
+          currentBenchmark: () => _focusTicker,
+          onLoadPortfolio: (pf) async {
+            final res = await TickerUniverseStore.instance.resolveTickers(
+              pf.holdings.map((h) => h.ticker).toList(),
+              ds.preloadedFunds,
+            );
+            if (!mounted) return;
+            setState(() {
+              if (res.found.isNotEmpty) {
+                _activeTickers = res.found.map((f) => f.ticker).toList();
+                _focusTicker = _activeTickers.first;
+                _bulkStatus = 'Loaded "${pf.name}" (${res.found.length} matched)';
+              } else {
+                _bulkStatus = 'None of "${pf.name}" tickers found in preloaded or local data.';
+              }
+            });
+          },
+        ),
+      ],
+      sidebar: _buildSidebar(ds, allFunds),
       sections: [
         if (regError != null)
           Card(
@@ -189,7 +278,16 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
     );
   }
 
-  Widget _buildSidebar(FactorDataset ds) {
+  void _onBulkInputChanged(String raw) {
+    final tokens = raw.trim().split(RegExp(r'[,\s]+'));
+    final lastToken = tokens.isNotEmpty ? tokens.last : '';
+    setState(() {
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+    });
+  }
+
+  Widget _buildSidebar(FactorDataset ds, List<FactorFund> allFunds) {
+    final indexed = TickerUniverseStore.instance.indexedCount;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -214,7 +312,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             ),
             const SizedBox(height: 16),
             TickerUniverseBar(
-              items: ds.preloadedFunds
+              items: allFunds
                   .map(
                     (f) => UniverseTickerItem(
                       ticker: f.ticker,
@@ -234,6 +332,11 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
               },
               bulkController: _bulkController,
               onLoadBulk: _applyBulkTickers,
+              onBulkInputChanged: _onBulkInputChanged,
+              suggestions: _suggestions,
+              indexBadge: indexed > 0
+                  ? '$indexed local tickers indexed — type any ticker to search & load'
+                  : null,
               bulkStatus: _bulkStatus,
             ),
           ],

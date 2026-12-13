@@ -1,0 +1,100 @@
+import 'package:flutter/material.dart';
+import '../services/export_service.dart';
+import '../theme/app_theme.dart';
+
+class ExportPayload {
+  final String baseFileName;
+  final List<String> csvHeaders;
+  final List<List<String>> csvRows;
+  final Map<String, dynamic> jsonPayload;
+  final GlobalKey? pngBoundaryKey;
+
+  const ExportPayload({
+    required this.baseFileName,
+    required this.csvHeaders,
+    required this.csvRows,
+    required this.jsonPayload,
+    this.pngBoundaryKey,
+  });
+}
+
+/// Reusable header export menu (CSV, JSON, PNG) for any analytics studio.
+class ExportMenuButton extends StatelessWidget {
+  final ExportPayload Function()? buildPayload;
+
+  const ExportMenuButton({super.key, required this.buildPayload});
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<ExportFormat>(
+      tooltip: 'Export Results',
+      color: AppColors.surfaceElevated,
+      enabled: buildPayload != null,
+      onSelected: (format) async {
+        final payload = buildPayload?.call();
+        if (payload == null) return;
+
+        String msg;
+        switch (format) {
+          case ExportFormat.csv:
+            msg = await ExportService.exportCsv(
+              fileName: '${payload.baseFileName}.csv',
+              headers: payload.csvHeaders,
+              rows: payload.csvRows,
+            );
+          case ExportFormat.json:
+            msg = await ExportService.exportJson(
+              fileName: '${payload.baseFileName}.json',
+              payload: payload.jsonPayload,
+            );
+          case ExportFormat.png:
+            if (payload.pngBoundaryKey == null) {
+              msg = 'No chart boundary configured for PNG export.';
+            } else {
+              msg = await ExportService.exportPng(
+                fileName: '${payload.baseFileName}.png',
+                boundaryKey: payload.pngBoundaryKey!,
+              );
+            }
+        }
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg), duration: const Duration(seconds: 3)),
+        );
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: ExportFormat.csv,
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.table_view_outlined, size: 18),
+            title: Text('Export CSV'),
+          ),
+        ),
+        PopupMenuItem(
+          value: ExportFormat.json,
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.data_object, size: 18),
+            title: Text('Export JSON'),
+          ),
+        ),
+        PopupMenuItem(
+          value: ExportFormat.png,
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.image_outlined, size: 18),
+            title: Text('Save Report PNG'),
+          ),
+        ),
+      ],
+      child: IgnorePointer(
+        child: OutlinedButton.icon(
+          onPressed: () {},
+          icon: const Icon(Icons.download_outlined, size: 18),
+          label: const Text('Export'),
+        ),
+      ),
+    );
+  }
+}
