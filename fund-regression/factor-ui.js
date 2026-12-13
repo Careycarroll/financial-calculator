@@ -69,6 +69,9 @@ function initDom() {
 
   el.assetChipList = document.getElementById('asset-chip-list');
   el.btnAddAsset = document.getElementById('btn-add-asset');
+  el.bulkTickerInput = document.getElementById('bulk-ticker-input');
+  el.btnLoadTickers = document.getElementById('btn-load-tickers');
+  el.bulkTickerStatus = document.getElementById('bulk-ticker-status');
 
   // Scorecards
   el.cardRSquared = document.getElementById('card-r-squared');
@@ -1490,6 +1493,55 @@ function wireEvents() {
           renderUI();
         }
       });
+    });
+  }
+
+  // Bulk Ticker Input (space, comma, or newline-delimited)
+  function loadBulkTickers(rawText) {
+    const tokens = Array.from(new Set(
+      (rawText || '')
+        .replace(/\+/g, ' ')
+        .split(/[,\s]+/)
+        .map(s => s.trim().toUpperCase())
+        .filter(Boolean)
+    ));
+    if (tokens.length === 0) return;
+
+    const validTickers = [];
+    const unknownTickers = [];
+    tokens.forEach(sym => {
+      if (resolveFund(sym)) {
+        validTickers.push(sym);
+      } else {
+        unknownTickers.push(sym);
+      }
+    });
+
+    if (validTickers.length > 0) {
+      state.activeTickers = validTickers;
+      state.focusTicker = validTickers[0];
+      runAnalysis();
+      renderUI();
+      if (el.bulkTickerStatus) {
+        el.bulkTickerStatus.style.color = unknownTickers.length > 0 ? '#fbbf24' : '#94a3b8';
+        el.bulkTickerStatus.textContent = `Loaded ${validTickers.length} fund${validTickers.length === 1 ? '' : 's'}` +
+          (unknownTickers.length > 0 ? ` · Not found: ${unknownTickers.join(', ')}` : '');
+      }
+    } else if (el.bulkTickerStatus) {
+      el.bulkTickerStatus.style.color = '#f87171';
+      el.bulkTickerStatus.textContent = `No matching funds found: ${unknownTickers.join(', ')}`;
+    }
+  }
+
+  if (el.btnLoadTickers && el.bulkTickerInput) {
+    el.btnLoadTickers.addEventListener('click', () => {
+      loadBulkTickers(el.bulkTickerInput.value);
+    });
+    el.bulkTickerInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        loadBulkTickers(el.bulkTickerInput.value);
+      }
     });
   }
 
