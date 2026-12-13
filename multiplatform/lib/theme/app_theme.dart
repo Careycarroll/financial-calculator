@@ -41,6 +41,17 @@ ThemeData buildAppTheme() {
         side: const BorderSide(color: AppColors.border, width: 1),
       ),
     ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.surfaceElevated,
+      contentTextStyle: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: AppColors.border, width: 1),
+      ),
+      elevation: 6,
+      width: 360,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.bg,

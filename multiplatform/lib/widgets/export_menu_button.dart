@@ -56,11 +56,35 @@ class ExportMenuButton extends StatelessWidget {
                 boundaryKey: payload.pngBoundaryKey!,
               );
             }
+          case ExportFormat.copyPng:
+            if (payload.pngBoundaryKey == null) {
+              msg = 'No chart boundary configured for PNG copy.';
+            } else {
+              msg = await ExportService.copyPng(
+                boundaryKey: payload.pngBoundaryKey!,
+              );
+            }
         }
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), duration: const Duration(seconds: 3)),
-        );
+        final isErr = msg.startsWith('Failed') || msg.startsWith('Unable');
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Row(
+                children: [
+                  Icon(
+                    isErr ? Icons.error_outline : Icons.check_circle_outline,
+                    size: 18,
+                    color: isErr ? AppColors.negative : AppColors.positive,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(msg)),
+                ],
+              ),
+            ),
+          );
       },
       itemBuilder: (_) => const [
         PopupMenuItem(
@@ -85,6 +109,14 @@ class ExportMenuButton extends StatelessWidget {
             dense: true,
             leading: Icon(Icons.image_outlined, size: 18),
             title: Text('Save Report PNG'),
+          ),
+        ),
+        PopupMenuItem(
+          value: ExportFormat.copyPng,
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.copy_outlined, size: 18),
+            title: Text('Copy Report PNG'),
           ),
         ),
       ],
