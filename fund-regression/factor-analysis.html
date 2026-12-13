@@ -429,6 +429,19 @@
                 ➕ Add Fund / ETF
               </button>
             </div>
+            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.65rem;">
+              <input
+                type="text"
+                id="bulk-ticker-input"
+                placeholder="Paste space, comma, or newline-delimited tickers (e.g. XLK XLI XLE IBB)..."
+                aria-label="Bulk ticker list"
+                style="flex: 1; min-width: 240px; padding: 0.4rem 0.65rem; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 0.85rem;"
+              />
+              <button type="button" class="btn-secondary btn-sm" id="btn-load-tickers">
+                Load Tickers
+              </button>
+              <span id="bulk-ticker-status" style="font-size: 0.78rem; color: #94a3b8;"></span>
+            </div>
           </div>
         </div>
       </section>
