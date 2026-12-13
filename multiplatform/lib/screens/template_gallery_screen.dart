@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../engine/factor_engine.dart';
+import '../models/saved_portfolio.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
 
@@ -317,10 +319,29 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
       title: 'Template 2: Portfolio Builder & Backtest Page',
       subtitle: 'WeightAllocationEditor + EfficientFrontierChart + Holdings Summary',
       headerActions: [
-        OutlinedButton.icon(
-          onPressed: () {},
-          icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-          label: const Text('Save Portfolio'),
+        PortfolioPickerButton(
+          label: 'Save / Load Portfolio',
+          currentHoldings: () => _weights
+              .map((w) => PortfolioHolding(
+                    ticker: w.ticker,
+                    name: w.name,
+                    weightPct: w.weightPct,
+                  ))
+              .toList(),
+          onLoadPortfolio: (pf) {
+            final known = _catalog.map((c) => c.$1).toSet();
+            final loaded = pf.holdings
+                .where((h) => known.contains(h.ticker))
+                .map((h) => WeightAllocationItem(
+                      ticker: h.ticker,
+                      name: h.name,
+                      weightPct: h.weightPct,
+                    ))
+                .toList();
+            if (loaded.isNotEmpty) {
+              setState(() => _weights = loaded);
+            }
+          },
         ),
       ],
       sidebar: Card(

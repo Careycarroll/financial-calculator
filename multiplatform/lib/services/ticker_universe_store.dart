@@ -1,0 +1,133 @@
+import 'package:flutter/foundation.dart';
+import '../engine/csv_ticker_parser.dart';
+import '../engine/factor_engine.dart';
+import 'local_folder_scanner_stub.dart'
+    if (dart.library.io) 'local_folder_scanner_io.dart' as scanner;
+
+class TickerUniverseStore extends ChangeNotifier {
+  TickerUniverseStore._internal();
+  static final TickerUniverseStore instance = TickerUniverseStore._internal();
+
+  String? _folderPath;
+  Map<String, String> _folderIndex = {};
+  final Map<String, FactorFund> _importedFunds = {};
+
+  bool get supportsFolderScan => scanner.supportsLocalFolderScan;
+  String? get folderPath => _folderPath;
+  int get indexedCount => _folderIndex.length;
+  List<FactorFund> get importedFunds => _importedFunds.values.toList();
+
+  /// Returns up to [limit] indexed tickers matching [query] (prefix matches first).
+  List<String> searchIndexedTickers(String query, {int limit = 12}) {
+    final q = query.trim().toUpperCase();
+    if (q.isEmpty || _folderIndex.isEmpty) return const [];
+    final prefix = <String>[];
+    final contains = <String>[];
+    for (final t in _folderIndex.keys) {
+      if (t.startsWith(q)) {
+        prefix.add(t);
+      } else if (t.contains(q)) {
+        contains.add(t);
+      }
+      if (prefix.length >= limit) break;
+    }
+    prefix.sort();
+    contains.sort();
+    return [...prefix, ...contains].take(limit).toList();
+  }
+
+  Future<int> indexFolder(String path) async {
+    final index = await scanner.scanLocalTickerFolder(path);
+    _folderPath = path.trim();
+    _folderIndex = index;
+    notifyListeners();
+    return index.length;
+  }
+
+  FactorFund importCsvText(
+    String text, {
+    String filename = 'custom.csv',
+    String? tickerOverride,
+    String? nameOverride,
+  }) {
+    final fund = parseCsvToFactorFund(
+      text,
+      filename: filename,
+      tickerOverride: tickerOverride,
+      nameOverride: nameOverride,
+    );
+    _importedFunds[fund.ticker] = fund;
+    notifyListeners();
+    return fund;
+  }
+
+  FactorFund importMappedTable({
+    required String text,
+    required int dateColIndex,
+    required int valueColIndex,
+    required CsvValueKind valueKind,
+    String filename = 'custom.csv',
+    String? tickerOverride,
+    String? nameOverride,
+  }) {
+    final fund = parseMappedTableToFactorFund(
+      text,
+      dateColIndex: dateColIndex,
+      valueColIndex: valueColIndex,
+      valueKind: valueKind,
+      filename: filename,
+      tickerOverride: tickerOverride,
+      nameOverride: nameOverride,
+    );
+    _importedFunds[fund.ticker] = fund;
+    notifyListeners();
+    return fund;
+  }
+
+  /// Resolves [tickers] from [preloadedFunds], already-imported funds, or lazy-loads
+  /// matching files from the indexed local folder on desktop.
+  Future<({List<FactorFund> found, List<String> missing})> resolveTickers(
+    List<String> tickers,
+    List<FactorFund> preloadedFunds,
+  ) async {
+    final preloadedMap = {for (final f in preloadedFunds) f.ticker: f};
+    final found = <FactorFund>[];
+    final missing = <String>[];
+    bool addedNew = false;
+
+    for (final raw in tickers) {
+      final sym = raw.trim().toUpperCase();
+      if (sym.isEmpty) continue;
+
+      final existing = _importedFunds[sym] ?? preloadedMap[sym];
+      if (existing != null) {
+        found.add(existing);
+        continue;
+      }
+
+      final filePath = _folderIndex[sym];
+      if (filePath != null) {
+        try {
+          final text = await scanner.readLocalFileText(filePath);
+          final fund = parseCsvToFactorFund(
+            text,
+            filename: filePath,
+            tickerOverride: sym,
+            nameOverride: '$sym (Local Data)',
+          );
+          _importedFunds[sym] = fund;
+          found.add(fund);
+          addedNew = true;
+          continue;
+        } catch (_) {
+          // Fall through to missing if file failed to parse
+        }
+      }
+
+      missing.add(sym);
+    }
+
+    if (addedNew) notifyListeners();
+    return (found: found, missing: missing);
+  }
+}
