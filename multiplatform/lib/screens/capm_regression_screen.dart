@@ -251,6 +251,7 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
         if (focusAnalysis != null) _buildScorecards(focusAnalysis),
         ChartCard(
           title: 'Security Market Line: Risk (β) vs. Annualized Return',
+          infoText: 'Plots each fund\'s realized return against its Market Beta (β). Funds sitting above the dashed Security Market Line delivered positive CAPM alpha per unit of systematic risk.',
           subtitle: 'Funds above the dashed SML generated positive CAPM alpha vs. ${benchFund.ticker}',
           child: SmlScatterChart(
             analyses: analyses,
@@ -359,6 +360,7 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
   Widget _buildScorecardTable(List<FundCapmAnalysis> analyses, String benchTicker) {
     return AnalyticsTableCard(
       title: 'Executive Fund Scorecard (${analyses.length} funds)',
+      infoText: 'Side-by-side CAPM diagnostics: Beta measures market sensitivity, Alpha measures risk-adjusted outperformance, and Up/Down Capture shows participation in rallies vs. selloffs.',
       columns: const [
         DataColumn(label: Text('Ticker')),
         DataColumn(label: Text('CAGR'), numeric: true),

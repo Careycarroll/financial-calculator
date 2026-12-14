@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/csv_ticker_parser.dart';
 import '../engine/factor_engine.dart';
 import 'local_folder_scanner_stub.dart'
@@ -8,7 +9,9 @@ class TickerUniverseStore extends ChangeNotifier {
   TickerUniverseStore._internal();
   static final TickerUniverseStore instance = TickerUniverseStore._internal();
 
+  static const _folderPrefsKey = 'ticker_universe_folder_v1';
   String? _folderPath;
+  bool _restored = false;
   Map<String, String> _folderIndex = {};
   final Map<String, FactorFund> _importedFunds = {};
 
@@ -37,11 +40,38 @@ class TickerUniverseStore extends ChangeNotifier {
   }
 
   Future<int> indexFolder(String path) async {
-    final index = await scanner.scanLocalTickerFolder(path);
-    _folderPath = path.trim();
+    final clean = path.trim();
+    final index = await scanner.scanLocalTickerFolder(clean);
+    _folderPath = clean;
     _folderIndex = index;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_folderPrefsKey, clean);
+    } catch (_) {}
     notifyListeners();
     return index.length;
+  }
+
+  /// Restores the persisted local ticker folder (if any) and eagerly loads
+  /// any [tickers] from that folder so startup portfolios work immediately.
+  Future<void> ensureRestoredAndResolve(List<String> tickers) async {
+    if (!_restored) {
+      _restored = true;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final savedPath = prefs.getString(_folderPrefsKey);
+        if (savedPath != null &&
+            savedPath.trim().isNotEmpty &&
+            supportsFolderScan &&
+            _folderIndex.isEmpty) {
+          _folderPath = savedPath.trim();
+          _folderIndex = await scanner.scanLocalTickerFolder(_folderPath!);
+        }
+      } catch (_) {}
+    }
+    if (_folderIndex.isNotEmpty && tickers.isNotEmpty) {
+      await resolveTickers(tickers, const []);
+    }
   }
 
   FactorFund importCsvText(

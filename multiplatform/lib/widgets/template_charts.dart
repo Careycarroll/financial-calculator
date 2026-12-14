@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import 'chart_interaction.dart';
 
 class FrontierPoint {
   final String label;
@@ -29,34 +30,10 @@ class EfficientFrontierChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 240,
-      width: double.infinity,
-      child: CustomPaint(
-        painter: _FrontierPainter(frontierCurve, assets),
-      ),
-    );
-  }
-}
-
-class _FrontierPainter extends CustomPainter {
-  final List<FrontierPoint> frontierCurve;
-  final List<FrontierPoint> assets;
-
-  _FrontierPainter(this.frontierCurve, this.assets);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const leftPad = 48.0;
-    const rightPad = 20.0;
-    const topPad = 14.0;
-    const bottomPad = 28.0;
-
-    final w = math.max(10.0, size.width - leftPad - rightPad);
-    final h = math.max(10.0, size.height - topPad - bottomPad);
-
     final all = [...frontierCurve, ...assets];
-    if (all.isEmpty) return;
+    if (all.isEmpty) {
+      return const SizedBox(height: 240);
+    }
 
     double minX = all.first.risk;
     double maxX = all.first.risk;
@@ -73,25 +50,97 @@ class _FrontierPainter extends CustomPainter {
     minY = math.max(0.0, minY - 2.0);
     maxY += 2.0;
 
+    return InteractiveChartFrame(
+      height: 280,
+      painterBuilder: (_) => _FrontierPainter(frontierCurve, assets, minX, maxX, minY, maxY),
+      hitTest: (pos, size) {
+        const leftPad = 52.0;
+        const rightPad = 24.0;
+        const topPad = 14.0;
+        const bottomPad = 28.0;
+        final w = math.max(10.0, size.width - leftPad - rightPad);
+        final h = math.max(10.0, size.height - topPad - bottomPad);
+
+        double xFor(double x) => leftPad + ((x - minX) / math.max(0.1, maxX - minX)) * w;
+        double yFor(double y) => topPad + h - ((y - minY) / math.max(0.1, maxY - minY)) * h;
+
+        FrontierPoint? best;
+        double bestDist = 24.0;
+        for (final p in all) {
+          final dx = xFor(p.risk) - pos.dx;
+          final dy = yFor(p.ret) - pos.dy;
+          final d = math.sqrt(dx * dx + dy * dy);
+          if (d < bestDist) {
+            bestDist = d;
+            best = p;
+          }
+        }
+        if (best == null) return null;
+        return ChartHoverResult(
+          anchor: pos,
+          title: best.label.isEmpty ? 'Frontier Portfolio' : best.label,
+          rows: [
+            (
+              label: 'Expected Return',
+              value: '${best.ret.toStringAsFixed(2)}%',
+              color: best.isPortfolio ? AppColors.positive : AppColors.warning,
+            ),
+            (
+              label: 'Volatility (σ)',
+              value: '${best.risk.toStringAsFixed(2)}%',
+              color: AppColors.accent,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _FrontierPainter extends CustomPainter {
+  final List<FrontierPoint> frontierCurve;
+  final List<FrontierPoint> assets;
+  final double minX;
+  final double maxX;
+  final double minY;
+  final double maxY;
+
+  _FrontierPainter(
+    this.frontierCurve,
+    this.assets,
+    this.minX,
+    this.maxX,
+    this.minY,
+    this.maxY,
+  );
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const leftPad = 52.0;
+    const rightPad = 24.0;
+    const topPad = 14.0;
+    const bottomPad = 28.0;
+
+    final w = math.max(10.0, size.width - leftPad - rightPad);
+    final h = math.max(10.0, size.height - topPad - bottomPad);
+
     double xFor(double x) => leftPad + ((x - minX) / math.max(0.1, maxX - minX)) * w;
     double yFor(double y) => topPad + h - ((y - minY) / math.max(0.1, maxY - minY)) * h;
 
-    final gridPaint = Paint()
-      ..color = AppColors.border.withValues(alpha: 0.4)
-      ..strokeWidth = 1;
-    for (int i = 0; i <= 4; i++) {
-      final yVal = minY + (maxY - minY) * (i / 4);
-      final y = yFor(yVal);
-      canvas.drawLine(Offset(leftPad, y), Offset(leftPad + w, y), gridPaint);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: '${yVal.toStringAsFixed(0)}%',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(leftPad - tp.width - 6, y - tp.height / 2));
-    }
+    drawChartGridAndAxes(
+      canvas: canvas,
+      leftPad: leftPad,
+      topPad: topPad,
+      chartW: w,
+      chartH: h,
+      minY: minY,
+      maxY: maxY,
+      formatY: (v) => '${v.toStringAsFixed(1)}%',
+      xLabels: [
+        for (int i = 0; i < 5; i++)
+          '${(minX + (maxX - minX) * (i / 4)).toStringAsFixed(1)}%',
+      ],
+    );
 
     if (frontierCurve.length >= 2) {
       final path = Path();
@@ -112,6 +161,7 @@ class _FrontierPainter extends CustomPainter {
       );
     }
 
+    final placed = <Rect>[];
     for (final a in assets) {
       final pt = Offset(xFor(a.risk), yFor(a.ret));
       canvas.drawCircle(
@@ -130,7 +180,21 @@ class _FrontierPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(pt.dx + 8, pt.dy - tp.height / 2));
+
+      final preferLeft = pt.dx + 8 + tp.width > size.width - rightPad;
+      final baseX = preferLeft ? pt.dx - 8 - tp.width : pt.dx + 8;
+      final baseY = pt.dy - tp.height / 2;
+      var candidate = Rect.fromLTWH(baseX, baseY, tp.width, tp.height);
+      const offsets = [0.0, -14.0, 14.0, -26.0, 26.0];
+      for (final dy in offsets) {
+        final test = Rect.fromLTWH(baseX, baseY + dy, tp.width, tp.height);
+        if (!placed.any((r) => r.overlaps(test))) {
+          candidate = test;
+          break;
+        }
+      }
+      placed.add(candidate);
+      tp.paint(canvas, candidate.topLeft);
     }
   }
 

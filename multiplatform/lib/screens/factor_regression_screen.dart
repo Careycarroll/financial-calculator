@@ -24,7 +24,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
   FactorDataset? _dataset;
   String? _loadError;
 
-  String _selectedModelId = 'ff3';
+  String _selectedModelId = 'ff6';
   int _rollingMonths = 36;
   _DeepDiveMode _deepDiveMode = _DeepDiveMode.single;
   String _overlayFactorKey = 'smb';
@@ -395,10 +395,12 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             _buildLoadingsTable(focusFund, model, regression),
             ChartCard(
               title: '${focusFund.ticker} Exposure Profile',
+              infoText: 'Visualizes factor betas (MKT, SMB, HML, etc.) and statistical significance stars (* p<0.1, ** p<0.05, *** p<0.01). Large positive SMB/HML bars indicate Small-Cap Value tilt.',
               child: FactorLoadingsChart(loadings: regression.loadings),
             ),
             ChartCard(
               title: '${focusFund.ticker} Rolling Factor Drift (${_rollingMonths}M Window)',
+              infoText: 'Tracks whether the fund\'s style exposures stay constant over time or drift across market cycles.',
               trailing: Wrap(
                 spacing: 6,
                 children: [24, 36, 48, 60].map((w) {
@@ -413,10 +415,12 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             ),
             ChartCard(
               title: '${focusFund.ticker} Rolling Alpha & R² (${_rollingMonths}M Window)',
+              infoText: 'Rolling annualized alpha (unexplained outperformance) and R² (how tightly the factor model explains returns).',
               child: RollingAlphaR2Chart(points: rolling),
             ),
             ChartCard(
               title: '${focusFund.ticker} Cumulative Excess Return vs. Factor Model',
+              infoText: 'Compares actual cumulative excess return against the return predicted by factor exposures. The gap between lines is cumulative alpha.',
               child: CumulativeAttributionChart(
                 dates: regression.dates,
                 actualExcess: regression.actualExcess,
@@ -463,9 +467,23 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Factor Model',
-              style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+            Row(
+              children: [
+                const Text(
+                  'Factor Model',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                ),
+                const SizedBox(width: 6),
+                const InfoBubbleIcon(
+                  title: 'Factor Models Comparison',
+                  message:
+                      '• CAPM (1-Factor): Market risk only (MKT-RF). Baseline check for market beta.\n\n'
+                      '• FF 3-Factor: Adds Size (SMB: Small minus Big) and Value (HML: High minus Low B/M). Classic style box decomposition.\n\n'
+                      '• Carhart 4-Factor: Adds Momentum (MOM: trailing 12-1M winners minus losers). Essential for trend/growth funds.\n\n'
+                      '• FF 5-Factor: Adds Profitability (RMW: Robust minus Weak) and Investment (CMA: Conservative minus Aggressive). Explains "Quality" tilts.\n\n'
+                      '• FF 6-Factor: Combines all 5 FF factors + Momentum (MOM) for the most complete attribution.',
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -552,6 +570,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
   Widget _buildLoadingsTable(FactorFund fund, FactorModel model, RegressionResult reg) {
     return AnalyticsTableCard(
       title: '${fund.ticker} — ${model.name} Loadings',
+      infoText: 'Multivariate OLS regression coefficients. Beta shows sensitivity to each factor; t-Stat > 2.0 (p < 0.05) indicates statistically significant exposure.',
       columns: const [
         DataColumn(label: Text('Factor')),
         DataColumn(label: Text('Beta (β)'), numeric: true),
@@ -612,6 +631,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
     final firstLoadings = items.first.reg.loadings;
     return AnalyticsTableCard(
       title: 'Factor Summary (${items.length} assets · ${model.shortName})',
+      infoText: 'Cross-fund comparison of annualized alpha, factor betas, and R². Helps identify which fund delivers the highest factor tilt or alpha per unit of cost.',
       columns: [
         const DataColumn(label: Text('Ticker')),
         const DataColumn(label: Text('Months'), numeric: true),
@@ -925,6 +945,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
           const SizedBox(height: 16),
           ChartCard(
             title: 'Factor Correlation Matrix',
+            infoText: 'Correlations between the factors themselves (e.g., MKT-RF, SMB, HML). Low correlations confirm the factors capture distinct return premia.',
             child: CorrelationHeatmapGrid(
               labels: [for (final r in stats.rows) r.symbol],
               matrix: stats.correlationMatrix,
