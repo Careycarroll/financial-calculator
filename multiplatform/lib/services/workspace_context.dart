@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'diagnostics_log.dart';
+import 'ticker_universe_store.dart';
 
 enum DateWindowPreset {
   max('Max', null),
@@ -103,8 +105,11 @@ class WorkspaceContext extends ChangeNotifier {
 
   GuidedWorkflow? _activeWorkflow;
   int _workflowStepIndex = 0;
+  String? _pendingToolId;
+  String? _basePortfolioId;
 
   List<String> get activeTickers => List.unmodifiable(_activeTickers);
+  String? get basePortfolioId => _basePortfolioId;
   Map<String, double> get weightsPct => Map.unmodifiable(_weightsPct);
   String get focusTicker => _focusTicker;
   String get benchmarkTicker => _benchmarkTicker;
@@ -122,6 +127,17 @@ class WorkspaceContext extends ChangeNotifier {
       if (raw != null && raw.isNotEmpty) {
         _activeTickers = raw;
       }
+      final rawWeights = prefs.getString('${_prefsKey}_weights');
+      if (rawWeights != null && rawWeights.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawWeights) as Map<String, dynamic>;
+          _weightsPct = {
+            for (final e in decoded.entries)
+              e.key: (e.value as num).toDouble(),
+          };
+        } catch (_) {}
+      }
+      _basePortfolioId = prefs.getString('${_prefsKey}_base_pf_id');
       _focusTicker = prefs.getString('${_prefsKey}_focus') ?? _activeTickers.first;
       _benchmarkTicker = prefs.getString('${_prefsKey}_bench') ?? 'VOO';
       _riskFreeRateAnnual = prefs.getDouble('${_prefsKey}_rf') ?? 0.03;
@@ -133,6 +149,9 @@ class WorkspaceContext extends ChangeNotifier {
         );
       }
       notifyListeners();
+      // Auto-restore local ticker folder & resolve active base tickers
+      await TickerUniverseStore.instance.ensureRestoredAndResolve(_activeTickers);
+      notifyListeners();
     } catch (e) {
       DiagnosticsLog.instance.log('Workspace', 'Using in-memory defaults: $e');
     }
@@ -142,6 +161,10 @@ class WorkspaceContext extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList('${_prefsKey}_tickers', _activeTickers);
+      await prefs.setString('${_prefsKey}_weights', jsonEncode(_weightsPct));
+      if (_basePortfolioId != null) {
+        await prefs.setString('${_prefsKey}_base_pf_id', _basePortfolioId!);
+      }
       await prefs.setString('${_prefsKey}_focus', _focusTicker);
       await prefs.setString('${_prefsKey}_bench', _benchmarkTicker);
       await prefs.setDouble('${_prefsKey}_rf', _riskFreeRateAnnual);
@@ -226,6 +249,23 @@ class WorkspaceContext extends ChangeNotifier {
   void exitWorkflow() {
     _activeWorkflow = null;
     _workflowStepIndex = 0;
+    notifyListeners();
+  }
+
+  String? consumePendingToolId() {
+    final id = _pendingToolId;
+    _pendingToolId = null;
+    return id;
+  }
+
+  void requestOpenTool(String toolId) {
+    _pendingToolId = toolId;
+    notifyListeners();
+  }
+
+  void setBasePortfolioId(String? id) {
+    _basePortfolioId = id;
+    _savePrefs();
     notifyListeners();
   }
 

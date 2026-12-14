@@ -122,17 +122,110 @@ class StudioScaffold extends StatelessWidget {
   }
 }
 
+class InfoBubbleIcon extends StatelessWidget {
+  final String title;
+  final String message;
+  final double size;
+
+  const InfoBubbleIcon({
+    super.key,
+    required this.title,
+    required this.message,
+    this.size = 15,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: message,
+      waitDuration: const Duration(milliseconds: 250),
+      preferBelow: false,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.border),
+      ),
+      textStyle: const TextStyle(
+        fontSize: 18,
+        color: AppColors.textPrimary,
+        height: 1.4,
+      ),
+      child: InkWell(
+        onTap: () {
+          showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              backgroundColor: AppColors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: AppColors.border),
+              ),
+              title: Row(
+                children: [
+                  const Icon(Icons.info_outline, size: 24, color: AppColors.accent),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              content: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: SingleChildScrollView(
+                  child: Text(
+                    message,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      height: 1.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Got it', style: TextStyle(fontSize: 16)),
+                ),
+              ],
+            ),
+          );
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: Icon(
+            Icons.info_outline,
+            size: size,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ScorecardMetric {
   final String title;
   final String value;
   final String subtitle;
   final Color valueColor;
+  final String? infoText;
 
   const ScorecardMetric({
     required this.title,
     required this.value,
     required this.subtitle,
     this.valueColor = AppColors.textPrimary,
+    this.infoText,
   });
 }
 
@@ -168,12 +261,24 @@ class ScorecardGrid extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        m.title,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              m.title,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          if (m.infoText != null)
+                            InfoBubbleIcon(
+                              title: m.title,
+                              message: m.infoText!,
+                              size: 14,
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -208,6 +313,7 @@ class ScorecardGrid extends StatelessWidget {
 class ChartCard extends StatelessWidget {
   final String title;
   final String? subtitle;
+  final String? infoText;
   final Widget? trailing;
   final Widget child;
 
@@ -215,6 +321,7 @@ class ChartCard extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.infoText,
     this.trailing,
     required this.child,
   });
@@ -236,13 +343,24 @@ class ChartCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (infoText != null) ...[
+                          const SizedBox(width: 6),
+                          InfoBubbleIcon(title: title, message: infoText!),
+                        ],
+                      ],
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
@@ -271,6 +389,7 @@ class ChartCard extends StatelessWidget {
 /// Standard card wrapper for horizontally scrollable analytical data tables.
 class AnalyticsTableCard extends StatelessWidget {
   final String title;
+  final String? infoText;
   final Widget? trailing;
   final List<DataColumn> columns;
   final List<DataRow> rows;
@@ -278,6 +397,7 @@ class AnalyticsTableCard extends StatelessWidget {
   const AnalyticsTableCard({
     super.key,
     required this.title,
+    this.infoText,
     this.trailing,
     required this.columns,
     required this.rows,
@@ -295,13 +415,23 @@ class AnalyticsTableCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      if (infoText != null) ...[
+                        const SizedBox(width: 6),
+                        InfoBubbleIcon(title: title, message: infoText!),
+                      ],
+                    ],
                   ),
                 ),
                 if (trailing != null) trailing!,
@@ -609,6 +739,7 @@ class ParameterSliderItem {
   final double max;
   final int divisions;
   final String Function(double) formatValue;
+  final String? infoText;
 
   const ParameterSliderItem({
     required this.id,
@@ -618,18 +749,21 @@ class ParameterSliderItem {
     required this.max,
     required this.divisions,
     required this.formatValue,
+    this.infoText,
   });
 }
 
 /// Reusable parameter slider group for Monte Carlo, Retirement, and Fixed Income studios.
 class ParameterSliderGroup extends StatelessWidget {
   final String title;
+  final String? infoText;
   final List<ParameterSliderItem> items;
   final void Function(String id, double newValue) onChanged;
 
   const ParameterSliderGroup({
     super.key,
     required this.title,
+    this.infoText,
     required this.items,
     required this.onChanged,
   });
@@ -639,9 +773,17 @@ class ParameterSliderGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+        Row(
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+            ),
+            if (infoText != null) ...[
+              const SizedBox(width: 6),
+              InfoBubbleIcon(title: title, message: infoText!),
+            ],
+          ],
         ),
         const SizedBox(height: 10),
         ...items.map((p) {

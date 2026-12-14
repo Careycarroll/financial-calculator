@@ -509,6 +509,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       ],
       ChartCard(
         title: '${focusFund.ticker} Growth of \$10,000 vs. ${benchFund.ticker}',
+        infoText: 'Compares cumulative wealth of \$10,000 invested in the manager vs. the benchmark. Look for steady outperformance rather than a single lucky spike.',
         child: MultiSeriesLineChart(
           unitSuffix: 'k',
           series: [
@@ -529,6 +530,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       ),
       ChartCard(
         title: '${focusFund.ticker} Monthly Active Return vs. ${benchFund.ticker}',
+        infoText: 'Month-by-month active excess return (Fund − Benchmark). Clusters of positive or negative bars reveal regime-dependent skill.',
         child: ResidualsTimeSeriesChart(
           dates: [for (final p in res.series) p.date],
           residuals: [for (final p in res.series) p.monthlyExcess],
@@ -536,6 +538,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       ),
       ChartCard(
         title: 'Underwater Drawdown (%) — ${focusFund.ticker} vs. ${benchFund.ticker}',
+        infoText: 'Percentage decline from prior peak. Shallower troughs and faster recoveries indicate stronger downside protection.',
         child: MultiSeriesLineChart(
           unitSuffix: '%',
           series: [
@@ -556,6 +559,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       ),
       ChartCard(
         title: '${focusFund.ticker} Rolling ${_rollingMonths}M Active Excess Return',
+        infoText: 'Rolling annualized active return and tracking error. Consistent positive active return with stable tracking error signals repeatable manager skill.',
         trailing: Wrap(
           spacing: 6,
           children: [24, 36, 48, 60].map((w) {
@@ -606,7 +610,15 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           return DataRow(
             cells: [
               DataCell(Text(r.label, style: const TextStyle(fontWeight: FontWeight.w600))),
-              DataCell(Text('${(r.fundReturn * 100).toStringAsFixed(2)}%')),
+              DataCell(
+                Text(
+                  '${(r.fundReturn * 100).toStringAsFixed(2)}%',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: benchmarkCompareColor(r.fundReturn, r.benchReturn),
+                  ),
+                ),
+              ),
               DataCell(Text('${(r.benchReturn * 100).toStringAsFixed(2)}%')),
               DataCell(
                 Text(
@@ -677,17 +689,17 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
     String num2(double v) => v.toStringAsFixed(2);
 
     final rows = [
-      ('CAGR', pct(f.risk.cagr), pct(b.risk.cagr)),
-      ('Annualized Volatility', pct(f.risk.annualVolatility), pct(b.risk.annualVolatility)),
-      ('Best Year', pct(bestFundYr), pct(bestBenchYr)),
-      ('Worst Year', pct(worstFundYr), pct(worstBenchYr)),
-      ('Max Drawdown', pct(f.risk.maxDrawdown), pct(b.risk.maxDrawdown)),
-      ('Sharpe Ratio', num2(f.risk.sharpeRatio), num2(b.risk.sharpeRatio)),
-      ('Sortino Ratio', num2(f.risk.sortinoRatio), num2(b.risk.sortinoRatio)),
-      ('Beta (vs. ${benchFund.ticker})', num2(f.capm.beta), '1.00'),
-      ('Correlation', num2(f.capm.correlation), '1.00'),
-      ('Up Capture', '${f.capture.upCapture.toStringAsFixed(1)}%', '100.0%'),
-      ('Down Capture', '${f.capture.downCapture.toStringAsFixed(1)}%', '100.0%'),
+      ('CAGR', pct(f.risk.cagr), pct(b.risk.cagr), benchmarkCompareColor(f.risk.cagr, b.risk.cagr)),
+      ('Annualized Volatility', pct(f.risk.annualVolatility), pct(b.risk.annualVolatility), benchmarkCompareColor(f.risk.annualVolatility, b.risk.annualVolatility, higherIsBetter: false)),
+      ('Best Year', pct(bestFundYr), pct(bestBenchYr), benchmarkCompareColor(bestFundYr, bestBenchYr)),
+      ('Worst Year', pct(worstFundYr), pct(worstBenchYr), benchmarkCompareColor(worstFundYr, worstBenchYr)),
+      ('Max Drawdown', pct(f.risk.maxDrawdown), pct(b.risk.maxDrawdown), benchmarkCompareColor(f.risk.maxDrawdown, b.risk.maxDrawdown)),
+      ('Sharpe Ratio', num2(f.risk.sharpeRatio), num2(b.risk.sharpeRatio), benchmarkCompareColor(f.risk.sharpeRatio, b.risk.sharpeRatio)),
+      ('Sortino Ratio', num2(f.risk.sortinoRatio), num2(b.risk.sortinoRatio), benchmarkCompareColor(f.risk.sortinoRatio, b.risk.sortinoRatio)),
+      ('Beta (vs. ${benchFund.ticker})', num2(f.capm.beta), '1.00', AppColors.textPrimary),
+      ('Correlation', num2(f.capm.correlation), '1.00', AppColors.textPrimary),
+      ('Up Capture', '${f.capture.upCapture.toStringAsFixed(1)}%', '100.0%', benchmarkCompareColor(f.capture.upCapture, 100.0)),
+      ('Down Capture', '${f.capture.downCapture.toStringAsFixed(1)}%', '100.0%', benchmarkCompareColor(f.capture.downCapture, 100.0, higherIsBetter: false)),
     ];
 
     return AnalyticsTableCard(
@@ -702,7 +714,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
             (r) => DataRow(
               cells: [
                 DataCell(Text(r.$1, style: const TextStyle(fontWeight: FontWeight.w500))),
-                DataCell(Text(r.$2, style: const TextStyle(fontWeight: FontWeight.w600))),
+                DataCell(Text(r.$2, style: TextStyle(fontWeight: FontWeight.w600, color: r.$4))),
                 DataCell(Text(r.$3, style: const TextStyle(color: AppColors.textSecondary))),
               ],
             ),
@@ -723,17 +735,17 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
     String num2(double v) => v.toStringAsFixed(2);
 
     final rows = [
-      ('Arithmetic Mean (Annualized)', pct(ft.arithmeticMeanAnnual), pct(bt.arithmeticMeanAnnual)),
-      ('Geometric Mean (CAGR)', pct(ft.geometricMeanAnnual), pct(bt.geometricMeanAnnual)),
-      ('Volatility (Annualized)', pct(f.risk.annualVolatility), pct(b.risk.annualVolatility)),
-      ('Downside Deviation (Annualized)', pct(ft.downsideDeviationAnnual), pct(bt.downsideDeviationAnnual)),
-      ('Skewness', num2(ft.skewness), num2(bt.skewness)),
-      ('Excess Kurtosis', num2(ft.excessKurtosis), num2(bt.excessKurtosis)),
-      ('Historical VaR (5% Monthly)', pct(ft.historicalVar95Monthly), pct(bt.historicalVar95Monthly)),
-      ('Conditional VaR / CVaR (5% Monthly)', pct(ft.cvar95Monthly), pct(bt.cvar95Monthly)),
-      ('Treynor Ratio', num2(f.risk.treynorRatio), num2(b.risk.treynorRatio)),
-      ('Calmar Ratio', num2(f.risk.calmarRatio), num2(b.risk.calmarRatio)),
-      ('Positive Months', '${ft.positiveMonthsPct.toStringAsFixed(1)}%', '${bt.positiveMonthsPct.toStringAsFixed(1)}%'),
+      ('Arithmetic Mean (Annualized)', pct(ft.arithmeticMeanAnnual), pct(bt.arithmeticMeanAnnual), benchmarkCompareColor(ft.arithmeticMeanAnnual, bt.arithmeticMeanAnnual)),
+      ('Geometric Mean (CAGR)', pct(ft.geometricMeanAnnual), pct(bt.geometricMeanAnnual), benchmarkCompareColor(ft.geometricMeanAnnual, bt.geometricMeanAnnual)),
+      ('Volatility (Annualized)', pct(f.risk.annualVolatility), pct(b.risk.annualVolatility), benchmarkCompareColor(f.risk.annualVolatility, b.risk.annualVolatility, higherIsBetter: false)),
+      ('Downside Deviation (Annualized)', pct(ft.downsideDeviationAnnual), pct(bt.downsideDeviationAnnual), benchmarkCompareColor(ft.downsideDeviationAnnual, bt.downsideDeviationAnnual, higherIsBetter: false)),
+      ('Skewness', num2(ft.skewness), num2(bt.skewness), AppColors.textPrimary),
+      ('Excess Kurtosis', num2(ft.excessKurtosis), num2(bt.excessKurtosis), AppColors.textPrimary),
+      ('Historical VaR (5% Monthly)', pct(ft.historicalVar95Monthly), pct(bt.historicalVar95Monthly), benchmarkCompareColor(ft.historicalVar95Monthly, bt.historicalVar95Monthly)),
+      ('Conditional VaR / CVaR (5% Monthly)', pct(ft.cvar95Monthly), pct(bt.cvar95Monthly), benchmarkCompareColor(ft.cvar95Monthly, bt.cvar95Monthly)),
+      ('Treynor Ratio', num2(f.risk.treynorRatio), num2(b.risk.treynorRatio), benchmarkCompareColor(f.risk.treynorRatio, b.risk.treynorRatio)),
+      ('Calmar Ratio', num2(f.risk.calmarRatio), num2(b.risk.calmarRatio), benchmarkCompareColor(f.risk.calmarRatio, b.risk.calmarRatio)),
+      ('Positive Months', '${ft.positiveMonthsPct.toStringAsFixed(1)}%', '${bt.positiveMonthsPct.toStringAsFixed(1)}%', benchmarkCompareColor(ft.positiveMonthsPct, bt.positiveMonthsPct)),
     ];
 
     return AnalyticsTableCard(
@@ -748,7 +760,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
             (r) => DataRow(
               cells: [
                 DataCell(Text(r.$1, style: const TextStyle(fontWeight: FontWeight.w500))),
-                DataCell(Text(r.$2, style: const TextStyle(fontWeight: FontWeight.w600))),
+                DataCell(Text(r.$2, style: TextStyle(fontWeight: FontWeight.w600, color: r.$4))),
                 DataCell(Text(r.$3, style: const TextStyle(color: AppColors.textSecondary))),
               ],
             ),
@@ -802,6 +814,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       ),
       AnalyticsTableCard(
         title: 'Optimal Replicating Portfolio Weights',
+        infoText: 'Best-fit factor ETF blend that replicates the manager\'s historical returns. Compare the manager\'s fee and alpha against this low-cost factor clone.',
         columns: const [
           DataColumn(label: Text('Candidate Ticker')),
           DataColumn(label: Text('Optimal Weight'), numeric: true),

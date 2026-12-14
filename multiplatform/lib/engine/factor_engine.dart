@@ -554,7 +554,9 @@ RegressionResult runMultivariateRegression(
   final fStat = k > 0 && s2 > 0 ? ((tss - rss) / k) / s2 : 0.0;
 
   final alphaMonthly = beta[0][0];
-  final alphaAnnualized = math.pow(1 + alphaMonthly, 12).toDouble() - 1.0;
+  final alphaAnnualized = alphaMonthly.abs() > 0.5
+      ? alphaMonthly * 12.0
+      : (math.pow(math.max(1e-4, 1.0 + alphaMonthly), 12).toDouble() - 1.0);
   final alphaSe = math.sqrt(math.max(0.0, s2 * xtxInv[0][0]));
   final alphaAnnualSe = alphaSe * math.sqrt(12);
   final alphaTStat = alphaSe > 0 ? alphaMonthly / alphaSe : 0.0;
@@ -628,6 +630,11 @@ List<RollingRegressionPoint> runRollingFactorRegression(
         factorKeys,
         definitions: definitions,
       );
+      if (!reg.alpha.annualized.isFinite ||
+          reg.alpha.annualized.abs() > 1.5 ||
+          reg.loadings.any((l) => !l.beta.isFinite || l.beta.abs() > 10.0)) {
+        continue;
+      }
       final loadingsMap = <String, double>{
         for (final l in reg.loadings) l.key: l.beta,
       };

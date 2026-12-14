@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import '../screens/black_litterman_screen.dart';
 import '../screens/capm_regression_screen.dart';
+import '../screens/efficient_frontier_screen.dart';
 import '../screens/factor_regression_screen.dart';
 import '../screens/manager_performance_screen.dart';
 import '../screens/pca_screen.dart';
+import '../screens/portfolio_backtest_screen.dart';
 import '../screens/template_gallery_screen.dart';
 
 enum StudioDomain {
@@ -145,12 +148,8 @@ List<StudioTool> buildStudioTools() => [
         description: 'Historical growth, drawdown, annual returns & Saved Portfolio integration.',
         domain: StudioDomain.portfolios,
         milestone: 'M3',
-        isReady: false,
-        builder: (_) => _plannedPlaceholder(
-          title: 'Portfolio Backtest Studio',
-          milestone: 'Milestone 3',
-          template: 'Template 2 (Portfolio Builder & Backtest)',
-        ),
+        isReady: true,
+        builder: (_) => const PortfolioBacktestScreen(),
       ),
       StudioTool(
         id: 'efficient-frontier',
@@ -159,12 +158,8 @@ List<StudioTool> buildStudioTools() => [
         description: 'Mean-variance frontier curve, tangency & min-volatility weights.',
         domain: StudioDomain.portfolios,
         milestone: 'M3',
-        isReady: false,
-        builder: (_) => _plannedPlaceholder(
-          title: 'Portfolio Optimization & Efficient Frontier',
-          milestone: 'Milestone 3',
-          template: 'Template 2 (Portfolio Builder & Backtest)',
-        ),
+        isReady: true,
+        builder: (_) => const EfficientFrontierScreen(),
       ),
       StudioTool(
         id: 'black-litterman',
@@ -173,12 +168,8 @@ List<StudioTool> buildStudioTools() => [
         description: 'Investor views, posterior weights & rolling allocation drift.',
         domain: StudioDomain.portfolios,
         milestone: 'M3',
-        isReady: false,
-        builder: (_) => _plannedPlaceholder(
-          title: 'Black-Litterman & Rolling Optimization',
-          milestone: 'Milestone 3',
-          template: 'Template 2 (Portfolio Builder & Backtest)',
-        ),
+        isReady: true,
+        builder: (_) => const BlackLittermanScreen(),
       ),
 
       // Simulation & Income (M4)

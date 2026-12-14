@@ -49,6 +49,20 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     _allTools = buildStudioTools();
     WorkspaceContext.instance.ensureLoaded();
+    WorkspaceContext.instance.addListener(_onWorkspaceNav);
+  }
+
+  void _onWorkspaceNav() {
+    final target = WorkspaceContext.instance.consumePendingToolId();
+    if (target != null && mounted) {
+      _openToolById(target);
+    }
+  }
+
+  @override
+  void dispose() {
+    WorkspaceContext.instance.removeListener(_onWorkspaceNav);
+    super.dispose();
   }
 
   void _openTool(StudioTool tool) {

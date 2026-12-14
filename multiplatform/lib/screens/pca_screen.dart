@@ -236,6 +236,7 @@ class _PcaScreenState extends State<PcaScreen> {
           ),
           ChartCard(
             title: 'Scree Plot — Variance Explained per Principal Component',
+            infoText: 'Shows how much total variance each orthogonal Principal Component explains. If PC1 alone explains 85%+, one macro market factor drives almost all movement.',
             child: ScreePlotChart(
               varianceRatios: pca.varianceRatios,
               cumulativeRatios: pca.cumulativeRatios,
@@ -245,6 +246,7 @@ class _PcaScreenState extends State<PcaScreen> {
           _buildLoadingsTable(pca),
           ChartCard(
             title: 'Asset Correlation Matrix',
+            infoText: 'Pairwise correlations across your active basket. High positive clusters indicate redundant bets that PCA collapses into a single component.',
             child: CorrelationHeatmapGrid(
               labels: pca.tickers,
               matrix: pca.corrMatrix,
@@ -323,6 +325,7 @@ class _PcaScreenState extends State<PcaScreen> {
     final colsToShow = math.min(pca.tickers.length, 4);
     return AnalyticsTableCard(
       title: 'Principal Component Portfolios (Eigenvector Weights %)',
+      infoText: 'Normalized eigenvector weights forming uncorrelated synthetic portfolios. PC1 is typically the long-only market factor; PC2+ represent long-short style spreads.',
       columns: [
         const DataColumn(label: Text('Asset')),
         for (int c = 0; c < colsToShow; c++)
@@ -347,6 +350,7 @@ class _PcaScreenState extends State<PcaScreen> {
     final colsToShow = math.min(pca.tickers.length, 4);
     return AnalyticsTableCard(
       title: 'Principal Component Loadings (Top $colsToShow PCs)',
+      infoText: 'Correlation of each asset with each Principal Component. Assets with opposite signs on PC2 act as diversifiers against each other.',
       columns: [
         const DataColumn(label: Text('Asset')),
         for (int c = 0; c < colsToShow; c++)

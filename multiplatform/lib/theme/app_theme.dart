@@ -22,6 +22,17 @@ Color colorFromHex(String hex, {Color fallback = AppColors.accent}) {
   return fallback;
 }
 
+/// Returns green/red when comparing a portfolio/fund metric against a benchmark.
+Color benchmarkCompareColor(
+  double value,
+  double benchmark, {
+  bool higherIsBetter = true,
+}) {
+  if ((value - benchmark).abs() < 1e-6) return AppColors.textPrimary;
+  final better = higherIsBetter ? value > benchmark : value < benchmark;
+  return better ? AppColors.positive : AppColors.negative;
+}
+
 ThemeData buildAppTheme() {
   return ThemeData(
     useMaterial3: true,

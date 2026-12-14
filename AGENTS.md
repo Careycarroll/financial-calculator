@@ -1,0 +1,48 @@
+# AGENTS.md — working with this repo
+
+Rules for any AI agent working in `financial-calculator`.
+
+---
+
+## Environment & Stack
+- **OS / Shell:** macOS, `zsh`, Node.js (`npm test` runs all 30 engine & UI test suites).
+- **Architecture:** Pure vanilla ES modules, HTML5 Canvas, and CSS — zero external runtime libraries (web root), plus Flutter/Dart in `multiplatform/` (macOS & Web).
+- **GitHub CLI:** `gh` is installed and authenticated, but use it sparingly (see Token & Tool Efficiency).
+
+---
+
+## Token & Tool Efficiency
+- **Avoid high-token-consumption tasks** such as running verbose `gh` CLI commands (`gh issue list`, `gh pr view`, bulk `gh issue create` loops, or polling `gh` status) unless explicitly requested by the user.
+- **Prefer local `git` commands** (`git status`, `git diff --stat`, `git commit`, `git push`) over `gh` API/GraphQL calls when possible.
+- **Filter noisy test output** when inspecting results (e.g., `npm test 2>&1 | grep -E 'PASS|FAIL|Error|✓|❌'`), and keep command outputs concise.
+- **Offload token-heavy commands to the user's terminal** unless explicitly asked to run them:
+  - Full builds & dev servers (`flutter build web`, `flutter build macos`, `flutter run ...`).
+  - Full test suites (`flutter test`, `npm test`) — write tests and run targeted `flutter analyze` or filtered checks when needed; let the user run full suites and report failures.
+  - Dependency/scaffolding commands (`flutter pub add/get`, `flutter create`, `flutter doctor`).
+  - `git` and `gh` branch/PR/issue workflows — provide ready-to-run commands for the user to execute in terminal.
+
+---
+
+## Read Real Shapes Before Writing Code
+- Never infer a field name, DOM ID, JSON key, function signature, or file path from memory. Read the actual module or HTML file first.
+- Check both `portfolio-optimization/index.html` and `portfolio-optimization/efficient-frontier.html` when touching Efficient Frontier UI — they must stay in sync.
+
+---
+
+## Command & Git Workflow
+- **Chain gated commands with `&&`** so any validation failure stops the chain before committing, pushing, or merging:
+  ```bash
+  npm test && git add <files> && git commit -m "..."
+  ```
+- **Standard delivery flow:** Feature branch → `npm test` → PR → Squash-merge to `main` → Delete branch.
+- Never leave orphaned feature branches or uncommitted work across turns.
+- **Commit messages:** Explain **why** and what broke or changed, not just a list of files.
+
+---
+
+## Reporting Findings
+When a check reveals a problem:
+1. State what is broken in one line before any explanation.
+2. Separate *your* bugs from pre-existing ones explicitly.
+3. Correct earlier numbers or claims plainly if they turn out wrong.
+4. Recommend one option with its tradeoff in a sentence — do not pad.

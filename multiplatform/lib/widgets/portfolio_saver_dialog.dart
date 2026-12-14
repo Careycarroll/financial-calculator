@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/saved_portfolio.dart';
 import '../services/portfolio_store.dart';
+import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 
 /// Reusable header button that opens the Portfolio Saver, Editor & Loader dialog.
@@ -496,10 +497,35 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
             final summary = p.holdings
                 .map((h) => '${h.ticker} ${h.weightPct.toStringAsFixed(0)}%')
                 .join(' · ');
+            final isBase = WorkspaceContext.instance.basePortfolioId == p.id;
             return Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
-                title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                title: Row(
+                  children: [
+                    Flexible(
+                      child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                    if (isBase) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.warning.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'Base',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.warning,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
                 subtitle: Text(
                   p.notes.isNotEmpty ? '$summary\n${p.notes}' : summary,
                   style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
@@ -508,6 +534,20 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    IconButton(
+                      tooltip: isBase
+                          ? 'Base Startup Portfolio'
+                          : 'Set as Base Startup Portfolio',
+                      icon: Icon(
+                        isBase ? Icons.star : Icons.star_border,
+                        color: isBase ? AppColors.warning : AppColors.textSecondary,
+                      ),
+                      onPressed: () {
+                        WorkspaceContext.instance.setBasePortfolioId(p.id);
+                        widget.onLoadPortfolio(p);
+                        Navigator.of(context).pop();
+                      },
+                    ),
                     FilledButton.tonal(
                       onPressed: () {
                         widget.onLoadPortfolio(p);

@@ -557,7 +557,8 @@ class _RollingAlphaR2Painter extends CustomPainter {
     double minA = 0.0;
     double maxA = 0.0;
     for (final p in points) {
-      final aPct = p.alphaAnnualized * 100.0;
+      if (!p.alphaAnnualized.isFinite) continue;
+      final aPct = (p.alphaAnnualized * 100.0).clamp(-200.0, 200.0);
       minA = math.min(minA, aPct);
       maxA = math.max(maxA, aPct);
     }
@@ -803,11 +804,13 @@ const overlayPalette = [
 class MultiSeriesLineChart extends StatelessWidget {
   final List<OverlayLineSeries> series;
   final String unitSuffix;
+  final bool sortDates;
 
   const MultiSeriesLineChart({
     super.key,
     required this.series,
     this.unitSuffix = '%',
+    this.sortDates = true,
   });
 
   @override
@@ -831,7 +834,8 @@ class MultiSeriesLineChart extends StatelessWidget {
         for (int i = 0; i < s.dates.length; i++) s.dates[i]: s.values[i],
       });
     }
-    final allDates = dateSet.toList()..sort();
+    final allDates = dateSet.toList();
+    if (sortDates) allDates.sort();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -859,17 +863,25 @@ class MultiSeriesLineChart extends StatelessWidget {
                 .round()
                 .clamp(0, allDates.length - 1);
             final date = allDates[idx];
+            final entries = [
+              for (int i = 0; i < valid.length; i++)
+                if (dateValueMaps[i].containsKey(date))
+                  (
+                    label: valid[i].label,
+                    numVal: dateValueMaps[i][date]!,
+                    color: valid[i].color,
+                  ),
+            ]..sort((a, b) => b.numVal.compareTo(a.numVal));
             return ChartHoverResult(
               anchor: pos,
               title: date,
               rows: [
-                for (int i = 0; i < valid.length; i++)
-                  if (dateValueMaps[i].containsKey(date))
-                    (
-                      label: valid[i].label,
-                      value: '${dateValueMaps[i][date]!.toStringAsFixed(2)}$unitSuffix',
-                      color: valid[i].color,
-                    ),
+                for (final e in entries)
+                  (
+                    label: e.label,
+                    value: '${e.numVal.toStringAsFixed(2)}$unitSuffix',
+                    color: e.color,
+                  ),
               ],
             );
           },
