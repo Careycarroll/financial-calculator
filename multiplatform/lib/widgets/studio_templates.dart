@@ -4,7 +4,7 @@ import '../theme/app_theme.dart';
 /// Standard responsive shell for every analytics studio.
 /// On wide viewports (>= 1040px), [sidebar] sits alongside [sections] in a two-column layout;
 /// on narrower viewports, [sidebar] stacks above [sections].
-class StudioScaffold extends StatelessWidget {
+class StudioScaffold extends StatefulWidget {
   final String title;
   final String subtitle;
   final List<Widget> headerActions;
@@ -23,9 +23,29 @@ class StudioScaffold extends StatelessWidget {
   });
 
   @override
+  State<StudioScaffold> createState() => _StudioScaffoldState();
+}
+
+class _StudioScaffoldState extends State<StudioScaffold> {
+  bool _showSidebar = true;
+
+  @override
   Widget build(BuildContext context) {
+    final actions = <Widget>[
+      if (widget.sidebar != null)
+        OutlinedButton.icon(
+          onPressed: () => setState(() => _showSidebar = !_showSidebar),
+          icon: Icon(
+            _showSidebar ? Icons.view_sidebar_outlined : Icons.view_sidebar,
+            size: 16,
+          ),
+          label: Text(_showSidebar ? 'Hide Controls' : 'Show Controls'),
+        ),
+      ...widget.headerActions,
+    ];
+
     final content = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 1320),
+      constraints: const BoxConstraints(maxWidth: 1560),
       child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -39,7 +59,7 @@ class StudioScaffold extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        title,
+                        widget.title,
                         style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w700,
@@ -48,7 +68,7 @@ class StudioScaffold extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        subtitle,
+                        widget.subtitle,
                         style: const TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondary,
@@ -56,12 +76,12 @@ class StudioScaffold extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (headerActions.isNotEmpty)
-                    Wrap(spacing: 8, runSpacing: 8, children: headerActions),
+                  if (actions.isNotEmpty)
+                    Wrap(spacing: 8, runSpacing: 8, children: actions),
                 ],
               ),
               const SizedBox(height: 16),
-              if (sidebar == null)
+              if (widget.sidebar == null || !_showSidebar)
                 _buildSectionsColumn()
               else
                 LayoutBuilder(
@@ -70,7 +90,7 @@ class StudioScaffold extends StatelessWidget {
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SizedBox(width: 340, child: sidebar!),
+                          SizedBox(width: 300, child: widget.sidebar!),
                           const SizedBox(width: 16),
                           Expanded(child: _buildSectionsColumn()),
                         ],
@@ -79,7 +99,7 @@ class StudioScaffold extends StatelessWidget {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        sidebar!,
+                        widget.sidebar!,
                         const SizedBox(height: 16),
                         _buildSectionsColumn(),
                       ],
@@ -93,10 +113,10 @@ class StudioScaffold extends StatelessWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Center(
-        child: captureKey == null
+        child: widget.captureKey == null
             ? content
             : RepaintBoundary(
-                key: captureKey,
+                key: widget.captureKey,
                 child: ColoredBox(
                   color: AppColors.bg,
                   child: Padding(
@@ -113,9 +133,9 @@ class StudioScaffold extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (int i = 0; i < sections.length; i++) ...[
+        for (int i = 0; i < widget.sections.length; i++) ...[
           if (i > 0) const SizedBox(height: 16),
-          sections[i],
+          widget.sections[i],
         ],
       ],
     );

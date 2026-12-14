@@ -1,17 +1,25 @@
 import 'package:flutter/material.dart';
+import '../screens/asset_analytics_screen.dart';
 import '../screens/asset_correlation_screen.dart';
 import '../screens/black_litterman_screen.dart';
 import '../screens/capm_regression_screen.dart';
+import '../screens/dca_comparator_screen.dart';
+import '../screens/econ_cost_screen.dart';
 import '../screens/efficient_frontier_screen.dart';
 import '../screens/factor_regression_screen.dart';
 import '../screens/fixed_income_screen.dart';
 import '../screens/fund_screener_screen.dart';
 import '../screens/manager_performance_screen.dart';
 import '../screens/monte_carlo_screen.dart';
+import '../screens/options_stress_screen.dart';
 import '../screens/pca_screen.dart';
 import '../screens/portfolio_backtest_screen.dart';
 import '../screens/portfolio_optimizer_screen.dart';
+import '../screens/retirement_fire_screen.dart';
+import '../screens/tactical_allocation_screen.dart';
 import '../screens/template_gallery_screen.dart';
+import '../screens/tvm_loan_screen.dart';
+import '../screens/valuation_screen.dart';
 
 enum StudioDomain {
   home,
@@ -186,8 +194,18 @@ List<StudioTool> buildStudioTools() => [
         isReady: true,
         builder: (_) => const BlackLittermanScreen(),
       ),
+      StudioTool(
+        id: 'tactical-allocation',
+        title: 'Tactical Asset Allocation',
+        shortTitle: 'Tactical',
+        description: 'Dual Momentum, SMA/EMA timing, Adaptive Allocation, Target Vol & Valuation.',
+        domain: StudioDomain.portfolios,
+        milestone: 'M5',
+        isReady: true,
+        builder: (_) => const TacticalAllocationScreen(),
+      ),
 
-      // Simulation & Income (M4)
+      // Simulation & Income (M4 / M5)
       StudioTool(
         id: 'monte-carlo',
         title: 'Monte Carlo & Financial Goals',
@@ -199,6 +217,16 @@ List<StudioTool> buildStudioTools() => [
         builder: (_) => const MonteCarloScreen(),
       ),
       StudioTool(
+        id: 'dca-comparator',
+        title: 'DCA vs. Lump Sum Comparator',
+        shortTitle: 'DCA vs. LS',
+        description: 'Historical DCA vs. Lump Sum deployment, cash drag & rolling win-rate.',
+        domain: StudioDomain.simulation,
+        milestone: 'M5',
+        isReady: true,
+        builder: (_) => const DcaComparatorScreen(),
+      ),
+      StudioTool(
         id: 'fixed-income',
         title: 'Fixed Income & Bond Analytics',
         shortTitle: 'Fixed Income',
@@ -208,8 +236,48 @@ List<StudioTool> buildStudioTools() => [
         isReady: true,
         builder: (_) => const FixedIncomeScreen(),
       ),
+      StudioTool(
+        id: 'retirement-fire',
+        title: 'Retirement, FIRE & Projections',
+        shortTitle: 'FIRE & Drawdown',
+        description: 'Lean/Fat/Coast FIRE, compounding projections & guardrail drawdown.',
+        domain: StudioDomain.simulation,
+        milestone: 'M6',
+        isReady: true,
+        builder: (_) => const RetirementFireScreen(),
+      ),
+      StudioTool(
+        id: 'tvm-loans',
+        title: 'TVM, Cash Flow & Loan Studio',
+        shortTitle: 'TVM & Loans',
+        description: 'Present Value, NPV/IRR/Payback, extra-payment amortization & refi.',
+        domain: StudioDomain.simulation,
+        milestone: 'M6',
+        isReady: true,
+        builder: (_) => const TvmLoanScreen(),
+      ),
+      StudioTool(
+        id: 'options-stress',
+        title: 'Options & Market Stress Lab',
+        shortTitle: 'Options & Stress',
+        description: 'Black-Scholes Greeks, multi-leg payoffs & historical crash stress.',
+        domain: StudioDomain.simulation,
+        milestone: 'M6',
+        isReady: true,
+        builder: (_) => const OptionsStressScreen(),
+      ),
 
       // Screener & Matrix
+      StudioTool(
+        id: 'asset-analytics',
+        title: 'Time-Series & Tail-Risk Workbench',
+        shortTitle: 'Tail Risk',
+        description: 'Rolling return/vol/Sharpe, skewness, kurtosis, VaR/CVaR & Ulcer Index.',
+        domain: StudioDomain.screener,
+        milestone: 'M5',
+        isReady: true,
+        builder: (_) => const AssetAnalyticsScreen(),
+      ),
       StudioTool(
         id: 'fund-screener',
         title: 'Fund Screener & Rankings',
@@ -229,5 +297,25 @@ List<StudioTool> buildStudioTools() => [
         milestone: 'M4',
         isReady: true,
         builder: (_) => const AssetCorrelationScreen(),
+      ),
+      StudioTool(
+        id: 'valuation-10k',
+        title: 'Equity Valuation & 10-K Analyzer',
+        shortTitle: 'Valuation & 10-K',
+        description: 'Multi-stage DCF, Graham Number, DuPont ROE & Altman Z-Score.',
+        domain: StudioDomain.screener,
+        milestone: 'M6',
+        isReady: true,
+        builder: (_) => const ValuationScreen(),
+      ),
+      StudioTool(
+        id: 'econ-cost',
+        title: 'Econ & Managerial Cost Studio',
+        shortTitle: 'Econ & Cost',
+        description: 'Break-even CVP, Supply/Demand deadweight loss & Consumer Utility.',
+        domain: StudioDomain.screener,
+        milestone: 'M6',
+        isReady: true,
+        builder: (_) => const EconCostScreen(),
       ),
     ];

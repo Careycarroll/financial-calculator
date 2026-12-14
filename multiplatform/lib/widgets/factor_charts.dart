@@ -801,16 +801,29 @@ const overlayPalette = [
 ];
 
 /// Multi-fund overlay line chart with 5-tick axes and hover tooltips.
+String _formatCompactOverlayValue(double v, String suffix, {bool axis = false}) {
+  if (suffix.isEmpty) {
+    final av = v.abs();
+    if (av >= 1e9) return '${(v / 1e9).toStringAsFixed(2)}B';
+    if (av >= 1e6) return '${(v / 1e6).toStringAsFixed(2)}M';
+    if (av >= 1e4) return '${(v / 1e3).toStringAsFixed(1)}k';
+    if (av >= 1000) return '${(v / 1e3).toStringAsFixed(2)}k';
+  }
+  return '${v.toStringAsFixed(axis ? 1 : 2)}$suffix';
+}
+
 class MultiSeriesLineChart extends StatelessWidget {
   final List<OverlayLineSeries> series;
   final String unitSuffix;
   final bool sortDates;
+  final double height;
 
   const MultiSeriesLineChart({
     super.key,
     required this.series,
     this.unitSuffix = '%',
     this.sortDates = true,
+    this.height = 300,
   });
 
   @override
@@ -849,7 +862,7 @@ class MultiSeriesLineChart extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         InteractiveChartFrame(
-          height: 230,
+          height: height,
           painterBuilder: (hoverPos) =>
               _MultiSeriesPainter(valid, allDates, unitSuffix, hoverPos),
           hitTest: (pos, size) {
@@ -879,7 +892,7 @@ class MultiSeriesLineChart extends StatelessWidget {
                 for (final e in entries)
                   (
                     label: e.label,
-                    value: '${e.numVal.toStringAsFixed(2)}$unitSuffix',
+                    value: _formatCompactOverlayValue(e.numVal, unitSuffix),
                     color: e.color,
                   ),
               ],
@@ -936,7 +949,7 @@ class _MultiSeriesPainter extends CustomPainter {
       chartH: h,
       minY: minY,
       maxY: maxY,
-      formatY: (v) => '${v.toStringAsFixed(1)}$unitSuffix',
+      formatY: (v) => _formatCompactOverlayValue(v, unitSuffix, axis: true),
       xLabels: allDates,
     );
 
