@@ -95,7 +95,16 @@ class StudioScaffold extends StatelessWidget {
       child: Center(
         child: captureKey == null
             ? content
-            : RepaintBoundary(key: captureKey, child: content),
+            : RepaintBoundary(
+                key: captureKey,
+                child: ColoredBox(
+                  color: AppColors.bg,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: content,
+                  ),
+                ),
+              ),
       ),
     );
   }
@@ -335,6 +344,8 @@ class TickerUniverseBar extends StatelessWidget {
   final String label;
   final List<UniverseTickerItem> items;
   final ValueChanged<String> onSelectTicker;
+  final ValueChanged<String>? onRemoveTicker;
+  final VoidCallback? onSelectAll;
   final TextEditingController bulkController;
   final ValueChanged<String> onLoadBulk;
   final ValueChanged<String>? onBulkInputChanged;
@@ -348,6 +359,8 @@ class TickerUniverseBar extends StatelessWidget {
     this.label = 'Active Funds (click a chip to focus)',
     required this.items,
     required this.onSelectTicker,
+    this.onRemoveTicker,
+    this.onSelectAll,
     required this.bulkController,
     required this.onLoadBulk,
     this.onBulkInputChanged,
@@ -362,27 +375,60 @@ class TickerUniverseBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              ),
+            ),
+            if (onSelectAll != null)
+              TextButton(
+                onPressed: onSelectAll,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('Select All', style: TextStyle(fontSize: 12)),
+              ),
+          ],
         ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: items.map((item) {
-            return FilterChip(
-              label: Text(item.ticker),
-              tooltip: item.name,
-              selected: item.isFocused,
+            return InputChip(
+              label: Text(
+                item.ticker,
+                style: TextStyle(
+                  color: item.isFocused ? AppColors.accent : AppColors.textPrimary,
+                  fontWeight: item.isFocused ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+              tooltip: item.isActive
+                  ? '${item.name} · Click to focus, × to remove'
+                  : '${item.name} · Click to add',
+              selected: item.isActive,
+              selectedColor: AppColors.surfaceElevated,
+              backgroundColor: AppColors.bg,
+              showCheckmark: item.isActive,
+              checkmarkColor: item.isFocused ? AppColors.accent : AppColors.positive,
               side: BorderSide(
                 color: item.isFocused
                     ? AppColors.accent
                     : (item.isActive
-                        ? AppColors.positive.withValues(alpha: 0.6)
+                        ? AppColors.positive.withValues(alpha: 0.7)
                         : AppColors.border),
               ),
-              onSelected: (_) => onSelectTicker(item.ticker),
+              onPressed: () => onSelectTicker(item.ticker),
+              onDeleted: item.isActive && onRemoveTicker != null
+                  ? () => onRemoveTicker!(item.ticker)
+                  : null,
+              deleteIconColor: AppColors.textSecondary,
             );
           }).toList(),
         ),

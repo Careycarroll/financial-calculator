@@ -180,6 +180,16 @@ class WorkspaceContext extends ChangeNotifier {
     notifyListeners();
   }
 
+  void removeActiveTicker(String ticker) {
+    if (_activeTickers.length <= 1) return;
+    _activeTickers = _activeTickers.where((t) => t != ticker).toList();
+    if (_focusTicker == ticker) {
+      _focusTicker = _activeTickers.first;
+    }
+    _savePrefs();
+    notifyListeners();
+  }
+
   void setBenchmarkTicker(String ticker) {
     final clean = ticker.trim().toUpperCase();
     if (clean.isEmpty) return;

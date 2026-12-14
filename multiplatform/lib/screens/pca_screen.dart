@@ -241,6 +241,7 @@ class _PcaScreenState extends State<PcaScreen> {
               cumulativeRatios: pca.cumulativeRatios,
             ),
           ),
+          _buildEigenPortfoliosTable(pca),
           _buildLoadingsTable(pca),
           ChartCard(
             title: 'Asset Correlation Matrix',
@@ -296,6 +297,13 @@ class _PcaScreenState extends State<PcaScreen> {
                   )
                   .toList(),
               onSelectTicker: _ws.setFocusTicker,
+              onRemoveTicker: _ws.activeTickers.length > 1 ? _ws.removeActiveTicker : null,
+              onSelectAll: () {
+                _ws.setActiveTickers(
+                  allFunds.map((f) => f.ticker).toList(),
+                  focus: _ws.focusTicker,
+                );
+              },
               bulkController: _bulkController,
               onLoadBulk: _applyBulkTickers,
               onBulkInputChanged: _onBulkInputChanged,
@@ -308,6 +316,30 @@ class _PcaScreenState extends State<PcaScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildEigenPortfoliosTable(PcaResult pca) {
+    final colsToShow = math.min(pca.tickers.length, 4);
+    return AnalyticsTableCard(
+      title: 'Principal Component Portfolios (Eigenvector Weights %)',
+      columns: [
+        const DataColumn(label: Text('Asset')),
+        for (int c = 0; c < colsToShow; c++)
+          DataColumn(label: Text('PC${c + 1}'), numeric: true),
+      ],
+      rows: [
+        for (int r = 0; r < pca.tickers.length; r++)
+          DataRow(
+            cells: [
+              DataCell(Text(pca.tickers[r], style: const TextStyle(fontWeight: FontWeight.w700))),
+              for (int c = 0; c < colsToShow; c++)
+                DataCell(
+                  Text('${(pca.eigenvectors[r][c] * 100).toStringAsFixed(2)}%'),
+                ),
+            ],
+          ),
+      ],
     );
   }
 

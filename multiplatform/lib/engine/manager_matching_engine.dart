@@ -42,14 +42,50 @@ class RollingManagerPoint {
   });
 }
 
+class ManagerSeriesPoint {
+  final String date;
+  final double monthlyExcess;
+  final double fundWealth;
+  final double benchWealth;
+  final double fundDrawdown;
+  final double benchDrawdown;
+
+  const ManagerSeriesPoint({
+    required this.date,
+    required this.monthlyExcess,
+    required this.fundWealth,
+    required this.benchWealth,
+    required this.fundDrawdown,
+    required this.benchDrawdown,
+  });
+}
+
+class AnnualExcessRow {
+  final String year;
+  final double fundReturn;
+  final double benchReturn;
+  final double excessReturn;
+
+  const AnnualExcessRow({
+    required this.year,
+    required this.fundReturn,
+    required this.benchReturn,
+    required this.excessReturn,
+  });
+}
+
 class ManagerAnalysisResult {
   final List<TrailingPeriodRow> trailing;
   final List<RollingManagerPoint> rolling;
+  final List<ManagerSeriesPoint> series;
+  final List<AnnualExcessRow> annual;
   final double monthlyWinRate;
 
   const ManagerAnalysisResult({
     required this.trailing,
     required this.rolling,
+    required this.series,
+    required this.annual,
     required this.monthlyWinRate,
   });
 }
@@ -180,14 +216,154 @@ ManagerAnalysisResult analyzeManagerPerformance(
     return const ManagerAnalysisResult(
       trailing: [],
       rolling: [],
+      series: [],
+      annual: [],
       monthlyWinRate: 0.0,
     );
   }
   final wins = pairs.where((p) => p.rFund > p.rBench).length;
+
+  // Wealth, Drawdown & Monthly Excess series ($10,000 starting value)
+  final series = <ManagerSeriesPoint>[];
+  double fVal = 10000.0;
+  double bVal = 10000.0;
+  double fPeak = 10000.0;
+  double bPeak = 10000.0;
+
+  final byYear = <String, List<AlignedReturnPair>>{};
+  for (final p in pairs) {
+    fVal *= (1.0 + p.rFund);
+    bVal *= (1.0 + p.rBench);
+    fPeak = math.max(fPeak, fVal);
+    bPeak = math.max(bPeak, bVal);
+    series.add(ManagerSeriesPoint(
+      date: p.date,
+      monthlyExcess: p.rFund - p.rBench,
+      fundWealth: fVal,
+      benchWealth: bVal,
+      fundDrawdown: (fVal - fPeak) / fPeak,
+      benchDrawdown: (bVal - bPeak) / bPeak,
+    ));
+    final yr = p.date.length >= 4 ? p.date.substring(0, 4) : p.date;
+    byYear.putIfAbsent(yr, () => []).add(p);
+  }
+
+  final years = byYear.keys.toList()..sort();
+  final annual = <AnnualExcessRow>[];
+  for (final yr in years) {
+    double fYr = 1.0;
+    double bYr = 1.0;
+    for (final p in byYear[yr]!) {
+      fYr *= (1.0 + p.rFund);
+      bYr *= (1.0 + p.rBench);
+    }
+    final fRet = fYr - 1.0;
+    final bRet = bYr - 1.0;
+    annual.add(AnnualExcessRow(
+      year: yr,
+      fundReturn: fRet,
+      benchReturn: bRet,
+      excessReturn: fRet - bRet,
+    ));
+  }
+
   return ManagerAnalysisResult(
     trailing: computeTrailingPerformance(pairs, annualRf: annualRf),
     rolling: computeRollingManagerMetrics(pairs, windowMonths: rollingMonths),
+    series: series,
+    annual: annual,
     monthlyWinRate: wins / pairs.length,
+  );
+}
+
+class TailRiskMetrics {
+  final double arithmeticMeanAnnual;
+  final double geometricMeanAnnual;
+  final double downsideDeviationAnnual;
+  final double skewness;
+  final double excessKurtosis;
+  final double historicalVar95Monthly;
+  final double cvar95Monthly;
+  final double positiveMonthsPct;
+
+  const TailRiskMetrics({
+    required this.arithmeticMeanAnnual,
+    required this.geometricMeanAnnual,
+    required this.downsideDeviationAnnual,
+    required this.skewness,
+    required this.excessKurtosis,
+    required this.historicalVar95Monthly,
+    required this.cvar95Monthly,
+    required this.positiveMonthsPct,
+  });
+}
+
+TailRiskMetrics computeTailRiskMetrics(
+  List<double> returns, {
+  double annualRf = 0.03,
+}) {
+  final n = returns.length;
+  if (n < 3) {
+    return const TailRiskMetrics(
+      arithmeticMeanAnnual: 0,
+      geometricMeanAnnual: 0,
+      downsideDeviationAnnual: 0,
+      skewness: 0,
+      excessKurtosis: 0,
+      historicalVar95Monthly: 0,
+      cvar95Monthly: 0,
+      positiveMonthsPct: 0,
+    );
+  }
+
+  final mean = returns.reduce((a, b) => a + b) / n;
+  final arithAnnual = math.pow(1.0 + mean, 12).toDouble() - 1.0;
+
+  double comp = 1.0;
+  for (final r in returns) {
+    comp *= (1.0 + r);
+  }
+  final geoAnnual = math.pow(math.max(1e-9, comp), 12.0 / n).toDouble() - 1.0;
+
+  final variance = returns.fold<double>(0.0, (s, r) => s + math.pow(r - mean, 2)) / (n - 1);
+  final stdev = math.sqrt(math.max(0.0, variance));
+
+  final monthlyRf = annualRf / 12.0;
+  final downVar = returns.fold<double>(0.0, (s, r) {
+        final d = math.min(0.0, r - monthlyRf);
+        return s + d * d;
+      }) /
+      n;
+  final downsideAnnual = math.sqrt(downVar) * math.sqrt(12.0);
+
+  double m3 = 0.0;
+  double m4 = 0.0;
+  if (stdev > 1e-9) {
+    for (final r in returns) {
+      final z = (r - mean) / stdev;
+      m3 += z * z * z;
+      m4 += z * z * z * z;
+    }
+    m3 /= n;
+    m4 = (m4 / n) - 3.0;
+  }
+
+  final sorted = List<double>.from(returns)..sort();
+  final varIdx = math.max(0, (n * 0.05).floor() - 1);
+  final var95 = sorted[varIdx];
+  final tailSlice = sorted.sublist(0, varIdx + 1);
+  final cvar95 = tailSlice.reduce((a, b) => a + b) / tailSlice.length;
+  final posPct = (returns.where((r) => r > 0).length / n) * 100.0;
+
+  return TailRiskMetrics(
+    arithmeticMeanAnnual: arithAnnual,
+    geometricMeanAnnual: geoAnnual,
+    downsideDeviationAnnual: downsideAnnual,
+    skewness: m3,
+    excessKurtosis: m4,
+    historicalVar95Monthly: var95,
+    cvar95Monthly: cvar95,
+    positiveMonthsPct: posPct,
   );
 }
 

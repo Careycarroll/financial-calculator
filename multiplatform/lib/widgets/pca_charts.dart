@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import 'chart_interaction.dart';
 
 class ScreePlotChart extends StatelessWidget {
   final List<double> varianceRatios;
@@ -29,12 +30,35 @@ class ScreePlotChart extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        SizedBox(
+        InteractiveChartFrame(
           height: 240,
-          width: double.infinity,
-          child: CustomPaint(
-            painter: _ScreePainter(varianceRatios, cumulativeRatios),
-          ),
+          painterBuilder: (hoverPos) =>
+              _ScreePainter(varianceRatios, cumulativeRatios, hoverPos),
+          hitTest: (pos, size) {
+            const leftPad = 46.0;
+            const rightPad = 16.0;
+            final w = math.max(10.0, size.width - leftPad - rightPad);
+            if (pos.dx < leftPad || pos.dx > leftPad + w) return null;
+            final idx = (((pos.dx - leftPad) / w) * varianceRatios.length)
+                .floor()
+                .clamp(0, varianceRatios.length - 1);
+            return ChartHoverResult(
+              anchor: pos,
+              title: 'Principal Component ${idx + 1}',
+              rows: [
+                (
+                  label: 'Individual',
+                  value: '${(varianceRatios[idx] * 100).toStringAsFixed(2)}%',
+                  color: AppColors.accent,
+                ),
+                (
+                  label: 'Cumulative',
+                  value: '${(cumulativeRatios[idx] * 100).toStringAsFixed(2)}%',
+                  color: AppColors.warning,
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -63,8 +87,9 @@ class _LegendDot extends StatelessWidget {
 class _ScreePainter extends CustomPainter {
   final List<double> varianceRatios;
   final List<double> cumulativeRatios;
+  final Offset? hoverPos;
 
-  _ScreePainter(this.varianceRatios, this.cumulativeRatios);
+  _ScreePainter(this.varianceRatios, this.cumulativeRatios, this.hoverPos);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -79,22 +104,17 @@ class _ScreePainter extends CustomPainter {
 
     double yForPct(double pct) => topPad + h - (pct.clamp(0.0, 100.0) / 100.0) * h;
 
-    final gridPaint = Paint()
-      ..color = AppColors.border.withValues(alpha: 0.4)
-      ..strokeWidth = 1;
-
-    for (final pct in [0.0, 25.0, 50.0, 75.0, 100.0]) {
-      final y = yForPct(pct);
-      canvas.drawLine(Offset(leftPad, y), Offset(leftPad + w, y), gridPaint);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: '${pct.toInt()}%',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(leftPad - tp.width - 6, y - tp.height / 2));
-    }
+    drawChartGridAndAxes(
+      canvas: canvas,
+      leftPad: leftPad,
+      topPad: topPad,
+      chartW: w,
+      chartH: h,
+      minY: 0.0,
+      maxY: 100.0,
+      formatY: (v) => '${v.toInt()}%',
+      xLabels: const [],
+    );
 
     final slotW = w / n;
     final barW = math.min(44.0, slotW * 0.55);
@@ -151,6 +171,15 @@ class _ScreePainter extends CustomPainter {
       final cy = yForPct(cumulativeRatios[i] * 100.0);
       canvas.drawCircle(Offset(cx, cy), 4, Paint()..color = AppColors.warning);
     }
+
+    drawHoverCrosshair(
+      canvas,
+      hoverPos: hoverPos,
+      leftPad: leftPad,
+      topPad: topPad,
+      chartW: w,
+      chartH: h,
+    );
   }
 
   @override

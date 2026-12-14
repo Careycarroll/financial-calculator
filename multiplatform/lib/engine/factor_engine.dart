@@ -221,8 +221,13 @@ class RegressionResult {
   final double fStat;
   final double residualStdErr;
   final double annualizedResidualStdErr;
+  final double durbinWatson;
   final AlphaResult alpha;
   final List<FactorLoadingResult> loadings;
+  final List<String> dates;
+  final List<double> actualExcess;
+  final List<double> fitted;
+  final List<double> residuals;
 
   const RegressionResult({
     required this.sampleSize,
@@ -232,8 +237,13 @@ class RegressionResult {
     required this.fStat,
     required this.residualStdErr,
     required this.annualizedResidualStdErr,
+    required this.durbinWatson,
     required this.alpha,
     required this.loadings,
+    required this.dates,
+    required this.actualExcess,
+    required this.fitted,
+    required this.residuals,
   });
 }
 
@@ -508,16 +518,32 @@ RegressionResult runMultivariateRegression(
 
   double rss = 0.0;
   double tss = 0.0;
+  final dates = <String>[];
+  final actualList = <double>[];
+  final fittedList = <double>[];
+  final residualList = <double>[];
+
   for (int i = 0; i < n; i++) {
     double yHat = beta[0][0];
     for (int j = 0; j < k; j++) {
       yHat += beta[j + 1][0] * x[i][j + 1];
     }
     final err = y[i][0] - yHat;
+    dates.add(alignedData[i].date);
+    actualList.add(y[i][0]);
+    fittedList.add(yHat);
+    residualList.add(err);
     rss += err * err;
     final diff = y[i][0] - meanY;
     tss += diff * diff;
   }
+
+  double dwNum = 0.0;
+  for (int i = 1; i < n; i++) {
+    final d = residualList[i] - residualList[i - 1];
+    dwNum += d * d;
+  }
+  final durbinWatson = rss > 1e-12 ? dwNum / rss : 2.0;
 
   final df = n - k - 1;
   final s2 = rss / math.max(1, df);
@@ -566,6 +592,7 @@ RegressionResult runMultivariateRegression(
     fStat: fStat,
     residualStdErr: residualStdErr,
     annualizedResidualStdErr: residualStdErr * math.sqrt(12),
+    durbinWatson: durbinWatson,
     alpha: AlphaResult(
       monthly: alphaMonthly,
       annualized: alphaAnnualized,
@@ -576,6 +603,10 @@ RegressionResult runMultivariateRegression(
       stars: getSignificanceStars(alphaPVal),
     ),
     loadings: loadings,
+    dates: dates,
+    actualExcess: actualList,
+    fitted: fittedList,
+    residuals: residualList,
   );
 }
 
@@ -659,5 +690,106 @@ FactorAttributionResult computeFactorAttribution(
     alphaContribution: regressionResult.alpha.annualized,
     factors: attribution,
     totalExplainedAnnualizedReturn: totalExplained,
+  );
+}
+
+class FactorStatRow {
+  final String key;
+  final String symbol;
+  final double annualizedReturn;
+  final double annualizedVol;
+  final double sharpeRatio;
+
+  const FactorStatRow({
+    required this.key,
+    required this.symbol,
+    required this.annualizedReturn,
+    required this.annualizedVol,
+    required this.sharpeRatio,
+  });
+}
+
+class FactorStatsResult {
+  final int sampleMonths;
+  final String startDate;
+  final String endDate;
+  final List<FactorStatRow> rows;
+  final List<List<double>> correlationMatrix;
+
+  const FactorStatsResult({
+    required this.sampleMonths,
+    required this.startDate,
+    required this.endDate,
+    required this.rows,
+    required this.correlationMatrix,
+  });
+}
+
+FactorStatsResult? computeFactorStatistics(
+  List<FactorObservation> factorSeries,
+  List<String> factorKeys, {
+  Map<String, FactorDefinition> definitions = const {},
+  int? maxMonths,
+}) {
+  if (factorSeries.length < 2 || factorKeys.isEmpty) return null;
+  final filtered = (maxMonths != null && factorSeries.length > maxMonths)
+      ? factorSeries.sublist(factorSeries.length - maxMonths)
+      : factorSeries;
+  final n = filtered.length;
+  final k = factorKeys.length;
+
+  final seriesByFactor = <List<double>>[];
+  final means = <double>[];
+  final rows = <FactorStatRow>[];
+
+  for (final fk in factorKeys) {
+    final vals = [for (final f in filtered) f.valueFor(fk)];
+    final meanMo = vals.reduce((a, b) => a + b) / n;
+    final variance = vals.fold<double>(0.0, (s, v) => s + (v - meanMo) * (v - meanMo)) / (n - 1);
+    final annRet = math.pow(1.0 + meanMo, 12).toDouble() - 1.0;
+    final annVol = math.sqrt(math.max(0.0, variance)) * math.sqrt(12.0);
+    final sharpe = annVol > 1e-6 ? annRet / annVol : 0.0;
+
+    seriesByFactor.add(vals);
+    means.add(meanMo);
+    rows.add(FactorStatRow(
+      key: fk,
+      symbol: definitions[fk]?.symbol ?? fk.toUpperCase(),
+      annualizedReturn: annRet,
+      annualizedVol: annVol,
+      sharpeRatio: sharpe,
+    ));
+  }
+
+  final matrix = List.generate(k, (_) => List<double>.filled(k, 0.0));
+  for (int i = 0; i < k; i++) {
+    for (int j = i; j < k; j++) {
+      if (i == j) {
+        matrix[i][j] = 1.0;
+      } else {
+        double cov = 0.0;
+        double v1 = 0.0;
+        double v2 = 0.0;
+        for (int t = 0; t < n; t++) {
+          final d1 = seriesByFactor[i][t] - means[i];
+          final d2 = seriesByFactor[j][t] - means[j];
+          cov += d1 * d2;
+          v1 += d1 * d1;
+          v2 += d2 * d2;
+        }
+        final denom = math.sqrt(v1 * v2);
+        final corr = denom > 1e-12 ? (cov / denom).clamp(-1.0, 1.0) : 0.0;
+        matrix[i][j] = corr;
+        matrix[j][i] = corr;
+      }
+    }
+  }
+
+  return FactorStatsResult(
+    sampleMonths: n,
+    startDate: filtered.first.date,
+    endDate: filtered.last.date,
+    rows: rows,
+    correlationMatrix: matrix,
   );
 }
