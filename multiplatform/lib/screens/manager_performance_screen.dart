@@ -1,12 +1,15 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../engine/capm_engine.dart';
 import '../engine/factor_engine.dart';
 import '../engine/manager_matching_engine.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
+import '../widgets/chart_interaction.dart';
 import '../widgets/export_menu_button.dart';
+import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/ticker_import_dialog.dart';
@@ -152,6 +155,18 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       rollingMonths: _rollingMonths,
       maxMonths: _ws.dateWindow.months,
     );
+    final fundCapm = analyzeFundCapm(
+      focusFund,
+      benchFund,
+      annualRf: _ws.riskFreeRateAnnual,
+      maxMonths: _ws.dateWindow.months,
+    );
+    final benchCapm = analyzeFundCapm(
+      benchFund,
+      benchFund,
+      annualRf: _ws.riskFreeRateAnnual,
+      maxMonths: _ws.dateWindow.months,
+    );
 
     // Factor matching across active funds
     final candidateFunds = _ws.activeTickers
@@ -185,6 +200,20 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         );
       }
     }
+
+    final alignedPairs = alignFundAndBenchmark(
+      focusFund.returns,
+      benchFund.returns,
+      maxMonths: _ws.dateWindow.months,
+    );
+    final fundTail = computeTailRiskMetrics(
+      [for (final p in alignedPairs) p.rFund],
+      annualRf: _ws.riskFreeRateAnnual,
+    );
+    final benchTail = computeTailRiskMetrics(
+      [for (final p in alignedPairs) p.rBench],
+      annualRf: _ws.riskFreeRateAnnual,
+    );
 
     return StudioScaffold(
       captureKey: _pageCaptureKey,
@@ -287,7 +316,15 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       ],
       sidebar: _buildSidebar(allFunds, benchFund, ds, focusFund),
       sections: _mode == _ManagerMode.performance
-          ? _buildPerformanceSections(focusFund, benchFund, managerRes)
+          ? _buildPerformanceSections(
+              focusFund,
+              benchFund,
+              managerRes,
+              fundCapm,
+              benchCapm,
+              fundTail,
+              benchTail,
+            )
           : _buildMatchingSections(candidateNames, matchRes),
     );
   }
@@ -312,6 +349,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: allFunds.any((f) => f.ticker == benchFund.ticker)
                     ? benchFund.ticker
                     : allFunds.first.ticker,
@@ -420,6 +458,10 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
     FactorFund focusFund,
     FactorFund benchFund,
     ManagerAnalysisResult res,
+    FundCapmAnalysis? fundCapm,
+    FundCapmAnalysis? benchCapm,
+    TailRiskMetrics fundTail,
+    TailRiskMetrics benchTail,
   ) {
     if (res.trailing.isEmpty) {
       return const [
@@ -461,6 +503,57 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           ),
         ],
       ),
+      if (fundCapm != null && benchCapm != null) ...[
+        _buildReturnStatisticsTable(focusFund, benchFund, res, fundCapm, benchCapm),
+        _buildRiskAndReturnTable(focusFund, benchFund, fundCapm, benchCapm, fundTail, benchTail),
+      ],
+      ChartCard(
+        title: '${focusFund.ticker} Growth of \$10,000 vs. ${benchFund.ticker}',
+        child: MultiSeriesLineChart(
+          unitSuffix: 'k',
+          series: [
+            OverlayLineSeries(
+              label: focusFund.ticker,
+              color: AppColors.accent,
+              dates: [for (final p in res.series) p.date],
+              values: [for (final p in res.series) p.fundWealth / 1000.0],
+            ),
+            OverlayLineSeries(
+              label: benchFund.ticker,
+              color: AppColors.warning,
+              dates: [for (final p in res.series) p.date],
+              values: [for (final p in res.series) p.benchWealth / 1000.0],
+            ),
+          ],
+        ),
+      ),
+      ChartCard(
+        title: '${focusFund.ticker} Monthly Active Return vs. ${benchFund.ticker}',
+        child: ResidualsTimeSeriesChart(
+          dates: [for (final p in res.series) p.date],
+          residuals: [for (final p in res.series) p.monthlyExcess],
+        ),
+      ),
+      ChartCard(
+        title: 'Underwater Drawdown (%) — ${focusFund.ticker} vs. ${benchFund.ticker}',
+        child: MultiSeriesLineChart(
+          unitSuffix: '%',
+          series: [
+            OverlayLineSeries(
+              label: focusFund.ticker,
+              color: AppColors.negative,
+              dates: [for (final p in res.series) p.date],
+              values: [for (final p in res.series) p.fundDrawdown * 100.0],
+            ),
+            OverlayLineSeries(
+              label: benchFund.ticker,
+              color: AppColors.textSecondary,
+              dates: [for (final p in res.series) p.date],
+              values: [for (final p in res.series) p.benchDrawdown * 100.0],
+            ),
+          ],
+        ),
+      ),
       ChartCard(
         title: '${focusFund.ticker} Rolling ${_rollingMonths}M Active Excess Return',
         trailing: Wrap(
@@ -473,7 +566,31 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
             );
           }).toList(),
         ),
-        child: _RollingExcessChart(points: res.rolling),
+        child: MultiSeriesLineChart(
+          unitSuffix: '%',
+          series: [
+            OverlayLineSeries(
+              label: 'Rolling Excess Return',
+              color: AppColors.accent,
+              dates: [for (final p in res.rolling) p.date],
+              values: [for (final p in res.rolling) p.excessReturn * 100.0],
+            ),
+            OverlayLineSeries(
+              label: 'Rolling Tracking Error',
+              color: AppColors.warning,
+              dates: [for (final p in res.rolling) p.date],
+              values: [for (final p in res.rolling) p.trackingError * 100.0],
+            ),
+          ],
+        ),
+      ),
+      ChartCard(
+        title: 'Annual Returns — ${focusFund.ticker} vs. ${benchFund.ticker}',
+        child: _AnnualReturnsBarChart(
+          fundTicker: focusFund.ticker,
+          benchTicker: benchFund.ticker,
+          rows: res.annual,
+        ),
       ),
       AnalyticsTableCard(
         title: 'Trailing Performance vs. ${benchFund.ticker}',
@@ -506,7 +623,138 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           );
         }).toList(),
       ),
+      AnalyticsTableCard(
+        title: 'Annual Returns vs. ${benchFund.ticker}',
+        columns: [
+          const DataColumn(label: Text('Year')),
+          DataColumn(label: Text(focusFund.ticker), numeric: true),
+          DataColumn(label: Text(benchFund.ticker), numeric: true),
+          const DataColumn(label: Text('Active Excess'), numeric: true),
+        ],
+        rows: res.annual.reversed.map((a) {
+          return DataRow(
+            cells: [
+              DataCell(Text(a.year, style: const TextStyle(fontWeight: FontWeight.w600))),
+              DataCell(Text('${(a.fundReturn * 100).toStringAsFixed(2)}%')),
+              DataCell(Text('${(a.benchReturn * 100).toStringAsFixed(2)}%')),
+              DataCell(
+                Text(
+                  '${a.excessReturn >= 0 ? '+' : ''}${(a.excessReturn * 100).toStringAsFixed(2)}%',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: a.excessReturn >= 0 ? AppColors.positive : AppColors.negative,
+                  ),
+                ),
+              ),
+            ],
+          );
+        }).toList(),
+      ),
     ];
+  }
+
+  Widget _buildReturnStatisticsTable(
+    FactorFund focusFund,
+    FactorFund benchFund,
+    ManagerAnalysisResult res,
+    FundCapmAnalysis f,
+    FundCapmAnalysis b,
+  ) {
+    final bestFundYr = res.annual.isEmpty
+        ? 0.0
+        : res.annual.map((a) => a.fundReturn).reduce(math.max);
+    final bestBenchYr = res.annual.isEmpty
+        ? 0.0
+        : res.annual.map((a) => a.benchReturn).reduce(math.max);
+    final worstFundYr = res.annual.isEmpty
+        ? 0.0
+        : res.annual.map((a) => a.fundReturn).reduce(math.min);
+    final worstBenchYr = res.annual.isEmpty
+        ? 0.0
+        : res.annual.map((a) => a.benchReturn).reduce(math.min);
+
+    String pct(double v) => '${(v * 100).toStringAsFixed(2)}%';
+    String num2(double v) => v.toStringAsFixed(2);
+
+    final rows = [
+      ('CAGR', pct(f.risk.cagr), pct(b.risk.cagr)),
+      ('Annualized Volatility', pct(f.risk.annualVolatility), pct(b.risk.annualVolatility)),
+      ('Best Year', pct(bestFundYr), pct(bestBenchYr)),
+      ('Worst Year', pct(worstFundYr), pct(worstBenchYr)),
+      ('Max Drawdown', pct(f.risk.maxDrawdown), pct(b.risk.maxDrawdown)),
+      ('Sharpe Ratio', num2(f.risk.sharpeRatio), num2(b.risk.sharpeRatio)),
+      ('Sortino Ratio', num2(f.risk.sortinoRatio), num2(b.risk.sortinoRatio)),
+      ('Beta (vs. ${benchFund.ticker})', num2(f.capm.beta), '1.00'),
+      ('Correlation', num2(f.capm.correlation), '1.00'),
+      ('Up Capture', '${f.capture.upCapture.toStringAsFixed(1)}%', '100.0%'),
+      ('Down Capture', '${f.capture.downCapture.toStringAsFixed(1)}%', '100.0%'),
+    ];
+
+    return AnalyticsTableCard(
+      title: 'Performance Summary (${focusFund.ticker} vs. ${benchFund.ticker})',
+      columns: [
+        const DataColumn(label: Text('Metric')),
+        DataColumn(label: Text(focusFund.ticker), numeric: true),
+        DataColumn(label: Text(benchFund.ticker), numeric: true),
+      ],
+      rows: rows
+          .map(
+            (r) => DataRow(
+              cells: [
+                DataCell(Text(r.$1, style: const TextStyle(fontWeight: FontWeight.w500))),
+                DataCell(Text(r.$2, style: const TextStyle(fontWeight: FontWeight.w600))),
+                DataCell(Text(r.$3, style: const TextStyle(color: AppColors.textSecondary))),
+              ],
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  Widget _buildRiskAndReturnTable(
+    FactorFund focusFund,
+    FactorFund benchFund,
+    FundCapmAnalysis f,
+    FundCapmAnalysis b,
+    TailRiskMetrics ft,
+    TailRiskMetrics bt,
+  ) {
+    String pct(double v) => '${(v * 100).toStringAsFixed(2)}%';
+    String num2(double v) => v.toStringAsFixed(2);
+
+    final rows = [
+      ('Arithmetic Mean (Annualized)', pct(ft.arithmeticMeanAnnual), pct(bt.arithmeticMeanAnnual)),
+      ('Geometric Mean (CAGR)', pct(ft.geometricMeanAnnual), pct(bt.geometricMeanAnnual)),
+      ('Volatility (Annualized)', pct(f.risk.annualVolatility), pct(b.risk.annualVolatility)),
+      ('Downside Deviation (Annualized)', pct(ft.downsideDeviationAnnual), pct(bt.downsideDeviationAnnual)),
+      ('Skewness', num2(ft.skewness), num2(bt.skewness)),
+      ('Excess Kurtosis', num2(ft.excessKurtosis), num2(bt.excessKurtosis)),
+      ('Historical VaR (5% Monthly)', pct(ft.historicalVar95Monthly), pct(bt.historicalVar95Monthly)),
+      ('Conditional VaR / CVaR (5% Monthly)', pct(ft.cvar95Monthly), pct(bt.cvar95Monthly)),
+      ('Treynor Ratio', num2(f.risk.treynorRatio), num2(b.risk.treynorRatio)),
+      ('Calmar Ratio', num2(f.risk.calmarRatio), num2(b.risk.calmarRatio)),
+      ('Positive Months', '${ft.positiveMonthsPct.toStringAsFixed(1)}%', '${bt.positiveMonthsPct.toStringAsFixed(1)}%'),
+    ];
+
+    return AnalyticsTableCard(
+      title: 'Risk & Return Metrics (${focusFund.ticker} vs. ${benchFund.ticker})',
+      columns: [
+        const DataColumn(label: Text('Metric')),
+        DataColumn(label: Text(focusFund.ticker), numeric: true),
+        DataColumn(label: Text(benchFund.ticker), numeric: true),
+      ],
+      rows: rows
+          .map(
+            (r) => DataRow(
+              cells: [
+                DataCell(Text(r.$1, style: const TextStyle(fontWeight: FontWeight.w500))),
+                DataCell(Text(r.$2, style: const TextStyle(fontWeight: FontWeight.w600))),
+                DataCell(Text(r.$3, style: const TextStyle(color: AppColors.textSecondary))),
+              ],
+            ),
+          )
+          .toList(),
+    );
   }
 
   List<Widget> _buildMatchingSections(
@@ -592,108 +840,152 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
   }
 }
 
-class _RollingExcessChart extends StatelessWidget {
-  final List<RollingManagerPoint> points;
+class _AnnualReturnsBarChart extends StatelessWidget {
+  final String fundTicker;
+  final String benchTicker;
+  final List<AnnualExcessRow> rows;
 
-  const _RollingExcessChart({required this.points});
+  const _AnnualReturnsBarChart({
+    required this.fundTicker,
+    required this.benchTicker,
+    required this.rows,
+  });
 
   @override
   Widget build(BuildContext context) {
-    if (points.length < 2) {
-      return const SizedBox(
-        height: 180,
-        child: Center(
-          child: Text('Insufficient history for rolling window.',
-              style: TextStyle(color: AppColors.textSecondary)),
+    if (rows.isEmpty) return const SizedBox(height: 180);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 16,
+          children: [
+            _legendDot(AppColors.accent, fundTicker),
+            _legendDot(AppColors.warning, benchTicker),
+          ],
         ),
-      );
-    }
+        const SizedBox(height: 10),
+        InteractiveChartFrame(
+          height: 230,
+          painterBuilder: (hoverPos) => _AnnualBarPainter(rows, hoverPos),
+          hitTest: (pos, size) {
+            const leftPad = 50.0;
+            const rightPad = 16.0;
+            final w = math.max(10.0, size.width - leftPad - rightPad);
+            if (pos.dx < leftPad || pos.dx > leftPad + w) return null;
+            final idx = (((pos.dx - leftPad) / w) * rows.length)
+                .floor()
+                .clamp(0, rows.length - 1);
+            final r = rows[idx];
+            return ChartHoverResult(
+              anchor: pos,
+              title: 'Year ${r.year}',
+              rows: [
+                (
+                  label: fundTicker,
+                  value: '${(r.fundReturn * 100).toStringAsFixed(2)}%',
+                  color: AppColors.accent,
+                ),
+                (
+                  label: benchTicker,
+                  value: '${(r.benchReturn * 100).toStringAsFixed(2)}%',
+                  color: AppColors.warning,
+                ),
+                (
+                  label: 'Excess',
+                  value: '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(2)}%',
+                  color: r.excessReturn >= 0 ? AppColors.positive : AppColors.negative,
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
 
-    return SizedBox(
-      height: 220,
-      width: double.infinity,
-      child: CustomPaint(painter: _RollingExcessPainter(points)),
+  Widget _legendDot(Color c, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+        const SizedBox(width: 6),
+        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+      ],
     );
   }
 }
 
-class _RollingExcessPainter extends CustomPainter {
-  final List<RollingManagerPoint> points;
+class _AnnualBarPainter extends CustomPainter {
+  final List<AnnualExcessRow> rows;
+  final Offset? hoverPos;
 
-  _RollingExcessPainter(this.points);
+  _AnnualBarPainter(this.rows, this.hoverPos);
 
   @override
   void paint(Canvas canvas, Size size) {
-    const leftPad = 48.0;
+    const leftPad = 50.0;
     const rightPad = 16.0;
     const topPad = 12.0;
     const bottomPad = 24.0;
-
     final w = math.max(10.0, size.width - leftPad - rightPad);
     final h = math.max(10.0, size.height - topPad - bottomPad);
 
     double minY = 0.0;
     double maxY = 0.0;
-    for (final p in points) {
-      minY = math.min(minY, p.excessReturn * 100);
-      maxY = math.max(maxY, p.excessReturn * 100);
+    for (final r in rows) {
+      minY = math.min(minY, math.min(r.fundReturn * 100, r.benchReturn * 100));
+      maxY = math.max(maxY, math.max(r.fundReturn * 100, r.benchReturn * 100));
     }
-    final pad = math.max(1.0, (maxY - minY) * 0.12);
+    final pad = math.max(5.0, (maxY - minY) * 0.10);
     minY -= pad;
     maxY += pad;
 
-    double xFor(int idx) => leftPad + (idx / (points.length - 1)) * w;
-    double yFor(double val) =>
-        topPad + h - ((val - minY) / math.max(0.1, maxY - minY)) * h;
-
-    final gridPaint = Paint()
-      ..color = AppColors.border.withValues(alpha: 0.45)
-      ..strokeWidth = 1;
-
-    for (final val in [minY, 0.0, maxY]) {
-      if (val < minY || val > maxY) continue;
-      final y = yFor(val);
-      canvas.drawLine(Offset(leftPad, y), Offset(leftPad + w, y), gridPaint);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: '${val.toStringAsFixed(1)}%',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(leftPad - tp.width - 6, y - tp.height / 2));
-    }
-
-    final path = Path();
-    for (int i = 0; i < points.length; i++) {
-      final pt = Offset(xFor(i), yFor(points[i].excessReturn * 100));
-      if (i == 0) {
-        path.moveTo(pt.dx, pt.dy);
-      } else {
-        path.lineTo(pt.dx, pt.dy);
-      }
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = AppColors.accent
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2,
+    drawChartGridAndAxes(
+      canvas: canvas,
+      leftPad: leftPad,
+      topPad: topPad,
+      chartW: w,
+      chartH: h,
+      minY: minY,
+      maxY: maxY,
+      formatY: (v) => '${v.toStringAsFixed(0)}%',
+      xLabels: [for (final r in rows) r.year],
+      maxXTicks: 6,
     );
 
-    for (final pair in [(0, points.first.date), (points.length - 1, points.last.date)]) {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: pair.$2,
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final dx = pair.$1 == 0 ? leftPad : leftPad + w - tp.width;
-      tp.paint(canvas, Offset(dx, topPad + h + 6));
+    double yFor(double pct) =>
+        topPad + h - ((pct - minY) / math.max(1.0, maxY - minY)) * h;
+    final zeroY = yFor(0.0);
+
+    final slotW = w / rows.length;
+    final barW = math.max(2.0, math.min(14.0, slotW * 0.36));
+
+    for (int i = 0; i < rows.length; i++) {
+      final cx = leftPad + slotW * (i + 0.5);
+      final fy = yFor(rows[i].fundReturn * 100);
+      final by = yFor(rows[i].benchReturn * 100);
+
+      canvas.drawRect(
+        Rect.fromLTRB(cx - barW - 1, math.min(zeroY, fy), cx - 1, math.max(zeroY, fy)),
+        Paint()..color = AppColors.accent,
+      );
+      canvas.drawRect(
+        Rect.fromLTRB(cx + 1, math.min(zeroY, by), cx + barW + 1, math.max(zeroY, by)),
+        Paint()..color = AppColors.warning,
+      );
     }
+
+    drawHoverCrosshair(
+      canvas,
+      hoverPos: hoverPos,
+      leftPad: leftPad,
+      topPad: topPad,
+      chartW: w,
+      chartH: h,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _RollingExcessPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _AnnualBarPainter oldDelegate) => true;
 }

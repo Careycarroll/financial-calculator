@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../engine/capm_engine.dart';
 import '../theme/app_theme.dart';
+import 'chart_interaction.dart';
 
 class SmlScatterChart extends StatelessWidget {
   final List<FundCapmAnalysis> analyses;
@@ -33,6 +34,17 @@ class SmlScatterChart extends StatelessWidget {
       );
     }
 
+    double minBeta = 0.0;
+    double maxBeta = 1.3;
+    double minRet = math.min(0.0, annualRf * 100);
+    double maxRet = math.max(benchmarkCagr * 100 + 3.0, 12.0);
+    for (final a in analyses) {
+      minBeta = math.min(minBeta, a.capm.beta - 0.15);
+      maxBeta = math.max(maxBeta, a.capm.beta + 0.15);
+      minRet = math.min(minRet, a.risk.cagr * 100 - 2.0);
+      maxRet = math.max(maxRet, a.risk.cagr * 100 + 2.0);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -47,18 +59,60 @@ class SmlScatterChart extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        SizedBox(
+        InteractiveChartFrame(
           height: 300,
-          width: double.infinity,
-          child: CustomPaint(
-            painter: _SmlPainter(
-              analyses: analyses,
-              benchmarkTicker: benchmarkTicker,
-              benchmarkCagr: benchmarkCagr,
-              annualRf: annualRf,
-              focusTicker: focusTicker,
-            ),
+          painterBuilder: (_) => _SmlPainter(
+            analyses: analyses,
+            benchmarkTicker: benchmarkTicker,
+            benchmarkCagr: benchmarkCagr,
+            annualRf: annualRf,
+            focusTicker: focusTicker,
+            minBeta: minBeta,
+            maxBeta: maxBeta,
+            minRet: minRet,
+            maxRet: maxRet,
           ),
+          hitTest: (pos, size) {
+            const leftPad = 54.0;
+            const rightPad = 24.0;
+            const topPad = 16.0;
+            const bottomPad = 32.0;
+            final w = math.max(10.0, size.width - leftPad - rightPad);
+            final h = math.max(10.0, size.height - topPad - bottomPad);
+
+            double xFor(double beta) =>
+                leftPad + ((beta - minBeta) / math.max(0.1, maxBeta - minBeta)) * w;
+            double yFor(double retPct) =>
+                topPad + h - ((retPct - minRet) / math.max(1.0, maxRet - minRet)) * h;
+
+            FundCapmAnalysis? best;
+            double bestDist = 24.0;
+            for (final a in analyses) {
+              final dx = xFor(a.capm.beta) - pos.dx;
+              final dy = yFor(a.risk.cagr * 100) - pos.dy;
+              final d = math.sqrt(dx * dx + dy * dy);
+              if (d < bestDist) {
+                bestDist = d;
+                best = a;
+              }
+            }
+            if (best == null) return null;
+            final alphaPct = (best.capm.annualizedAlpha * 100).toStringAsFixed(2);
+            return ChartHoverResult(
+              anchor: pos,
+              title: best.fund.ticker,
+              rows: [
+                (label: 'CAGR', value: '${(best.risk.cagr * 100).toStringAsFixed(2)}%', color: AppColors.accent),
+                (label: 'Beta (β)', value: best.capm.beta.toStringAsFixed(2), color: AppColors.textSecondary),
+                (
+                  label: 'Alpha',
+                  value: '${best.capm.annualizedAlpha >= 0 ? '+' : ''}$alphaPct%',
+                  color: best.capm.annualizedAlpha >= 0 ? AppColors.positive : AppColors.negative,
+                ),
+                (label: 'Sharpe', value: best.risk.sharpeRatio.toStringAsFixed(2), color: AppColors.warning),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -86,6 +140,10 @@ class _SmlPainter extends CustomPainter {
   final double benchmarkCagr;
   final double annualRf;
   final String focusTicker;
+  final double minBeta;
+  final double maxBeta;
+  final double minRet;
+  final double maxRet;
 
   _SmlPainter({
     required this.analyses,
@@ -93,6 +151,10 @@ class _SmlPainter extends CustomPainter {
     required this.benchmarkCagr,
     required this.annualRf,
     required this.focusTicker,
+    required this.minBeta,
+    required this.maxBeta,
+    required this.minRet,
+    required this.maxRet,
   });
 
   @override
@@ -105,57 +167,26 @@ class _SmlPainter extends CustomPainter {
     final w = math.max(10.0, size.width - leftPad - rightPad);
     final h = math.max(10.0, size.height - topPad - bottomPad);
 
-    double minBeta = 0.0;
-    double maxBeta = 1.3;
-    double minRet = math.min(0.0, annualRf * 100);
-    double maxRet = math.max(benchmarkCagr * 100 + 3.0, 12.0);
-
-    for (final a in analyses) {
-      minBeta = math.min(minBeta, a.capm.beta - 0.15);
-      maxBeta = math.max(maxBeta, a.capm.beta + 0.15);
-      minRet = math.min(minRet, a.risk.cagr * 100 - 2.0);
-      maxRet = math.max(maxRet, a.risk.cagr * 100 + 2.0);
-    }
-
     double xFor(double beta) =>
         leftPad + ((beta - minBeta) / math.max(0.1, maxBeta - minBeta)) * w;
     double yFor(double retPct) =>
         topPad + h - ((retPct - minRet) / math.max(1.0, maxRet - minRet)) * h;
 
-    // Gridlines
-    final gridPaint = Paint()
-      ..color = AppColors.border.withValues(alpha: 0.4)
-      ..strokeWidth = 1;
+    drawChartGridAndAxes(
+      canvas: canvas,
+      leftPad: leftPad,
+      topPad: topPad,
+      chartW: w,
+      chartH: h,
+      minY: minRet,
+      maxY: maxRet,
+      formatY: (v) => '${v.toStringAsFixed(1)}%',
+      xLabels: [
+        for (int i = 0; i < 5; i++)
+          'β=${(minBeta + (maxBeta - minBeta) * (i / 4)).toStringAsFixed(2)}',
+      ],
+    );
 
-    for (int i = 0; i <= 4; i++) {
-      final r = minRet + (maxRet - minRet) * (i / 4);
-      final y = yFor(r);
-      canvas.drawLine(Offset(leftPad, y), Offset(leftPad + w, y), gridPaint);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: '${r.toStringAsFixed(0)}%',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(leftPad - tp.width - 6, y - tp.height / 2));
-    }
-
-    for (int i = 0; i <= 4; i++) {
-      final b = minBeta + (maxBeta - minBeta) * (i / 4);
-      final x = xFor(b);
-      canvas.drawLine(Offset(x, topPad), Offset(x, topPad + h), gridPaint);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: 'β=${b.toStringAsFixed(1)}',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(x - tp.width / 2, topPad + h + 6));
-    }
-
-    // Theoretical SML: E(R) = Rf + Beta * (E(Rm) - Rf)
     final rfPct = annualRf * 100;
     final rmPct = benchmarkCagr * 100;
     final smlStart = Offset(xFor(minBeta), yFor(rfPct + minBeta * (rmPct - rfPct)));
@@ -168,7 +199,6 @@ class _SmlPainter extends CustomPainter {
         ..strokeWidth = 2.0,
     );
 
-    // Rf intercept label
     final rfPt = Offset(xFor(0.0), yFor(rfPct));
     canvas.drawCircle(rfPt, 4, Paint()..color = AppColors.warning);
     final rfLabel = TextPainter(
@@ -180,7 +210,6 @@ class _SmlPainter extends CustomPainter {
     )..layout();
     rfLabel.paint(canvas, Offset(rfPt.dx + 6, rfPt.dy - rfLabel.height - 2));
 
-    // Plot fund points
     for (final a in analyses) {
       final isBench = a.fund.ticker == benchmarkTicker;
       final isFocus = a.fund.ticker == focusTicker;

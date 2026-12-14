@@ -279,6 +279,7 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: allFunds.any((f) => f.ticker == benchFund.ticker)
                   ? benchFund.ticker
                   : allFunds.first.ticker,
