@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import '../screens/asset_correlation_screen.dart';
 import '../screens/black_litterman_screen.dart';
 import '../screens/capm_regression_screen.dart';
 import '../screens/efficient_frontier_screen.dart';
 import '../screens/factor_regression_screen.dart';
+import '../screens/fixed_income_screen.dart';
+import '../screens/fund_screener_screen.dart';
 import '../screens/manager_performance_screen.dart';
+import '../screens/monte_carlo_screen.dart';
 import '../screens/pca_screen.dart';
 import '../screens/portfolio_backtest_screen.dart';
+import '../screens/portfolio_optimizer_screen.dart';
 import '../screens/template_gallery_screen.dart';
 
 enum StudioDomain {
@@ -162,6 +167,16 @@ List<StudioTool> buildStudioTools() => [
         builder: (_) => const EfficientFrontierScreen(),
       ),
       StudioTool(
+        id: 'portfolio-optimizer',
+        title: 'Portfolio Optimization Studio',
+        shortTitle: 'Optimizer',
+        description: 'Multi-objective solver (Max Sharpe, Risk Parity, HRP, Min CVaR, Utility) with Ledoit-Wolf shrinkage.',
+        domain: StudioDomain.portfolios,
+        milestone: 'M3',
+        isReady: true,
+        builder: (_) => const PortfolioOptimizerScreen(),
+      ),
+      StudioTool(
         id: 'black-litterman',
         title: 'Black-Litterman & Rolling Optimization',
         shortTitle: 'Black-Litterman',
@@ -180,12 +195,8 @@ List<StudioTool> buildStudioTools() => [
         description: 'Percentile fan charts, withdrawal rules, glide paths & ALM.',
         domain: StudioDomain.simulation,
         milestone: 'M4',
-        isReady: false,
-        builder: (_) => _plannedPlaceholder(
-          title: 'Monte Carlo & Financial Goals',
-          milestone: 'Milestone 4',
-          template: 'Template 3 (Simulation & Calculator)',
-        ),
+        isReady: true,
+        builder: (_) => const MonteCarloScreen(),
       ),
       StudioTool(
         id: 'fixed-income',
@@ -194,12 +205,8 @@ List<StudioTool> buildStudioTools() => [
         description: 'Duration, convexity, spot/forward curves & Key Rate Durations.',
         domain: StudioDomain.simulation,
         milestone: 'M4',
-        isReady: false,
-        builder: (_) => _plannedPlaceholder(
-          title: 'Fixed Income & Bond Analytics',
-          milestone: 'Milestone 4',
-          template: 'Template 3 (Simulation & Calculator)',
-        ),
+        isReady: true,
+        builder: (_) => const FixedIncomeScreen(),
       ),
 
       // Screener & Matrix
@@ -209,13 +216,9 @@ List<StudioTool> buildStudioTools() => [
         shortTitle: 'Fund Screener',
         description: 'Filter & rank funds by Sharpe, beta, drawdown & trailing returns.',
         domain: StudioDomain.screener,
-        milestone: 'M2/M4',
-        isReady: false,
-        builder: (_) => _plannedPlaceholder(
-          title: 'Fund Screener & Rankings',
-          milestone: 'Milestone 2 / 4',
-          template: 'Template 4 (Screener & Matrix)',
-        ),
+        milestone: 'M4',
+        isReady: true,
+        builder: (_) => const FundScreenerScreen(),
       ),
       StudioTool(
         id: 'asset-correlation',
@@ -223,39 +226,8 @@ List<StudioTool> buildStudioTools() => [
         shortTitle: 'Correlation',
         description: 'Pairwise return correlation heatmap across active & imported tickers.',
         domain: StudioDomain.screener,
-        milestone: 'M2/M4',
-        isReady: false,
-        builder: (_) => _plannedPlaceholder(
-          title: 'Asset Correlation Matrix',
-          milestone: 'Milestone 2 / 4',
-          template: 'Template 4 (Screener & Matrix)',
-        ),
+        milestone: 'M4',
+        isReady: true,
+        builder: (_) => const AssetCorrelationScreen(),
       ),
     ];
-
-Widget _plannedPlaceholder({
-  required String title,
-  required String milestone,
-  required String template,
-}) {
-  return Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 520),
-      child: Card(
-        margin: const EdgeInsets.all(24),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Text('Scheduled for $milestone · Uses $template'),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}

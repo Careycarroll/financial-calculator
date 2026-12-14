@@ -393,6 +393,8 @@ class AnalyticsTableCard extends StatelessWidget {
   final Widget? trailing;
   final List<DataColumn> columns;
   final List<DataRow> rows;
+  final int? sortColumnIndex;
+  final bool sortAscending;
 
   const AnalyticsTableCard({
     super.key,
@@ -401,6 +403,8 @@ class AnalyticsTableCard extends StatelessWidget {
     this.trailing,
     required this.columns,
     required this.rows,
+    this.sortColumnIndex,
+    this.sortAscending = true,
   });
 
   @override
@@ -444,6 +448,8 @@ class AnalyticsTableCard extends StatelessWidget {
                 headingRowHeight: 36,
                 dataRowMinHeight: 36,
                 dataRowMaxHeight: 42,
+                sortColumnIndex: sortColumnIndex,
+                sortAscending: sortAscending,
                 columns: columns,
                 rows: rows,
               ),
