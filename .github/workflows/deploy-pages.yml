@@ -36,13 +36,22 @@ jobs:
 
       - name: Build Flutter Web
         working-directory: multiplatform
-        run: flutter build web --release --base-href "/financial-calculator/multiplatform/"
+        run: flutter build web --release --base-href "/financial-calculator/"
 
       - name: Assemble Pages artifact
         run: |
-          mkdir -p _site/multiplatform
-          rsync -a --exclude='.git' --exclude='.github' --exclude='_site' --exclude='multiplatform' --exclude='node_modules' ./ _site/
-          cp -r multiplatform/build/web/* _site/multiplatform/
+          mkdir -p _site/legacy
+          cp -r multiplatform/build/web/* _site/
+          rsync -a \
+            --exclude='node_modules' \
+            --exclude='data/nasdaq etfs' \
+            --exclude='data/nasdaq stocks' \
+            --exclude='data/nyse etfs' \
+            --exclude='data/nyse stocks' \
+            --exclude='data/nysemkt etfs' \
+            --exclude='data/nysemkt stocks' \
+            --exclude='data/*.zip' \
+            legacy/ _site/legacy/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

@@ -1,11 +1,11 @@
 # Raw bulk historical datasets (1.9 GB Stooq archives)
-data/nasdaq etfs/
-data/nasdaq stocks/
-data/nyse etfs/
-data/nyse stocks/
-data/nysemkt etfs/
-data/nysemkt stocks/
-data/*.zip
+legacy/data/nasdaq etfs/
+legacy/data/nasdaq stocks/
+legacy/data/nyse etfs/
+legacy/data/nyse stocks/
+legacy/data/nysemkt etfs/
+legacy/data/nysemkt stocks/
+legacy/data/*.zip
 
 # Dependencies & OS artifacts
 node_modules/
