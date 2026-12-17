@@ -113,6 +113,34 @@ void main() {
     // C - P = S - K*e^(-rT)
     expect(q.callPrice - q.putPrice, closeTo(100 - 100 * 0.951229, 0.05));
 
+    final straddle = evaluateOptionStrategy(
+      strategy: OptionStrategy.longStraddle,
+      spot: 100,
+      strike: 100,
+      spreadWidth: 5,
+      daysToExpiry: 45,
+      ivPct: 24,
+      rfPct: 4.5,
+    );
+    expect(straddle.breakevens.length, 2);
+    expect(straddle.breakevens.first, lessThan(100));
+    expect(straddle.breakevens.last, greaterThan(100));
+    expect(straddle.probOfProfitPct, inInclusiveRange(10, 90));
+
+    for (final strat in OptionStrategy.values) {
+      final res = evaluateOptionStrategy(
+        strategy: strat,
+        spot: 100,
+        strike: 100,
+        spreadWidth: 5,
+        daysToExpiry: 45,
+        ivPct: 24,
+        rfPct: 4.5,
+      );
+      expect(res.breakevens, isNotEmpty, reason: 'Missing breakeven for $strat');
+      expect(guideForOptionStrategy(strat, 100, 100, 5).explanation, isNotEmpty);
+    }
+
     final stress = computeMarketStress(
       portfolioValue: 100000,
       equityWeightPct: 100,

@@ -65,31 +65,36 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
         if (_tab == 0) ...[
           ScorecardGrid(metrics: [
             ScorecardMetric(
-              title: 'BS Call / Put Price',
-              value: '\$${opt.quote.callPrice.toStringAsFixed(2)} / \$${opt.quote.putPrice.toStringAsFixed(2)}',
-              subtitle: 'Per share (ATM K=\$${_strike.toStringAsFixed(0)})',
+              title: opt.breakevens.length > 1 ? 'Breakeven Range' : 'Breakeven Price',
+              value: opt.breakevens
+                  .map((b) => '\$${b.toStringAsFixed(2)}')
+                  .join(' / '),
+              subtitle: 'Prob. of Profit (PoP): ${opt.probOfProfitPct.toStringAsFixed(1)}%',
               valueColor: AppColors.accent,
             ),
             ScorecardMetric(
-              title: 'Contract Net Cost / (Credit)',
-              value: '\$${opt.netCost.toStringAsFixed(0)}',
-              subtitle: '1 contract = 100 shares',
-              valueColor: opt.netCost <= 0 ? AppColors.positive : AppColors.textPrimary,
+              title: 'Max Profit / Max Loss',
+              value:
+                  '${opt.maxProfitUnlimited ? "Unlimited" : "\$${opt.maxProfit.toStringAsFixed(0)}"} / \$${opt.maxLoss.toStringAsFixed(0)}',
+              subtitle: 'Net ${opt.netCost <= 0 ? "Credit" : "Debit"}: \$${opt.netCost.abs().toStringAsFixed(0)}',
+              valueColor: AppColors.positive,
             ),
             ScorecardMetric(
-              title: 'Delta (Δ) / Gamma (Γ)',
-              value: '${opt.quote.callDelta.toStringAsFixed(2)} / ${opt.quote.gamma.toStringAsFixed(3)}',
-              subtitle: 'Vega: \$${opt.quote.vega.toStringAsFixed(2)} per 1% IV',
+              title: 'BS Call / Put Price',
+              value: '\$${opt.quote.callPrice.toStringAsFixed(2)} / \$${opt.quote.putPrice.toStringAsFixed(2)}',
+              subtitle: 'Delta Δ: ${opt.quote.callDelta.toStringAsFixed(2)} · Gamma Γ: ${opt.quote.gamma.toStringAsFixed(3)}',
             ),
             ScorecardMetric(
-              title: 'Daily Theta (Θ)',
+              title: 'Daily Theta (Θ) / Vega (ν)',
               value: '\$${opt.quote.callThetaDaily.toStringAsFixed(3)}/d',
-              subtitle: 'Put Θ: \$${opt.quote.putThetaDaily.toStringAsFixed(3)}/d',
+              subtitle: 'Vega: \$${opt.quote.vega.toStringAsFixed(2)}/1% IV · Put Θ: \$${opt.quote.putThetaDaily.toStringAsFixed(3)}/d',
               valueColor: AppColors.warning,
             ),
           ]),
           ChartCard(
             title: '${_strategy.label} — Expiration P&L (\$ per 100-share contract)',
+            infoText:
+                'Breakeven(s): ${opt.breakevens.map((b) => "\$${b.toStringAsFixed(2)}").join(" & ")} · Probability of Profit at expiry: ${opt.probOfProfitPct.toStringAsFixed(1)}%.',
             child: MultiSeriesLineChart(
               unitSuffix: '',
               sortDates: false,
@@ -100,9 +105,16 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
                   dates: opt.spotLabels,
                   values: opt.expiryPnl,
                 ),
+                OverlayLineSeries(
+                  label: 'Breakeven (\$0)',
+                  color: AppColors.warning,
+                  dates: opt.spotLabels,
+                  values: opt.zeroLine,
+                ),
               ],
             ),
           ),
+          _buildStrategyGuideCard(opt),
         ] else ...[
           ScorecardGrid(metrics: [
             ScorecardMetric(
@@ -145,6 +157,95 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
             ),
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _buildStrategyGuideCard(OptionStrategyResult opt) {
+    final g = guideForOptionStrategy(_strategy, _spot, _strike, _spreadWidth);
+    return Column(
+      children: [
+        AnalyticsTableCard(
+          title: 'Trade Ticket: Leg Costs, Capital & Breakeven Math',
+          infoText: 'Shows the exact Black-Scholes price of each leg (1 contract = 100 shares) and how they sum to your Net Cost and Breakeven.',
+          trailing: Text(
+            'Capital Required: \$${opt.capitalRequired.toStringAsFixed(0)}',
+            style: const TextStyle(
+                fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.accent),
+          ),
+          columns: const [
+            DataColumn(label: Text('Action')),
+            DataColumn(label: Text('Leg / Instrument')),
+            DataColumn(label: Text('Price / Sh'), numeric: true),
+            DataColumn(label: Text('100-Sh Cash Flow'), numeric: true),
+          ],
+          rows: [
+            for (final leg in opt.legQuotes)
+              DataRow(cells: [
+                DataCell(Text(leg.action, style: const TextStyle(fontWeight: FontWeight.w700))),
+                DataCell(Text(leg.instrument)),
+                DataCell(Text('\$${leg.pricePerShare.toStringAsFixed(2)}')),
+                DataCell(Text(
+                  '${leg.cashFlow100 >= 0 ? '+' : '-'}\$${leg.cashFlow100.abs().toStringAsFixed(0)}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: leg.cashFlow100 >= 0 ? AppColors.positive : AppColors.negative,
+                  ),
+                )),
+              ]),
+            DataRow(cells: [
+              const DataCell(Text('Breakeven', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent))),
+              DataCell(Text(opt.breakevenFormula, style: const TextStyle(fontWeight: FontWeight.w600))),
+              const DataCell(Text('—')),
+              DataCell(Text(
+                '${opt.netCost <= 0 ? 'Net Credit +' : 'Net Debit -'}\$${opt.netCost.abs().toStringAsFixed(0)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: opt.netCost <= 0 ? AppColors.positive : AppColors.warning,
+                ),
+              )),
+            ]),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.menu_book_outlined, size: 18, color: AppColors.accent),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Strategy Guide: ${_strategy.label}',
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  children: [
+                    Chip(label: Text('Outlook: ${g.outlook}')),
+                    Chip(label: Text('Legs: ${g.legs}')),
+                    Chip(label: Text('Greeks: ${g.greeksProfile}')),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(g.explanation,
+                    style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, height: 1.4)),
+                const SizedBox(height: 8),
+                Text('Key Risk: ${g.keyRisk}',
+                    style: const TextStyle(
+                        fontSize: 12.5, color: AppColors.warning, fontWeight: FontWeight.w600, height: 1.35)),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
