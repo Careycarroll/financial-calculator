@@ -1,12 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../features/investment_db/core/http/app_http_client.dart';
-import '../features/investment_db/data/repositories/ticker_repository_impl.dart';
-import '../features/investment_db/data/sources/sec_edgar_ticker_source.dart';
-import '../features/investment_db/data/sync_service.dart';
 import '../features/investment_db/investment_db_studio_launcher.dart';
 import '../features/investment_db/ui/screens/fred_calendar_view.dart';
-import '../features/investment_db/ui/screens/setup_screen.dart';
 import '../features/investment_db/ui/screens/spike_attribution_screen.dart';
 import '../features/investment_db/ui/screens/stress_lab_screen.dart';
 import '../screens/asset_analytics_screen.dart';

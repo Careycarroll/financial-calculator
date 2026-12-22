@@ -64,7 +64,7 @@ class YahooInfoService {
           Uri.parse('https://query1.finance.yahoo.com/v1/test/getcrumb'),
           headers: {
             'User-Agent': 'Mozilla/5.0',
-            if (_cookie != null) 'Cookie': _cookie!,
+            'Cookie': ?_cookie,
           },
         )
         .timeout(const Duration(seconds: 10));
@@ -93,7 +93,7 @@ class YahooInfoService {
       final resp = await client
           .get(uri, headers: {
             'User-Agent': 'Mozilla/5.0',
-            if (_cookie != null) 'Cookie': _cookie!,
+            'Cookie': ?_cookie,
           })
           .timeout(const Duration(seconds: 12));
 

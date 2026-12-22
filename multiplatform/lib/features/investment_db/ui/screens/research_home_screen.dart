@@ -8,13 +8,10 @@ import '../../domain/models/feed_item.dart';
 import '../../domain/models/feed_source.dart';
 import '../../domain/models/research_tag.dart';
 import '../../state/research_controller.dart';
-import '../widgets/company_header_card.dart';
 import '../widgets/company_search_bar.dart';
 import '../widgets/feed_item_card.dart';
-import '../widgets/financial_snapshot_card.dart';
 import '../widgets/financial_statements_view.dart';
 import '../widgets/tag_filter_bar.dart';
-import 'settings_screen.dart';
 import 'ten_k_analyzer_screen.dart';
 
 /// Adaptive Material 3 home screen for company search and live research feeds.

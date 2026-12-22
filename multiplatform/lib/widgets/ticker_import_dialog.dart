@@ -37,7 +37,7 @@ class TickerImportButton extends StatelessWidget {
 class _TickerImportDialog extends StatefulWidget {
   final VoidCallback? onImported;
 
-  const _TickerImportDialog({this.onImported});
+  const _TickerImportDialog() : onImported = null;
 
   @override
   State<_TickerImportDialog> createState() => _TickerImportDialogState();

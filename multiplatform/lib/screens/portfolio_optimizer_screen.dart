@@ -741,8 +741,9 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                                   )
                                   .toList(),
                               onChanged: (g) {
-                                if (g != null)
+                                if (g != null) {
                                   setState(() => _assetGroups[f.ticker] = g);
+                                }
                               },
                             ),
                           ),

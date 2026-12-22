@@ -35,7 +35,6 @@ class _InvestmentDbStudioLauncherState
     extends State<InvestmentDbStudioLauncher> {
   final MarketDb _db = MarketDb();
   bool _loading = true;
-  bool _cancelRequested = false;
   bool _ready = false;
   String? _error;
 
