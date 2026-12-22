@@ -55,9 +55,11 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
     await _run();
   }
 
-  String? _startDateForRange() {
+  String? _startDateForRange(List<SeriesPoint> series) {
     if (_range == 'MAX') return null;
-    final now = DateTime.now().toUtc();
+    final anchor = series.isNotEmpty
+        ? (DateTime.tryParse(series.last.date) ?? DateTime.now().toUtc())
+        : DateTime.now().toUtc();
     final days = switch (_range) {
       '3M' => 92,
       '6M' => 183,
@@ -65,7 +67,7 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
       '3Y' => 1095,
       _ => 365,
     };
-    final d = now.subtract(Duration(days: days));
+    final d = anchor.subtract(Duration(days: days));
     return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
@@ -76,7 +78,7 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
       db: widget.db,
       symbol: _symbol,
       minZScore: _minZ,
-      startDate: _startDateForRange(),
+      startDate: _startDateForRange(series),
     );
     if (!mounted) return;
     setState(() {

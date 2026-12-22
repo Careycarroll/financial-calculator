@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../engine/csv_ticker_parser.dart';
+import '../features/investment_db/investment_db_studio_launcher.dart';
 import '../services/diagnostics_log.dart';
 import '../services/ticker_universe_store.dart';
 import '../theme/app_theme.dart';
@@ -20,13 +21,15 @@ class TickerImportButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       onPressed: () async {
-        await showDialog<void>(
-          context: context,
-          builder: (_) => _TickerImportDialog(onImported: onImported),
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const MarketDbSetupHost(),
+          ),
         );
+        onImported?.call();
       },
-      icon: const Icon(Icons.folder_open_outlined, size: 18),
-      label: const Text('Ticker Data'),
+      icon: const Icon(Icons.storage_outlined, size: 18),
+      label: const Text('Market DB'),
     );
   }
 }

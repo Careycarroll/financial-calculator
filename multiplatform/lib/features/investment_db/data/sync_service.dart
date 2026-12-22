@@ -40,6 +40,7 @@ class SyncService {
     required sqflite.Database db,
     String fredApiKey = '',
     int concurrency = 20,
+    bool Function()? isCancelled,
     required void Function(SyncProgress) onProgress,
   }) async {
     final nowIso = DateTime.now().toUtc().toIso8601String();
@@ -116,6 +117,7 @@ class SyncService {
 
         Future<void> worker() async {
           while (true) {
+            if (isCancelled?.call() == true) break;
             final i = nextIdx;
             if (i >= symbols.length) break;
             nextIdx++;
@@ -124,7 +126,7 @@ class SyncService {
               final lastDateStr = lastDates[sym];
               final isBackfill = lastDateStr == null ||
                   nowUtc.difference(DateTime.parse(lastDateStr)).inDays > 25;
-              final rangeParam = isBackfill ? 'max' : '1mo';
+              final rangeParam = isBackfill ? '10y' : '1mo';
               final uri = Uri.parse(
                 'https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(sym)}?range=$rangeParam&interval=1d',
               );
@@ -141,6 +143,11 @@ class SyncService {
                 throw Exception('No chart result');
               }
               final res0 = results.first as Map<String, dynamic>;
+              final meta = res0['meta'] as Map<String, dynamic>?;
+              final gran = meta?['dataGranularity'] as String?;
+              if (gran != null && gran != '1d') {
+                throw Exception('Non-daily granularity: $gran');
+              }
               final timestamps = (res0['timestamp'] as List<dynamic>?) ?? [];
               final indicators = res0['indicators'] as Map<String, dynamic>? ?? {};
               final quoteList = indicators['quote'] as List<dynamic>? ?? [];

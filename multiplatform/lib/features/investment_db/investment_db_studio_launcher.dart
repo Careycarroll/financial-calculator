@@ -3,10 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/http/app_http_client.dart';
 import 'data/api_keys.dart';
+import 'data/cache/cache_settings.dart';
+import 'data/cache/research_cache.dart';
 import 'data/market_db.dart';
+import 'data/repositories/feed_repository_impl.dart';
 import 'data/repositories/ticker_repository_impl.dart';
 import 'data/sources/sec_edgar_ticker_source.dart';
 import 'data/sync_service.dart';
+import 'state/research_controller.dart';
+import 'ui/screens/research_home_screen.dart';
 import 'ui/screens/setup_screen.dart';
 
 /// Lazy SQLite launcher for `Investment Database` studios.
@@ -30,6 +35,7 @@ class _InvestmentDbStudioLauncherState
     extends State<InvestmentDbStudioLauncher> {
   final MarketDb _db = MarketDb();
   bool _loading = true;
+  bool _cancelRequested = false;
   bool _ready = false;
   String? _error;
 
@@ -141,6 +147,7 @@ class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
       ValueNotifier((syncing: false, progress: null));
 
   bool _loading = true;
+  bool _cancelRequested = false;
 
   @override
   void initState() {
@@ -171,6 +178,7 @@ class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
 
   Future<void> _startSync() async {
     if (_syncState.value.syncing || !_db.isOpen) return;
+    _cancelRequested = false;
     _syncState.value = (syncing: true, progress: null);
     try {
       final fredKey = await ApiKeys.getFredKey();
@@ -179,6 +187,7 @@ class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
         db: _db.rawDb,
         fredApiKey: fredKey,
         concurrency: conc,
+        isCancelled: () => _cancelRequested,
         onProgress: (p) {
           if (mounted) {
             _syncState.value = (syncing: true, progress: p);
@@ -186,11 +195,16 @@ class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
         },
       );
     } finally {
+      _cancelRequested = false;
       if (mounted) {
         _syncState.value = (syncing: false, progress: _syncState.value.progress);
         setState(() {});
       }
     }
+  }
+
+  void _stopSync() {
+    _cancelRequested = true;
   }
 
   @override
@@ -221,9 +235,81 @@ class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
       tickerRepo: _tickerRepo,
       syncState: _syncState,
       onStartSync: _startSync,
+      onStopSync: _stopSync,
       onSummaryChanged: () {
         if (mounted) setState(() {});
       },
+    );
+  }
+}
+
+/// Self-contained host for [ResearchHomeScreen] (live news, SEC filings,
+/// financial statements, and embedded 10-K Health Analyzer).
+class ResearchStudioHost extends StatefulWidget {
+  const ResearchStudioHost({super.key});
+
+  @override
+  State<ResearchStudioHost> createState() => _ResearchStudioHostState();
+}
+
+class _ResearchStudioHostState extends State<ResearchStudioHost> {
+  late final SharedPrefsResearchCache _cache;
+  late final CacheSettings _cacheSettings;
+  late final TickerRepositoryImpl _tickerRepo;
+  late final ResearchController _controller;
+  final ValueNotifier<bool> _searchOpen = ValueNotifier(false);
+
+  @override
+  void initState() {
+    super.initState();
+    final httpClient = DefaultAppHttpClient();
+    _cache = SharedPrefsResearchCache();
+    _cacheSettings = CacheSettings()..load();
+    _tickerRepo = TickerRepositoryImpl(
+      SecEdgarTickerSource(httpClient),
+      cache: _cache,
+      cacheTtlProvider: () => _cacheSettings.tickerTtl,
+    )..warmUp();
+    final feedRepo = FeedRepositoryImpl.fromHttpClient(
+      httpClient,
+      cache: _cache,
+      feedTtlProvider: () => _cacheSettings.feedTtl,
+      snapshotTtlProvider: () => _cacheSettings.snapshotTtl,
+    );
+    _controller = ResearchController(
+      tickerRepository: _tickerRepo,
+      feedRepository: feedRepo,
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchOpen.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Research & 10-K Analyzer'),
+        actions: [
+          IconButton(
+            tooltip: 'Search Ticker',
+            icon: const Icon(Icons.search),
+            onPressed: () => _searchOpen.value = !_searchOpen.value,
+          ),
+        ],
+      ),
+      body: ResearchHomeScreen(
+        controller: _controller,
+        cacheSettings: _cacheSettings,
+        searchOpenNotifier: _searchOpen,
+        onClearCache: () async {
+          await _cache.clearAll();
+        },
+      ),
     );
   }
 }

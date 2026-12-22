@@ -11,6 +11,7 @@ class SetupScreen extends StatefulWidget {
   final TickerRepositoryImpl tickerRepo;
   final ValueListenable<({bool syncing, SyncProgress? progress})> syncState;
   final VoidCallback onStartSync;
+  final VoidCallback? onStopSync;
   final VoidCallback onSummaryChanged;
 
   const SetupScreen({
@@ -19,6 +20,7 @@ class SetupScreen extends StatefulWidget {
     required this.tickerRepo,
     required this.syncState,
     required this.onStartSync,
+    this.onStopSync,
     required this.onSummaryChanged,
   });
 
@@ -399,9 +401,22 @@ class _SetupScreenState extends State<SetupScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               FilledButton.icon(
-                                onPressed: s.syncing ? null : widget.onStartSync,
-                                icon: const Icon(Icons.sync, size: 16),
-                                label: Text(s.syncing ? 'Syncing...' : 'Run Yahoo + FRED Sync'),
+                                onPressed: s.syncing
+                                    ? widget.onStopSync
+                                    : widget.onStartSync,
+                                icon: Icon(
+                                  s.syncing ? Icons.stop_circle_outlined : Icons.sync,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  s.syncing ? 'Stop Sync' : 'Run Yahoo + FRED Sync',
+                                ),
+                                style: s.syncing
+                                    ? FilledButton.styleFrom(
+                                        backgroundColor: const Color(0xFFF85149),
+                                        foregroundColor: Colors.white,
+                                      )
+                                    : null,
                               ),
                               if (p != null) ...[
                                 const SizedBox(height: 14),

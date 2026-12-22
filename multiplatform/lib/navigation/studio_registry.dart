@@ -408,6 +408,17 @@ List<StudioTool> buildStudioTools() => [
     ),
   ),
   StudioTool(
+    id: 'research-10k',
+    title: 'Research & 10-K Analyzer',
+    shortTitle: 'Research & 10-K',
+    description:
+        'Live SEC filings, news feeds, financial statements, and 10-K health scoring.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => const ResearchStudioHost(),
+  ),
+  StudioTool(
     id: 'market-db-setup',
     title: 'Market DB Setup & Pipeline',
     shortTitle: 'DB Setup',
