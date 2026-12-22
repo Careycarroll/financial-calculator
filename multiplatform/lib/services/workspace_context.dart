@@ -86,6 +86,28 @@ const guidedWorkflows = [
       ),
     ],
   ),
+  GuidedWorkflow(
+    id: 'plan-retirement',
+    title: 'Plan & Stress-Test Retirement',
+    summary: 'Walk through goals, accumulation, Social Security bridge, and drawdown guardrails.',
+    steps: [
+      GuidedWorkflowStep(
+        toolId: 'retirement-guided',
+        label: '1. Retirement Guide',
+        why: 'Set age, spending, savings, Social Security, and review your readiness verdict.',
+      ),
+      GuidedWorkflowStep(
+        toolId: 'retirement-fire',
+        label: '2. FIRE & Drawdown',
+        why: 'Inspect 5-year compounding schedules and guardrail sensitivity.',
+      ),
+      GuidedWorkflowStep(
+        toolId: 'monte-carlo',
+        label: '3. Monte Carlo',
+        why: 'Test portfolio glide paths and custom asset allocations.',
+      ),
+    ],
+  ),
 ];
 
 /// Persistent global workspace holding shared assumptions across all studios.

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/factor_engine.dart';
 import '../engine/optimization_engine.dart';
 import '../models/saved_portfolio.dart';
@@ -14,8 +15,22 @@ import '../widgets/template_charts.dart';
 import '../widgets/ticker_import_dialog.dart';
 
 enum _OptGoal { tangency, gmv, riskParity }
-enum _EfPortfolioType { tickers('Tickers'), savedPortfolio('Saved Portfolio'); final String label; const _EfPortfolioType(this.label); }
-enum _EfTimePeriod { yearToYear('Year-to-Year'), monthToMonth('Month-to-Month'); final String label; const _EfTimePeriod(this.label); }
+
+enum _EfPortfolioType {
+  tickers('Tickers'),
+  savedPortfolio('Saved Portfolio');
+
+  final String label;
+  const _EfPortfolioType(this.label);
+}
+
+enum _EfTimePeriod {
+  yearToYear('Year-to-Year'),
+  monthToMonth('Month-to-Month');
+
+  final String label;
+  const _EfTimePeriod(this.label);
+}
 
 class EfficientFrontierScreen extends StatefulWidget {
   const EfficientFrontierScreen({super.key});
@@ -113,7 +128,8 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
       if (res.found.isNotEmpty) {
         final foundTickers = res.found.map((f) => f.ticker).toList();
         _ws.setActiveTickers(foundTickers, focus: foundTickers.first);
-        _bulkStatus = 'Loaded ${res.found.length} asset(s)'
+        _bulkStatus =
+            'Loaded ${res.found.length} asset(s)'
             '${res.missing.isNotEmpty ? ' · Not found: ${res.missing.join(', ')}' : ''}';
       } else {
         _bulkStatus = 'No matching funds for: ${res.missing.join(', ')}';
@@ -125,7 +141,9 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -135,8 +153,10 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -161,12 +181,12 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
     final availableYears = _computeAvailableYears(activeFunds);
     final effectiveStartYear =
         (_startYear != null && availableYears.contains(_startYear))
-            ? _startYear!
-            : (availableYears.isNotEmpty ? availableYears.first : '1985');
+        ? _startYear!
+        : (availableYears.isNotEmpty ? availableYears.first : '1985');
     final effectiveEndYear =
         (_endYear != null && availableYears.contains(_endYear))
-            ? _endYear!
-            : (availableYears.isNotEmpty ? availableYears.last : '2026');
+        ? _endYear!
+        : (availableYears.isNotEmpty ? availableYears.last : '2026');
 
     final startYm = _timePeriod == _EfTimePeriod.monthToMonth
         ? '$effectiveStartYear-${_startMonth.toString().padLeft(2, '0')}'
@@ -253,36 +273,36 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
           buildPayload: (res == null || selectedOpt == null)
               ? null
               : () => ExportPayload(
-                    baseFileName: 'efficient_frontier_${_goal.name}',
-                    pngBoundaryKey: _pageCaptureKey,
-                    csvHeaders: const [
-                      'Ticker',
-                      'Weight_%',
-                      'Expected_Return_%',
-                      'Volatility_%',
-                      'Risk_Contribution_%',
-                    ],
-                    csvRows: [
-                      for (int i = 0; i < res!.stats.tickers.length; i++)
-                        [
-                          res.stats.tickers[i],
-                          (selectedOpt.weights[i] * 100).toStringAsFixed(2),
-                          (res.stats.expectedReturns[i] * 100).toStringAsFixed(2),
-                          (res.stats.volatilities[i] * 100).toStringAsFixed(2),
-                          selectedOpt.riskContributionsPct[i].toStringAsFixed(2),
-                        ],
-                    ],
-                    jsonPayload: {
-                      'goal': _goal.name,
-                      'expectedReturn': selectedOpt.expectedReturn,
-                      'volatility': selectedOpt.volatility,
-                      'sharpeRatio': selectedOpt.sharpeRatio,
-                      'weights': {
-                        for (int i = 0; i < res.stats.tickers.length; i++)
-                          res.stats.tickers[i]: selectedOpt.weights[i],
-                      },
+                  baseFileName: 'efficient_frontier_${_goal.name}',
+                  pngBoundaryKey: _pageCaptureKey,
+                  csvHeaders: const [
+                    'Ticker',
+                    'Weight_%',
+                    'Expected_Return_%',
+                    'Volatility_%',
+                    'Risk_Contribution_%',
+                  ],
+                  csvRows: [
+                    for (int i = 0; i < res!.stats.tickers.length; i++)
+                      [
+                        res.stats.tickers[i],
+                        (selectedOpt.weights[i] * 100).toStringAsFixed(2),
+                        (res.stats.expectedReturns[i] * 100).toStringAsFixed(2),
+                        (res.stats.volatilities[i] * 100).toStringAsFixed(2),
+                        selectedOpt.riskContributionsPct[i].toStringAsFixed(2),
+                      ],
+                  ],
+                  jsonPayload: {
+                    'goal': _goal.name,
+                    'expectedReturn': selectedOpt.expectedReturn,
+                    'volatility': selectedOpt.volatility,
+                    'sharpeRatio': selectedOpt.sharpeRatio,
+                    'weights': {
+                      for (int i = 0; i < res.stats.tickers.length; i++)
+                        res.stats.tickers[i]: selectedOpt.weights[i],
                     },
-                  ),
+                  },
+                ),
         ),
         PortfolioPickerButton(
           label: 'Save / Load Optimal',
@@ -323,7 +343,10 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(optError, style: const TextStyle(color: AppColors.negative)),
+              child: Text(
+                optError,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           )
         else if (res != null && selectedOpt != null) ...[
@@ -467,8 +490,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
     final yrs = {
       for (final d in common)
         if (d.length >= 4) d.substring(0, 4),
-    }.toList()
-      ..sort();
+    }.toList()..sort();
     return yrs;
   }
 
@@ -527,7 +549,10 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
             else ...[
               const Text(
                 'Optimization Objective',
-                style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -537,7 +562,8 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                   ChoiceChip(
                     label: const Text('Max Sharpe'),
                     selected: _goal == _OptGoal.tangency,
-                    onSelected: (_) => setState(() => _goal = _OptGoal.tangency),
+                    onSelected: (_) =>
+                        setState(() => _goal = _OptGoal.tangency),
                   ),
                   ChoiceChip(
                     label: const Text('Min Vol (GMV)'),
@@ -547,7 +573,8 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                   ChoiceChip(
                     label: const Text('Risk Parity'),
                     selected: _goal == _OptGoal.riskParity,
-                    onSelected: (_) => setState(() => _goal = _OptGoal.riskParity),
+                    onSelected: (_) =>
+                        setState(() => _goal = _OptGoal.riskParity),
                   ),
                 ],
               ),
@@ -565,7 +592,9 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                     )
                     .toList(),
                 onSelectTicker: _ws.setFocusTicker,
-                onRemoveTicker: _ws.activeTickers.length > 1 ? _ws.removeActiveTicker : null,
+                onRemoveTicker: _ws.activeTickers.length > 1
+                    ? _ws.removeActiveTicker
+                    : null,
                 onSelectAll: () {
                   _ws.setActiveTickers(
                     allFunds.map((f) => f.ticker).toList(),
@@ -596,8 +625,18 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
     String effectiveEndYear,
   ) {
     const monthNames = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
 
     return Column(
@@ -698,9 +737,13 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                 ParameterSliderItem(
                   id: activeFunds[i].ticker,
                   label: activeFunds[i].ticker,
-                  value: _customReturnsPct[activeFunds[i].ticker] ??
+                  value:
+                      _customReturnsPct[activeFunds[i].ticker] ??
                       (res != null && i < res.stats.expectedReturns.length
-                          ? (res.stats.expectedReturns[i] * 100.0).clamp(-10.0, 40.0)
+                          ? (res.stats.expectedReturns[i] * 100.0).clamp(
+                              -10.0,
+                              40.0,
+                            )
                           : 8.0),
                   min: -10.0,
                   max: 40.0,
@@ -771,8 +814,13 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                     style: const TextStyle(fontSize: 11),
                   ),
                   onPressed: () {
-                    final cur = _assetGroup[activeFunds[i].ticker] ?? (i.isEven ? 0 : 1);
-                    setState(() => _assetGroup[activeFunds[i].ticker] = cur == 0 ? 1 : 0);
+                    final cur =
+                        _assetGroup[activeFunds[i].ticker] ??
+                        (i.isEven ? 0 : 1);
+                    setState(
+                      () =>
+                          _assetGroup[activeFunds[i].ticker] = cur == 0 ? 1 : 0,
+                    );
                   },
                 ),
             ],
@@ -909,13 +957,15 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
         ScorecardMetric(
           title: _excessReturnFrontier ? 'Excess Return' : 'Expected Return',
           value: '${(opt.expectedReturn * 100).toStringAsFixed(2)}%',
-          subtitle: 'Equal Weight: ${(eq.expectedReturn * 100).toStringAsFixed(2)}%',
+          subtitle:
+              'Equal Weight: ${(eq.expectedReturn * 100).toStringAsFixed(2)}%',
           valueColor: AppColors.positive,
         ),
         ScorecardMetric(
           title: 'Portfolio Volatility (σ)',
           value: '${(opt.volatility * 100).toStringAsFixed(2)}%',
-          subtitle: 'Equal Weight: ${(eq.volatility * 100).toStringAsFixed(2)}%',
+          subtitle:
+              'Equal Weight: ${(eq.volatility * 100).toStringAsFixed(2)}%',
           valueColor: AppColors.accent,
         ),
         ScorecardMetric(
@@ -927,13 +977,17 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
         ScorecardMetric(
           title: 'Diversification',
           value: '${opt.diversificationRatio.toStringAsFixed(2)}x',
-          subtitle: 'ENB: ${opt.effectiveBets.toStringAsFixed(1)} effective bets',
+          subtitle:
+              'ENB: ${opt.effectiveBets.toStringAsFixed(1)} effective bets',
         ),
       ],
     );
   }
 
-  Widget _buildWeightsTable(AssetOptimizationStats stats, PortfolioOptPoint opt) {
+  Widget _buildWeightsTable(
+    AssetOptimizationStats stats,
+    PortfolioOptPoint opt,
+  ) {
     return AnalyticsTableCard(
       title: '${opt.label} — Weights & Risk Contributions',
       trailing: Wrap(
@@ -952,7 +1006,9 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                 ..showSnackBar(
                   const SnackBar(
                     duration: Duration(seconds: 2),
-                    content: Text('Applied optimal weights to global Workspace.'),
+                    content: Text(
+                      'Applied optimal weights to global Workspace.',
+                    ),
                   ),
                 );
             },
@@ -976,7 +1032,10 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
       columns: [
         const DataColumn(label: Text('Asset')),
         const DataColumn(label: Text('Optimal Weight'), numeric: true),
-        DataColumn(label: Text(_excessReturnFrontier ? 'Excess Ret' : 'Exp Return'), numeric: true),
+        DataColumn(
+          label: Text(_excessReturnFrontier ? 'Excess Ret' : 'Exp Return'),
+          numeric: true,
+        ),
         const DataColumn(label: Text('Volatility'), numeric: true),
         const DataColumn(label: Text('Risk Contrib'), numeric: true),
       ],
@@ -984,19 +1043,32 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
         for (int i = 0; i < stats.tickers.length; i++)
           DataRow(
             cells: [
-              DataCell(Text(stats.tickers[i], style: const TextStyle(fontWeight: FontWeight.w700))),
+              DataCell(
+                Text(
+                  stats.tickers[i],
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
               DataCell(
                 Text(
                   '${(opt.weights[i] * 100).toStringAsFixed(1)}%',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: opt.weights[i] > 0.01 ? AppColors.accent : AppColors.textSecondary,
+                    color: opt.weights[i] > 0.01
+                        ? AppColors.accent
+                        : AppColors.textSecondary,
                   ),
                 ),
               ),
-              DataCell(Text('${(stats.expectedReturns[i] * 100).toStringAsFixed(2)}%')),
-              DataCell(Text('${(stats.volatilities[i] * 100).toStringAsFixed(2)}%')),
-              DataCell(Text('${opt.riskContributionsPct[i].toStringAsFixed(1)}%')),
+              DataCell(
+                Text('${(stats.expectedReturns[i] * 100).toStringAsFixed(2)}%'),
+              ),
+              DataCell(
+                Text('${(stats.volatilities[i] * 100).toStringAsFixed(2)}%'),
+              ),
+              DataCell(
+                Text('${opt.riskContributionsPct[i].toStringAsFixed(1)}%'),
+              ),
             ],
           ),
       ],
@@ -1009,7 +1081,10 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
       title: 'Strategy Comparison',
       columns: [
         const DataColumn(label: Text('Strategy')),
-        DataColumn(label: Text(_excessReturnFrontier ? 'Excess Ret' : 'Exp Return'), numeric: true),
+        DataColumn(
+          label: Text(_excessReturnFrontier ? 'Excess Ret' : 'Exp Return'),
+          numeric: true,
+        ),
         const DataColumn(label: Text('Volatility'), numeric: true),
         const DataColumn(label: Text('Sharpe'), numeric: true),
         const DataColumn(label: Text('Div Ratio'), numeric: true),
@@ -1018,11 +1093,23 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
       rows: strategies.map((s) {
         return DataRow(
           cells: [
-            DataCell(Text(s.label, style: const TextStyle(fontWeight: FontWeight.w600))),
+            DataCell(
+              Text(
+                s.label,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
             DataCell(Text('${(s.expectedReturn * 100).toStringAsFixed(2)}%')),
             DataCell(Text('${(s.volatility * 100).toStringAsFixed(2)}%')),
-            DataCell(Text(s.sharpeRatio.toStringAsFixed(2),
-                style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.accent))),
+            DataCell(
+              Text(
+                s.sharpeRatio.toStringAsFixed(2),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.accent,
+                ),
+              ),
+            ),
             DataCell(Text('${s.diversificationRatio.toStringAsFixed(2)}x')),
             DataCell(Text(s.effectiveBets.toStringAsFixed(1))),
           ],
@@ -1061,8 +1148,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                         const SizedBox(width: 6),
                         const InfoBubbleIcon(
                           title: 'Walk-Forward Out-of-Sample Validation',
-                          message:
-                              'Tests whether optimal portfolios hold up in real time: optimizes weights using only the trailing lookback window, holds them out-of-sample for 1 quarter, and repeats. Beats hindsight bias.',
+                          message: 'Tests whether optimal portfolios hold up in real time: optimizes weights using only the trailing lookback window, holds them out-of-sample for 1 quarter, and repeats. Beats hindsight bias.',
                         ),
                       ],
                     ),
@@ -1070,7 +1156,10 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                       wf == null
                           ? 'Requires at least ${_wfLookbackMonths + 6} overlapping months'
                           : 'Rolling ${_wfLookbackMonths}M lookback · Quarterly OOS rebalance (${wf.rebalanceCount} rebalances, ${wf.dates.length}M realized)',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -1081,7 +1170,8 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                       ChoiceChip(
                         label: Text('${m}M'),
                         selected: _wfLookbackMonths == m,
-                        onSelected: (_) => setState(() => _wfLookbackMonths = m),
+                        onSelected: (_) =>
+                            setState(() => _wfLookbackMonths = m),
                       ),
                   ],
                 ),
@@ -1129,32 +1219,55 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                     DataColumn(label: Text('OOS Sharpe'), numeric: true),
                     DataColumn(label: Text('Max DD'), numeric: true),
                   ],
-                  rows: [
-                    wf.tangencyStats,
-                    wf.gmvStats,
-                    wf.riskParityStats,
-                    wf.equalWeightStats,
-                  ].map((s) {
-                    final beatEq = s.sharpeRatio >= wf.equalWeightStats.sharpeRatio;
-                    return DataRow(
-                      cells: [
-                        DataCell(Text(s.label, style: const TextStyle(fontWeight: FontWeight.w600))),
-                        DataCell(Text('${(s.cagr * 100).toStringAsFixed(2)}%')),
-                        DataCell(Text('${(s.annualVolatility * 100).toStringAsFixed(2)}%')),
-                        DataCell(Text(
-                          s.sharpeRatio.toStringAsFixed(2),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: beatEq ? AppColors.positive : AppColors.negative,
-                          ),
-                        )),
-                        DataCell(Text(
-                          '${(s.maxDrawdown * 100).toStringAsFixed(1)}%',
-                          style: const TextStyle(color: AppColors.negative),
-                        )),
-                      ],
-                    );
-                  }).toList(),
+                  rows:
+                      [
+                        wf.tangencyStats,
+                        wf.gmvStats,
+                        wf.riskParityStats,
+                        wf.equalWeightStats,
+                      ].map((s) {
+                        final beatEq =
+                            s.sharpeRatio >= wf.equalWeightStats.sharpeRatio;
+                        return DataRow(
+                          cells: [
+                            DataCell(
+                              Text(
+                                s.label,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              Text('${(s.cagr * 100).toStringAsFixed(2)}%'),
+                            ),
+                            DataCell(
+                              Text(
+                                '${(s.annualVolatility * 100).toStringAsFixed(2)}%',
+                              ),
+                            ),
+                            DataCell(
+                              Text(
+                                s.sharpeRatio.toStringAsFixed(2),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: beatEq
+                                      ? AppColors.positive
+                                      : AppColors.negative,
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              Text(
+                                '${(s.maxDrawdown * 100).toStringAsFixed(1)}%',
+                                style: const TextStyle(
+                                  color: AppColors.negative,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      }).toList(),
                 ),
               ),
             ],
@@ -1183,24 +1296,37 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
           DataRow(
             cells: [
               DataCell(Text('${i + 1}')),
-              DataCell(Text(
-                '${(res.frontier[i].expectedReturn * 100).toStringAsFixed(2)}%',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              )),
-              DataCell(Text('${(res.frontier[i].volatility * 100).toStringAsFixed(2)}%')),
-              DataCell(Text(
-                res.frontier[i].sharpeRatio.toStringAsFixed(2),
-                style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w600),
-              )),
-              for (int j = 0; j < res.stats.tickers.length; j++)
-                DataCell(Text(
-                  '${(res.frontier[i].weights[j] * 100).toStringAsFixed(1)}%',
-                  style: TextStyle(
-                    color: res.frontier[i].weights[j] >= 0.01
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
+              DataCell(
+                Text(
+                  '${(res.frontier[i].expectedReturn * 100).toStringAsFixed(2)}%',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              DataCell(
+                Text(
+                  '${(res.frontier[i].volatility * 100).toStringAsFixed(2)}%',
+                ),
+              ),
+              DataCell(
+                Text(
+                  res.frontier[i].sharpeRatio.toStringAsFixed(2),
+                  style: const TextStyle(
+                    color: AppColors.accent,
+                    fontWeight: FontWeight.w600,
                   ),
-                )),
+                ),
+              ),
+              for (int j = 0; j < res.stats.tickers.length; j++)
+                DataCell(
+                  Text(
+                    '${(res.frontier[i].weights[j] * 100).toStringAsFixed(1)}%',
+                    style: TextStyle(
+                      color: res.frontier[i].weights[j] >= 0.01
+                          ? AppColors.textPrimary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
             ],
           ),
       ],
@@ -1227,7 +1353,9 @@ class _EfTabBtn extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
         decoration: BoxDecoration(
-          color: selected ? AppColors.accent.withValues(alpha: 0.16) : AppColors.surfaceElevated,
+          color: selected
+              ? AppColors.accent.withValues(alpha: 0.16)
+              : AppColors.surfaceElevated,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: selected ? AppColors.accent : AppColors.border,

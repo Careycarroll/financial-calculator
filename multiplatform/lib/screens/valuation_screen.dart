@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/valuation_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
@@ -75,31 +76,39 @@ class _ValuationScreenState extends State<ValuationScreen> {
       sidebar: _buildSidebar(),
       sections: [
         if (_tab == 0) ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'DCF Intrinsic Value',
-              value: '\$${dcf.intrinsicValuePerShare.toStringAsFixed(2)}',
-              subtitle: 'Market Price: \$${_sharePrice.toStringAsFixed(2)}',
-              valueColor: dcf.upsidePct >= 0 ? AppColors.positive : AppColors.negative,
-            ),
-            ScorecardMetric(
-              title: 'Upside / (Downside)',
-              value: '${dcf.upsidePct >= 0 ? '+' : ''}${dcf.upsidePct.toStringAsFixed(1)}%',
-              subtitle: 'MoS Target (${_mos.toStringAsFixed(0)}%): \$${dcf.marginOfSafetyPrice.toStringAsFixed(2)}',
-              valueColor: dcf.upsidePct >= 0 ? AppColors.positive : AppColors.negative,
-            ),
-            ScorecardMetric(
-              title: 'Graham Number',
-              value: '\$${dcf.grahamNumber.toStringAsFixed(2)}',
-              subtitle: '√(22.5 × EPS × BVPS)',
-              valueColor: AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'Value Breakdown',
-              value: 'PV1: \$${dcf.pvStage1.toStringAsFixed(1)}',
-              subtitle: 'Terminal PV: \$${dcf.pvTerminal.toStringAsFixed(1)}',
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'DCF Intrinsic Value',
+                value: '\$${dcf.intrinsicValuePerShare.toStringAsFixed(2)}',
+                subtitle: 'Market Price: \$${_sharePrice.toStringAsFixed(2)}',
+                valueColor: dcf.upsidePct >= 0
+                    ? AppColors.positive
+                    : AppColors.negative,
+              ),
+              ScorecardMetric(
+                title: 'Upside / (Downside)',
+                value:
+                    '${dcf.upsidePct >= 0 ? '+' : ''}${dcf.upsidePct.toStringAsFixed(1)}%',
+                subtitle:
+                    'MoS Target (${_mos.toStringAsFixed(0)}%): \$${dcf.marginOfSafetyPrice.toStringAsFixed(2)}',
+                valueColor: dcf.upsidePct >= 0
+                    ? AppColors.positive
+                    : AppColors.negative,
+              ),
+              ScorecardMetric(
+                title: 'Graham Number',
+                value: '\$${dcf.grahamNumber.toStringAsFixed(2)}',
+                subtitle: '√(22.5 × EPS × BVPS)',
+                valueColor: AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'Value Breakdown',
+                value: 'PV1: \$${dcf.pvStage1.toStringAsFixed(1)}',
+                subtitle: 'Terminal PV: \$${dcf.pvTerminal.toStringAsFixed(1)}',
+              ),
+            ],
+          ),
           ChartCard(
             title: '10-Year Projected vs. Discounted FCF / Share (\$)',
             child: MultiSeriesLineChart(
@@ -122,32 +131,40 @@ class _ValuationScreenState extends State<ValuationScreen> {
             ),
           ),
         ] else ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'DuPont ROE',
-              value: '${tenK.dupontRoePct.toStringAsFixed(2)}%',
-              subtitle: 'ROA: ${tenK.roaPct.toStringAsFixed(2)}%',
-              valueColor: tenK.dupontRoePct >= 15 ? AppColors.positive : AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'Altman Z-Score',
-              value: tenK.altmanZScore.toStringAsFixed(2),
-              subtitle: tenK.altmanZone,
-              valueColor: tenK.altmanZScore > 2.99
-                  ? AppColors.positive
-                  : (tenK.altmanZScore >= 1.81 ? AppColors.warning : AppColors.negative),
-            ),
-            ScorecardMetric(
-              title: 'Current Ratio',
-              value: '${tenK.currentRatio.toStringAsFixed(2)}x',
-              subtitle: 'Debt / Equity: ${tenK.debtToEquity.toStringAsFixed(2)}x',
-            ),
-            ScorecardMetric(
-              title: 'Net Profit Margin',
-              value: '${tenK.netMarginPct.toStringAsFixed(1)}%',
-              subtitle: 'Asset Turnover: ${tenK.assetTurnover.toStringAsFixed(2)}x',
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'DuPont ROE',
+                value: '${tenK.dupontRoePct.toStringAsFixed(2)}%',
+                subtitle: 'ROA: ${tenK.roaPct.toStringAsFixed(2)}%',
+                valueColor: tenK.dupontRoePct >= 15
+                    ? AppColors.positive
+                    : AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'Altman Z-Score',
+                value: tenK.altmanZScore.toStringAsFixed(2),
+                subtitle: tenK.altmanZone,
+                valueColor: tenK.altmanZScore > 2.99
+                    ? AppColors.positive
+                    : (tenK.altmanZScore >= 1.81
+                          ? AppColors.warning
+                          : AppColors.negative),
+              ),
+              ScorecardMetric(
+                title: 'Current Ratio',
+                value: '${tenK.currentRatio.toStringAsFixed(2)}x',
+                subtitle:
+                    'Debt / Equity: ${tenK.debtToEquity.toStringAsFixed(2)}x',
+              ),
+              ScorecardMetric(
+                title: 'Net Profit Margin',
+                value: '${tenK.netMarginPct.toStringAsFixed(1)}%',
+                subtitle:
+                    'Asset Turnover: ${tenK.assetTurnover.toStringAsFixed(2)}x',
+              ),
+            ],
+          ),
           AnalyticsTableCard(
             title: 'DuPont 3-Step ROE & Solvency Breakdown',
             columns: const [
@@ -156,27 +173,46 @@ class _ValuationScreenState extends State<ValuationScreen> {
               DataColumn(label: Text('Interpretation')),
             ],
             rows: [
-              DataRow(cells: [
-                const DataCell(Text('Net Profit Margin (NI / Rev)')),
-                DataCell(Text('${tenK.netMarginPct.toStringAsFixed(2)}%')),
-                const DataCell(Text('Operating profitability per dollar of sales')),
-              ]),
-              DataRow(cells: [
-                const DataCell(Text('Asset Turnover (Rev / Assets)')),
-                DataCell(Text('${tenK.assetTurnover.toStringAsFixed(2)}x')),
-                const DataCell(Text('Capital efficiency generating revenue')),
-              ]),
-              DataRow(cells: [
-                const DataCell(Text('Equity Multiplier (Assets / Equity)')),
-                DataCell(Text('${tenK.equityMultiplier.toStringAsFixed(2)}x')),
-                const DataCell(Text('Financial leverage amplification')),
-              ]),
-              DataRow(cells: [
-                const DataCell(Text('DuPont ROE (Margin × Turn × Mult)')),
-                DataCell(Text('${tenK.dupontRoePct.toStringAsFixed(2)}%',
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.positive))),
-                const DataCell(Text('Return on shareholders’ equity')),
-              ]),
+              DataRow(
+                cells: [
+                  const DataCell(Text('Net Profit Margin (NI / Rev)')),
+                  DataCell(Text('${tenK.netMarginPct.toStringAsFixed(2)}%')),
+                  const DataCell(
+                    Text('Operating profitability per dollar of sales'),
+                  ),
+                ],
+              ),
+              DataRow(
+                cells: [
+                  const DataCell(Text('Asset Turnover (Rev / Assets)')),
+                  DataCell(Text('${tenK.assetTurnover.toStringAsFixed(2)}x')),
+                  const DataCell(Text('Capital efficiency generating revenue')),
+                ],
+              ),
+              DataRow(
+                cells: [
+                  const DataCell(Text('Equity Multiplier (Assets / Equity)')),
+                  DataCell(
+                    Text('${tenK.equityMultiplier.toStringAsFixed(2)}x'),
+                  ),
+                  const DataCell(Text('Financial leverage amplification')),
+                ],
+              ),
+              DataRow(
+                cells: [
+                  const DataCell(Text('DuPont ROE (Margin × Turn × Mult)')),
+                  DataCell(
+                    Text(
+                      '${tenK.dupontRoePct.toStringAsFixed(2)}%',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.positive,
+                      ),
+                    ),
+                  ),
+                  const DataCell(Text('Return on shareholders’ equity')),
+                ],
+              ),
             ],
           ),
         ],

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../models/saved_portfolio.dart';
 import '../services/portfolio_store.dart';
 import '../services/workspace_context.dart';
@@ -48,12 +49,12 @@ class _EditableHoldingRow {
   final TextEditingController weightCtrl;
 
   _EditableHoldingRow({required String ticker, required double weightPct})
-      : tickerCtrl = TextEditingController(text: ticker),
-        weightCtrl = TextEditingController(
-          text: weightPct == weightPct.roundToDouble()
-              ? weightPct.round().toString()
-              : weightPct.toStringAsFixed(1),
-        );
+    : tickerCtrl = TextEditingController(text: ticker),
+      weightCtrl = TextEditingController(
+        text: weightPct == weightPct.roundToDouble()
+            ? weightPct.round().toString()
+            : weightPct.toStringAsFixed(1),
+      );
 
   void dispose() {
     tickerCtrl.dispose();
@@ -73,7 +74,8 @@ class _PortfolioManagerDialog extends StatefulWidget {
   });
 
   @override
-  State<_PortfolioManagerDialog> createState() => _PortfolioManagerDialogState();
+  State<_PortfolioManagerDialog> createState() =>
+      _PortfolioManagerDialogState();
 }
 
 class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
@@ -118,7 +120,8 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
     _editNotesCtrl.text = existing?.notes ?? '';
     _bulkAddCtrl.clear();
 
-    final sourceHoldings = existing?.holdings ??
+    final sourceHoldings =
+        existing?.holdings ??
         (seedFromCurrent
             ? widget.currentHoldings
             : const [
@@ -127,7 +130,9 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
               ]);
 
     for (final h in sourceHoldings) {
-      _editRows.add(_EditableHoldingRow(ticker: h.ticker, weightPct: h.weightPct));
+      _editRows.add(
+        _EditableHoldingRow(ticker: h.ticker, weightPct: h.weightPct),
+      );
     }
     if (_editRows.isEmpty) {
       _editRows.add(_EditableHoldingRow(ticker: 'VOO', weightPct: 100));
@@ -149,7 +154,9 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
         .toList();
     if (tokens.isEmpty) return;
 
-    final existing = _editRows.map((r) => r.tickerCtrl.text.trim().toUpperCase()).toSet();
+    final existing = _editRows
+        .map((r) => r.tickerCtrl.text.trim().toUpperCase())
+        .toSet();
     setState(() {
       for (final t in tokens) {
         if (!existing.contains(t)) {
@@ -182,7 +189,8 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
     }
     setState(() {
       for (int i = 0; i < _editRows.length; i++) {
-        _editRows[i].weightCtrl.text = ((weights[i] / total) * 100.0).toStringAsFixed(1);
+        _editRows[i].weightCtrl.text = ((weights[i] / total) * 100.0)
+            .toStringAsFixed(1);
       }
     });
   }
@@ -203,9 +211,13 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
 
     final saved = await PortfolioStore.instance.savePortfolio(
       id: _editingId,
-      name: _editNameCtrl.text.trim().isEmpty ? 'Custom Portfolio' : _editNameCtrl.text.trim(),
+      name: _editNameCtrl.text.trim().isEmpty
+          ? 'Custom Portfolio'
+          : _editNameCtrl.text.trim(),
       holdings: holdings,
-      benchmarkTicker: _editBenchCtrl.text.trim().isEmpty ? 'VOO' : _editBenchCtrl.text.trim(),
+      benchmarkTicker: _editBenchCtrl.text.trim().isEmpty
+          ? 'VOO'
+          : _editBenchCtrl.text.trim(),
       notes: _editNotesCtrl.text,
     );
     if (!mounted) return;
@@ -221,7 +233,9 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
       return;
     }
     final saved = await PortfolioStore.instance.savePortfolio(
-      name: _quickNameCtrl.text.trim().isEmpty ? 'My Portfolio' : _quickNameCtrl.text.trim(),
+      name: _quickNameCtrl.text.trim().isEmpty
+          ? 'My Portfolio'
+          : _quickNameCtrl.text.trim(),
       holdings: widget.currentHoldings,
       benchmarkTicker: widget.currentBenchmark,
     );
@@ -234,7 +248,9 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
     final jsonStr = PortfolioStore.instance.exportJson();
     await Clipboard.setData(ClipboardData(text: jsonStr));
     if (!mounted) return;
-    setState(() => _status = 'Copied all saved portfolios as JSON to clipboard.');
+    setState(
+      () => _status = 'Copied all saved portfolios as JSON to clipboard.',
+    );
   }
 
   Future<void> _importJson() async {
@@ -262,7 +278,11 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(_isEditing ? (_editingId == null ? 'New Portfolio' : 'Edit Portfolio') : 'Saved Portfolios'),
+              Text(
+                _isEditing
+                    ? (_editingId == null ? 'New Portfolio' : 'Edit Portfolio')
+                    : 'Saved Portfolios',
+              ),
               if (!_isEditing)
                 Wrap(
                   spacing: 6,
@@ -278,7 +298,8 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                       label: const Text('JSON'),
                     ),
                     TextButton.icon(
-                      onPressed: () => setState(() => _showImport = !_showImport),
+                      onPressed: () =>
+                          setState(() => _showImport = !_showImport),
                       icon: const Icon(Icons.upload_file, size: 16),
                       label: const Text('Import'),
                     ),
@@ -289,7 +310,9 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
           content: SizedBox(
             width: 580,
             child: SingleChildScrollView(
-              child: _isEditing ? _buildEditorBody() : _buildLibraryBody(portfolios),
+              child: _isEditing
+                  ? _buildEditorBody()
+                  : _buildLibraryBody(portfolios),
             ),
           ),
           actions: _isEditing
@@ -332,14 +355,20 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
               flex: 2,
               child: TextField(
                 controller: _editNameCtrl,
-                decoration: const InputDecoration(labelText: 'Portfolio Name', hintText: 'e.g. Core SCV Tilt'),
+                decoration: const InputDecoration(
+                  labelText: 'Portfolio Name',
+                  hintText: 'e.g. Core SCV Tilt',
+                ),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: TextField(
                 controller: _editBenchCtrl,
-                decoration: const InputDecoration(labelText: 'Benchmark', hintText: 'VOO'),
+                decoration: const InputDecoration(
+                  labelText: 'Benchmark',
+                  hintText: 'VOO',
+                ),
               ),
             ),
           ],
@@ -363,8 +392,14 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
             Wrap(
               spacing: 6,
               children: [
-                TextButton(onPressed: _equalWeightEditor, child: const Text('Equal Weight')),
-                TextButton(onPressed: _normalizeEditor, child: const Text('Normalize 100%')),
+                TextButton(
+                  onPressed: _equalWeightEditor,
+                  child: const Text('Equal Weight'),
+                ),
+                TextButton(
+                  onPressed: _normalizeEditor,
+                  child: const Text('Normalize 100%'),
+                ),
               ],
             ),
           ],
@@ -379,7 +414,9 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                   flex: 2,
                   child: TextField(
                     controller: _editRows[i].tickerCtrl,
-                    decoration: const InputDecoration(hintText: 'Ticker (e.g. VOO)'),
+                    decoration: const InputDecoration(
+                      hintText: 'Ticker (e.g. VOO)',
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -387,7 +424,9 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                   width: 110,
                   child: TextField(
                     controller: _editRows[i].weightCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     textAlign: TextAlign.right,
                     decoration: const InputDecoration(suffixText: '%'),
                     onChanged: (_) => setState(() {}),
@@ -396,7 +435,11 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                 const SizedBox(width: 4),
                 IconButton(
                   tooltip: 'Remove holding',
-                  icon: const Icon(Icons.close, size: 18, color: AppColors.textSecondary),
+                  icon: const Icon(
+                    Icons.close,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
                   onPressed: () {
                     setState(() {
                       _editRows[i].dispose();
@@ -435,7 +478,10 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
         ),
         if (_status.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text(_status, style: const TextStyle(fontSize: 12, color: AppColors.negative)),
+          Text(
+            _status,
+            style: const TextStyle(fontSize: 12, color: AppColors.negative),
+          ),
         ],
       ],
     );
@@ -450,18 +496,26 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
           TextField(
             controller: _importCtrl,
             maxLines: 3,
-            decoration: const InputDecoration(hintText: 'Paste exported portfolio JSON array...'),
+            decoration: const InputDecoration(
+              hintText: 'Paste exported portfolio JSON array...',
+            ),
           ),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,
-            child: FilledButton(onPressed: _importJson, child: const Text('Import')),
+            child: FilledButton(
+              onPressed: _importJson,
+              child: const Text('Import'),
+            ),
           ),
           const Divider(color: AppColors.border, height: 24),
         ],
         const Text(
           'Quick Save Current Studio Holdings',
-          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
         ),
         const SizedBox(height: 8),
         Row(
@@ -469,7 +523,9 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
             Expanded(
               child: TextField(
                 controller: _quickNameCtrl,
-                decoration: const InputDecoration(hintText: 'Portfolio name...'),
+                decoration: const InputDecoration(
+                  hintText: 'Portfolio name...',
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -482,16 +538,25 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
         ),
         if (_status.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text(_status, style: const TextStyle(fontSize: 12, color: AppColors.accent)),
+          Text(
+            _status,
+            style: const TextStyle(fontSize: 12, color: AppColors.accent),
+          ),
         ],
         const Divider(color: AppColors.border, height: 24),
         Text(
           'Saved Library (${portfolios.length})',
-          style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
         ),
         const SizedBox(height: 8),
         if (portfolios.isEmpty)
-          const Text('No saved portfolios yet.', style: TextStyle(color: AppColors.textSecondary))
+          const Text(
+            'No saved portfolios yet.',
+            style: TextStyle(color: AppColors.textSecondary),
+          )
         else
           ...portfolios.map((p) {
             final summary = p.holdings
@@ -504,12 +569,18 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                 title: Row(
                   children: [
                     Flexible(
-                      child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      child: Text(
+                        p.name,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
                     if (isBase) ...[
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.warning.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(6),
@@ -528,7 +599,10 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                 ),
                 subtitle: Text(
                   p.notes.isNotEmpty ? '$summary\n${p.notes}' : summary,
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 isThreeLine: p.notes.isNotEmpty,
                 trailing: Row(
@@ -540,7 +614,9 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                           : 'Set as Base Startup Portfolio',
                       icon: Icon(
                         isBase ? Icons.star : Icons.star_border,
-                        color: isBase ? AppColors.warning : AppColors.textSecondary,
+                        color: isBase
+                            ? AppColors.warning
+                            : AppColors.textSecondary,
                       ),
                       onPressed: () {
                         WorkspaceContext.instance.setBasePortfolioId(p.id);
@@ -558,13 +634,20 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                     const SizedBox(width: 4),
                     IconButton(
                       tooltip: 'Edit portfolio',
-                      icon: const Icon(Icons.edit_outlined, color: AppColors.accent),
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: AppColors.accent,
+                      ),
                       onPressed: () => _openEditor(existing: p),
                     ),
                     IconButton(
                       tooltip: 'Delete',
-                      icon: const Icon(Icons.delete_outline, color: AppColors.negative),
-                      onPressed: () => PortfolioStore.instance.deletePortfolio(p.id),
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: AppColors.negative,
+                      ),
+                      onPressed: () =>
+                          PortfolioStore.instance.deletePortfolio(p.id),
                     ),
                   ],
                 ),

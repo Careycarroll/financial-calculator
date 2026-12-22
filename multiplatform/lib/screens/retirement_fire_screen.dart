@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/retirement_fire_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
@@ -65,7 +66,9 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
       taxDragPct: _taxDragPct,
     );
     final realRetPct =
-        (((1.0 + _nominalReturnPct / 100.0) / (1.0 + _inflationPct / 100.0)) - 1.0) * 100.0;
+        (((1.0 + _nominalReturnPct / 100.0) / (1.0 + _inflationPct / 100.0)) -
+            1.0) *
+        100.0;
     final dd = computeDrawdownEngine(
       initialBalance: _retBalance,
       annualWithdrawal: _annualWithdrawal,
@@ -81,8 +84,7 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
 
     return StudioScaffold(
       title: 'Retirement, FIRE & Wealth Projections',
-      subtitle:
-          'Stochastic FIRE Fan Cones · Compounding Crossover · Guardrails & SWR Matrix',
+      subtitle: 'Stochastic FIRE Fan Cones · Compounding Crossover · Guardrails & SWR Matrix',
       headerActions: [
         SegmentedButton<int>(
           segments: const [
@@ -97,38 +99,47 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
       sidebar: _buildSidebar(),
       sections: [
         if (_tab == 0) ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'Regular FIRE Target',
-              value: _fmtK(fire.regularFireTarget),
-              subtitle: 'Lean: ${_fmtK(fire.leanFireTarget)} · Fat: ${_fmtK(fire.fatFireTarget)}',
-              valueColor: AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'Prob. of FI by Age $_retirementAge',
-              value: '${fire.probReachFiByTargetAgePct.toStringAsFixed(0)}%',
-              subtitle: 'Median FI: ${fire.yearsToFi.toStringAsFixed(1)} yrs (Age ${fire.fiAge.toStringAsFixed(0)})',
-              valueColor: fire.probReachFiByTargetAgePct >= 75
-                  ? AppColors.positive
-                  : AppColors.warning,
-              infoText: 'Monte Carlo probability (800 paths) of reaching Regular FIRE by your target retirement age.',
-            ),
-            ScorecardMetric(
-              title: 'Savings Rate & Crossover',
-              value: '${fire.savingsRatePct.toStringAsFixed(1)}%',
-              subtitle: fire.crossoverYear != null
-                  ? 'Growth > Savings in Yr ${fire.crossoverYear}'
-                  : 'Contributions drive early phase',
-            ),
-            ScorecardMetric(
-              title: 'Coast FIRE Target',
-              value: _fmtK(fire.coastFireTarget),
-              subtitle: fire.coastFireReached ? 'Coast FIRE Reached!' : 'Target at age $_currentAge',
-              valueColor: fire.coastFireReached ? AppColors.positive : AppColors.warning,
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'Regular FIRE Target',
+                value: _fmtK(fire.regularFireTarget),
+                subtitle:
+                    'Lean: ${_fmtK(fire.leanFireTarget)} · Fat: ${_fmtK(fire.fatFireTarget)}',
+                valueColor: AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'Prob. of FI by Age $_retirementAge',
+                value: '${fire.probReachFiByTargetAgePct.toStringAsFixed(0)}%',
+                subtitle:
+                    'Median FI: ${fire.yearsToFi.toStringAsFixed(1)} yrs (Age ${fire.fiAge.toStringAsFixed(0)})',
+                valueColor: fire.probReachFiByTargetAgePct >= 75
+                    ? AppColors.positive
+                    : AppColors.warning,
+                infoText: 'Monte Carlo probability (800 paths) of reaching Regular FIRE by your target retirement age.',
+              ),
+              ScorecardMetric(
+                title: 'Savings Rate & Crossover',
+                value: '${fire.savingsRatePct.toStringAsFixed(1)}%',
+                subtitle: fire.crossoverYear != null
+                    ? 'Growth > Savings in Yr ${fire.crossoverYear}'
+                    : 'Contributions drive early phase',
+              ),
+              ScorecardMetric(
+                title: 'Coast FIRE Target',
+                value: _fmtK(fire.coastFireTarget),
+                subtitle: fire.coastFireReached
+                    ? 'Coast FIRE Reached!'
+                    : 'Target at age $_currentAge',
+                valueColor: fire.coastFireReached
+                    ? AppColors.positive
+                    : AppColors.warning,
+              ),
+            ],
+          ),
           ChartCard(
-            title: 'Stochastic Real FIRE Fan Chart (P10 / P50 / P90 vs. Target)',
+            title:
+                'Stochastic Real FIRE Fan Chart (P10 / P50 / P90 vs. Target)',
             infoText:
                 'Models sequence-of-returns uncertainty (${_annualVolPct.toStringAsFixed(0)}% vol${_fatTails ? ", Student-t fat tails" : ""}). P10 is adverse downside; P50 is median.',
             child: MultiSeriesLineChart(
@@ -163,33 +174,39 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
             ),
           ),
         ] else if (_tab == 1) ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'Ending Nominal Balance',
-              value: _fmtK(proj.last.nominalBalance),
-              subtitle: 'Year $_projYears after ${_taxDragPct.toStringAsFixed(0)}% tax drag',
-              valueColor: AppColors.positive,
-            ),
-            ScorecardMetric(
-              title: 'Ending Real (CPI-Adj)',
-              value: _fmtK(proj.last.realBalance),
-              subtitle: '${_inflationPct.toStringAsFixed(1)}% annual inflation',
-              valueColor: AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'Total Cash Contributed',
-              value: _fmtK(proj.last.cashContributed),
-              subtitle: 'Principal + contributions',
-            ),
-            ScorecardMetric(
-              title: 'Compounded Gain',
-              value: _fmtK(proj.last.growthGain),
-              subtitle: '${((proj.last.growthGain / proj.last.nominalBalance) * 100).toStringAsFixed(0)}% of ending balance',
-              valueColor: AppColors.positive,
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'Ending Nominal Balance',
+                value: _fmtK(proj.last.nominalBalance),
+                subtitle:
+                    'Year $_projYears after ${_taxDragPct.toStringAsFixed(0)}% tax drag',
+                valueColor: AppColors.positive,
+              ),
+              ScorecardMetric(
+                title: 'Ending Real (CPI-Adj)',
+                value: _fmtK(proj.last.realBalance),
+                subtitle:
+                    '${_inflationPct.toStringAsFixed(1)}% annual inflation',
+                valueColor: AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'Total Cash Contributed',
+                value: _fmtK(proj.last.cashContributed),
+                subtitle: 'Principal + contributions',
+              ),
+              ScorecardMetric(
+                title: 'Compounded Gain',
+                value: _fmtK(proj.last.growthGain),
+                subtitle:
+                    '${((proj.last.growthGain / proj.last.nominalBalance) * 100).toStringAsFixed(0)}% of ending balance',
+                valueColor: AppColors.positive,
+              ),
+            ],
+          ),
           ChartCard(
-            title: 'Compounding Breakdown: Nominal vs. Real vs. Cash Contributed',
+            title:
+                'Compounding Breakdown: Nominal vs. Real vs. Cash Contributed',
             child: MultiSeriesLineChart(
               unitSuffix: '',
               sortDates: false,
@@ -226,47 +243,81 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
               DataColumn(label: Text('Real (CPI-Adj)'), numeric: true),
             ],
             rows: proj
-                .where((r) => r.year == 0 || r.year % 5 == 0 || r.year == proj.last.year)
-                .map((r) => DataRow(cells: [
+                .where(
+                  (r) =>
+                      r.year == 0 ||
+                      r.year % 5 == 0 ||
+                      r.year == proj.last.year,
+                )
+                .map(
+                  (r) => DataRow(
+                    cells: [
                       DataCell(Text('Yr ${r.year}')),
                       DataCell(Text(_fmtK(r.cashContributed))),
-                      DataCell(Text(_fmtK(r.annualGrowth),
-                          style: const TextStyle(color: AppColors.positive))),
+                      DataCell(
+                        Text(
+                          _fmtK(r.annualGrowth),
+                          style: const TextStyle(color: AppColors.positive),
+                        ),
+                      ),
                       DataCell(Text(_fmtK(r.growthGain))),
-                      DataCell(Text(_fmtK(r.nominalBalance),
-                          style: const TextStyle(fontWeight: FontWeight.w700))),
-                      DataCell(Text(_fmtK(r.realBalance),
-                          style: const TextStyle(color: AppColors.accent))),
-                    ]))
+                      DataCell(
+                        Text(
+                          _fmtK(r.nominalBalance),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          _fmtK(r.realBalance),
+                          style: const TextStyle(color: AppColors.accent),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
                 .toList(),
           ),
         ] else ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'Base vs. Guardrail Survival',
-              value: '${dd.baseSurvivalPct.toStringAsFixed(0)}% / ${dd.guardrailSurvivalPct.toStringAsFixed(0)}%',
-              subtitle: 'Median End: ${_fmtK(dd.baseEndingWealth)} vs ${_fmtK(dd.guardrailEndingWealth)}',
-              valueColor: dd.guardrailSurvivalPct >= 85 ? AppColors.positive : AppColors.warning,
-            ),
-            ScorecardMetric(
-              title: 'Solved Max SWR',
-              value: '${dd.solvedMaxSwr95Pct.toStringAsFixed(2)}% (95%)',
-              subtitle: '90% Confidence: ${dd.solvedMaxSwr90Pct.toStringAsFixed(2)}%',
-              valueColor: AppColors.accent,
-              infoText: 'Highest initial withdrawal rate that survives 30 years in 95% (or 90%) of stochastic paths.',
-            ),
-            ScorecardMetric(
-              title: 'Historical Bear Stress',
-              value: dd.crashDepletionYear == -1 ? 'Survives 30Y' : 'Depletes Yr ${dd.crashDepletionYear}',
-              subtitle: '3-yr bear (-14%/-18%/-22%) at start',
-              valueColor: dd.crashDepletionYear == -1 ? AppColors.positive : AppColors.negative,
-            ),
-            ScorecardMetric(
-              title: 'Guardrail Triggers (Avg)',
-              value: '${dd.avgGuardrailCuts.toStringAsFixed(1)} cuts / ${dd.avgGuardrailRaises.toStringAsFixed(1)} raises',
-              subtitle: 'Init WR: ${((_annualWithdrawal / _retBalance) * 100).toStringAsFixed(2)}%',
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'Base vs. Guardrail Survival',
+                value:
+                    '${dd.baseSurvivalPct.toStringAsFixed(0)}% / ${dd.guardrailSurvivalPct.toStringAsFixed(0)}%',
+                subtitle:
+                    'Median End: ${_fmtK(dd.baseEndingWealth)} vs ${_fmtK(dd.guardrailEndingWealth)}',
+                valueColor: dd.guardrailSurvivalPct >= 85
+                    ? AppColors.positive
+                    : AppColors.warning,
+              ),
+              ScorecardMetric(
+                title: 'Solved Max SWR',
+                value: '${dd.solvedMaxSwr95Pct.toStringAsFixed(2)}% (95%)',
+                subtitle:
+                    '90% Confidence: ${dd.solvedMaxSwr90Pct.toStringAsFixed(2)}%',
+                valueColor: AppColors.accent,
+                infoText: 'Highest initial withdrawal rate that survives 30 years in 95% (or 90%) of stochastic paths.',
+              ),
+              ScorecardMetric(
+                title: 'Historical Bear Stress',
+                value: dd.crashDepletionYear == -1
+                    ? 'Survives 30Y'
+                    : 'Depletes Yr ${dd.crashDepletionYear}',
+                subtitle: '3-yr bear (-14%/-18%/-22%) at start',
+                valueColor: dd.crashDepletionYear == -1
+                    ? AppColors.positive
+                    : AppColors.negative,
+              ),
+              ScorecardMetric(
+                title: 'Guardrail Triggers (Avg)',
+                value:
+                    '${dd.avgGuardrailCuts.toStringAsFixed(1)} cuts / ${dd.avgGuardrailRaises.toStringAsFixed(1)} raises',
+                subtitle:
+                    'Init WR: ${((_annualWithdrawal / _retBalance) * 100).toStringAsFixed(2)}%',
+              ),
+            ],
+          ),
           ChartCard(
             title: '30-Year Stochastic Drawdown Fan (P10 / P50 / Guardrails / Bear Stress)',
             child: MultiSeriesLineChart(
@@ -280,7 +331,8 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
                   values: dd.p90Path,
                 ),
                 OverlayLineSeries(
-                  label: 'Guardrail P50 (±${_guardrailBandPct.toStringAsFixed(0)}%)',
+                  label:
+                      'Guardrail P50 (±${_guardrailBandPct.toStringAsFixed(0)}%)',
                   color: const Color(0xFFA855F7),
                   dates: dd.years,
                   values: dd.guardrailPath,
@@ -341,14 +393,37 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
               Color col(double s) => s >= 90
                   ? AppColors.positive
                   : (s >= 75 ? AppColors.warning : AppColors.negative);
-              return DataRow(cells: [
-                DataCell(Text('${r.swrPct.toStringAsFixed(1)}%',
-                    style: const TextStyle(fontWeight: FontWeight.w700))),
-                DataCell(Text('${r.surv20YrPct.toStringAsFixed(0)}%', style: TextStyle(color: col(r.surv20YrPct)))),
-                DataCell(Text('${r.surv30YrPct.toStringAsFixed(0)}%',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: col(r.surv30YrPct)))),
-                DataCell(Text('${r.surv40YrPct.toStringAsFixed(0)}%', style: TextStyle(color: col(r.surv40YrPct)))),
-              ]);
+              return DataRow(
+                cells: [
+                  DataCell(
+                    Text(
+                      '${r.swrPct.toStringAsFixed(1)}%',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  DataCell(
+                    Text(
+                      '${r.surv20YrPct.toStringAsFixed(0)}%',
+                      style: TextStyle(color: col(r.surv20YrPct)),
+                    ),
+                  ),
+                  DataCell(
+                    Text(
+                      '${r.surv30YrPct.toStringAsFixed(0)}%',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: col(r.surv30YrPct),
+                      ),
+                    ),
+                  ),
+                  DataCell(
+                    Text(
+                      '${r.surv40YrPct.toStringAsFixed(0)}%',
+                      style: TextStyle(color: col(r.surv40YrPct)),
+                    ),
+                  ),
+                ],
+              );
             }).toList(),
           ),
         ],
@@ -469,8 +544,7 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
                       max: 28,
                       divisions: 24,
                       formatValue: (v) => '${v.toStringAsFixed(0)}%',
-                      infoText:
-                          'Standard deviation of annual returns. Higher volatility widens the P10–P90 cone and lowers median compounded wealth (volatility drag). Typical: ~15% all-equity, ~10% 60/40, ~6% conservative.',
+                      infoText: 'Standard deviation of annual returns. Higher volatility widens the P10–P90 cone and lowers median compounded wealth (volatility drag). Typical: ~15% all-equity, ~10% 60/40, ~6% conservative.',
                     ),
                   ParameterSliderItem(
                     id: 'inf',
@@ -536,8 +610,7 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
                     max: 25,
                     divisions: 21,
                     formatValue: (v) => '${v.toStringAsFixed(0)}%',
-                    infoText:
-                        'Year-to-year return swing in retirement. Higher volatility increases sequence-of-returns risk and lowers your Solved Max Safe Withdrawal Rate.',
+                    infoText: 'Year-to-year return swing in retirement. Higher volatility increases sequence-of-returns risk and lowers your Solved Max Safe Withdrawal Rate.',
                   ),
                   ParameterSliderItem(
                     id: 'ss',
@@ -587,16 +660,16 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
                       child: Text(
                         'Fat-Tail Student-t (df=5)',
                         style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 5),
                     const InfoBubbleIcon(
                       title: 'Fat-Tail Student-t (df=5)',
-                      message:
-                          'Normal bell-curve simulations underestimate rare market crashes (2000, 2008, 2020). Student-t (df=5) keeps the same average volatility but injects more extreme tail drops and rebounds so your plan is stress-tested against real-world black swans.',
+                      message: 'Normal bell-curve simulations underestimate rare market crashes (2000, 2008, 2020). Student-t (df=5) keeps the same average volatility but injects more extreme tail drops and rebounds so your plan is stress-tested against real-world black swans.',
                       size: 14,
                     ),
                   ],

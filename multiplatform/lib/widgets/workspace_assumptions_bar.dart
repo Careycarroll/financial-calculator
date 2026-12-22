@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 
@@ -44,7 +45,10 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                       Tooltip(
                         message: wf.steps[i].why,
                         child: ChoiceChip(
-                          label: Text(wf.steps[i].label, style: const TextStyle(fontSize: 11)),
+                          label: Text(
+                            wf.steps[i].label,
+                            style: const TextStyle(fontSize: 11),
+                          ),
                           selected: i == ws.workflowStepIndex,
                           visualDensity: VisualDensity.compact,
                           onSelected: (_) {
@@ -55,7 +59,11 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                       ),
                     IconButton(
                       tooltip: 'Exit Guided Workflow',
-                      icon: const Icon(Icons.close, size: 16, color: AppColors.textSecondary),
+                      icon: const Icon(
+                        Icons.close,
+                        size: 16,
+                        color: AppColors.textSecondary,
+                      ),
                       visualDensity: VisualDensity.compact,
                       onPressed: ws.exitWorkflow,
                     ),
@@ -64,7 +72,10 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
               else
                 Text(
                   'Workspace · Focus: ${ws.focusTicker} (${ws.activeTickers.length} active)',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               Wrap(
                 spacing: 10,
@@ -77,7 +88,8 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                   ),
                   _pillButton(
                     context,
-                    label: 'Rf: ${(ws.riskFreeRateAnnual * 100).toStringAsFixed(1)}%',
+                    label:
+                        'Rf: ${(ws.riskFreeRateAnnual * 100).toStringAsFixed(1)}%',
                     onTap: () => _editRf(context, ws),
                   ),
                   DropdownButton<DateWindowPreset>(
@@ -85,9 +97,17 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                     isDense: true,
                     underline: const SizedBox.shrink(),
                     dropdownColor: AppColors.surfaceElevated,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textPrimary,
+                    ),
                     items: DateWindowPreset.values
-                        .map((p) => DropdownMenuItem(value: p, child: Text('Window: ${p.label}')))
+                        .map(
+                          (p) => DropdownMenuItem(
+                            value: p,
+                            child: Text('Window: ${p.label}'),
+                          ),
+                        )
                         .toList(),
                     onChanged: (p) {
                       if (p != null) ws.setDateWindow(p);
@@ -96,7 +116,10 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                   TextButton(
                     onPressed: ws.resetDefaults,
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
@@ -111,7 +134,11 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
     );
   }
 
-  Widget _pillButton(BuildContext context, {required String label, required VoidCallback onTap}) {
+  Widget _pillButton(
+    BuildContext context, {
+    required String label,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
@@ -144,8 +171,14 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
           onSubmitted: (v) => Navigator.of(ctx).pop(v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(ctrl.text), child: const Text('Apply')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+            child: const Text('Apply'),
+          ),
         ],
       ),
     );
@@ -155,7 +188,9 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
   }
 
   Future<void> _editRf(BuildContext context, WorkspaceContext ws) async {
-    final ctrl = TextEditingController(text: (ws.riskFreeRateAnnual * 100).toStringAsFixed(2));
+    final ctrl = TextEditingController(
+      text: (ws.riskFreeRateAnnual * 100).toStringAsFixed(2),
+    );
     final res = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -169,8 +204,14 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
           onSubmitted: (v) => Navigator.of(ctx).pop(v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(ctrl.text), child: const Text('Apply')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+            child: const Text('Apply'),
+          ),
         ],
       ),
     );

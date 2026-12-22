@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/capm_engine.dart';
 import '../engine/factor_engine.dart';
 import '../models/saved_portfolio.dart';
@@ -81,7 +82,8 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
       if (res.found.isNotEmpty) {
         final foundTickers = res.found.map((f) => f.ticker).toList();
         _ws.setActiveTickers(foundTickers, focus: foundTickers.first);
-        _bulkStatus = 'Loaded ${res.found.length} fund${res.found.length == 1 ? '' : 's'}'
+        _bulkStatus =
+            'Loaded ${res.found.length} fund${res.found.length == 1 ? '' : 's'}'
             '${res.missing.isNotEmpty ? ' · Not found: ${res.missing.join(', ')}' : ''}';
       } else {
         _bulkStatus = 'No matching funds for: ${res.missing.join(', ')}';
@@ -93,7 +95,9 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -103,8 +107,10 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -157,8 +163,11 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
       if (a != null) analyses.add(a);
     }
 
-    final benchAnalysis = analyses.where((a) => a.fund.ticker == benchFund.ticker).firstOrNull;
-    final focusAnalysis = analyses.where((a) => a.fund.ticker == _ws.focusTicker).firstOrNull ??
+    final benchAnalysis = analyses
+        .where((a) => a.fund.ticker == benchFund.ticker)
+        .firstOrNull;
+    final focusAnalysis =
+        analyses.where((a) => a.fund.ticker == _ws.focusTicker).firstOrNull ??
         (analyses.isNotEmpty ? analyses.first : null);
 
     return StudioScaffold(
@@ -172,68 +181,70 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
           buildPayload: analyses.isEmpty
               ? null
               : () => ExportPayload(
-                    baseFileName: 'capm_${benchFund.ticker}_scorecard',
-                    pngBoundaryKey: _pageCaptureKey,
-                    csvHeaders: const [
-                      'Ticker',
-                      'CAGR_%',
-                      'Vol_%',
-                      'Beta',
-                      'Alpha_%',
-                      'R2_%',
-                      'Sharpe',
-                      'MaxDD_%',
-                      'UpCapture_%',
-                      'DownCapture_%',
-                    ],
-                    csvRows: [
-                      for (final a in analyses)
-                        [
-                          a.fund.ticker,
-                          (a.risk.cagr * 100).toStringAsFixed(2),
-                          (a.risk.annualVolatility * 100).toStringAsFixed(2),
-                          a.capm.beta.toStringAsFixed(3),
-                          (a.capm.annualizedAlpha * 100).toStringAsFixed(2),
-                          (a.capm.rSquared * 100).toStringAsFixed(1),
-                          a.risk.sharpeRatio.toStringAsFixed(2),
-                          (a.risk.maxDrawdown * 100).toStringAsFixed(2),
-                          a.capture.upCapture.toStringAsFixed(1),
-                          a.capture.downCapture.toStringAsFixed(1),
-                        ],
-                    ],
-                    jsonPayload: {
-                      'benchmark': benchFund.ticker,
-                      'riskFreeRateAnnual': rf,
-                      'window': _ws.dateWindow.label,
-                      'funds': [
-                        for (final a in analyses)
-                          {
-                            'ticker': a.fund.ticker,
-                            'cagr': a.risk.cagr,
-                            'volatility': a.risk.annualVolatility,
-                            'beta': a.capm.beta,
-                            'alphaAnnualized': a.capm.annualizedAlpha,
-                            'rSquared': a.capm.rSquared,
-                            'sharpe': a.risk.sharpeRatio,
-                            'maxDrawdown': a.risk.maxDrawdown,
-                          },
+                  baseFileName: 'capm_${benchFund.ticker}_scorecard',
+                  pngBoundaryKey: _pageCaptureKey,
+                  csvHeaders: const [
+                    'Ticker',
+                    'CAGR_%',
+                    'Vol_%',
+                    'Beta',
+                    'Alpha_%',
+                    'R2_%',
+                    'Sharpe',
+                    'MaxDD_%',
+                    'UpCapture_%',
+                    'DownCapture_%',
+                  ],
+                  csvRows: [
+                    for (final a in analyses)
+                      [
+                        a.fund.ticker,
+                        (a.risk.cagr * 100).toStringAsFixed(2),
+                        (a.risk.annualVolatility * 100).toStringAsFixed(2),
+                        a.capm.beta.toStringAsFixed(3),
+                        (a.capm.annualizedAlpha * 100).toStringAsFixed(2),
+                        (a.capm.rSquared * 100).toStringAsFixed(1),
+                        a.risk.sharpeRatio.toStringAsFixed(2),
+                        (a.risk.maxDrawdown * 100).toStringAsFixed(2),
+                        a.capture.upCapture.toStringAsFixed(1),
+                        a.capture.downCapture.toStringAsFixed(1),
                       ],
-                    },
-                  ),
+                  ],
+                  jsonPayload: {
+                    'benchmark': benchFund.ticker,
+                    'riskFreeRateAnnual': rf,
+                    'window': _ws.dateWindow.label,
+                    'funds': [
+                      for (final a in analyses)
+                        {
+                          'ticker': a.fund.ticker,
+                          'cagr': a.risk.cagr,
+                          'volatility': a.risk.annualVolatility,
+                          'beta': a.capm.beta,
+                          'alphaAnnualized': a.capm.annualizedAlpha,
+                          'rSquared': a.capm.rSquared,
+                          'sharpe': a.risk.sharpeRatio,
+                          'maxDrawdown': a.risk.maxDrawdown,
+                        },
+                    ],
+                  },
+                ),
         ),
         PortfolioPickerButton(
           currentHoldings: () {
-            final eq = _ws.activeTickers.isEmpty ? 100.0 : 100.0 / _ws.activeTickers.length;
+            final eq = _ws.activeTickers.isEmpty
+                ? 100.0
+                : 100.0 / _ws.activeTickers.length;
             return _ws.activeTickers
                 .map((t) => PortfolioHolding(ticker: t, weightPct: eq))
                 .toList();
           },
           currentBenchmark: () => _ws.benchmarkTicker,
           onLoadPortfolio: (pf) async {
-            final res = await TickerUniverseStore.instance.resolveTickers(
-              [...pf.holdings.map((h) => h.ticker), pf.benchmarkTicker],
-              ds.preloadedFunds,
-            );
+            final res = await TickerUniverseStore.instance.resolveTickers([
+              ...pf.holdings.map((h) => h.ticker),
+              pf.benchmarkTicker,
+            ], ds.preloadedFunds);
             if (!mounted) return;
             final loaded = pf.holdings
                 .map((h) => h.ticker.toUpperCase())
@@ -252,7 +263,8 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
         ChartCard(
           title: 'Security Market Line: Risk (β) vs. Annualized Return',
           infoText: 'Plots each fund\'s realized return against its Market Beta (β). Funds sitting above the dashed Security Market Line delivered positive CAPM alpha per unit of systematic risk.',
-          subtitle: 'Funds above the dashed SML generated positive CAPM alpha vs. ${benchFund.ticker}',
+          subtitle:
+              'Funds above the dashed SML generated positive CAPM alpha vs. ${benchFund.ticker}',
           child: SmlScatterChart(
             analyses: analyses,
             benchmarkTicker: benchFund.ticker,
@@ -276,7 +288,10 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
           children: [
             const Text(
               'Reference Benchmark (MKT)',
-              style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
@@ -286,10 +301,15 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
                   : allFunds.first.ticker,
               dropdownColor: AppColors.surfaceElevated,
               items: allFunds
-                  .map((f) => DropdownMenuItem(
-                        value: f.ticker,
-                        child: Text('${f.ticker} — ${f.name}', overflow: TextOverflow.ellipsis),
-                      ))
+                  .map(
+                    (f) => DropdownMenuItem(
+                      value: f.ticker,
+                      child: Text(
+                        '${f.ticker} — ${f.name}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
                   .toList(),
               onChanged: (val) {
                 if (val != null) _ws.setBenchmarkTicker(val);
@@ -326,38 +346,48 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
   Widget _buildScorecards(FundCapmAnalysis a) {
     final alphaPct = (a.capm.annualizedAlpha * 100).toStringAsFixed(2);
     final alphaSign = a.capm.annualizedAlpha >= 0 ? '+' : '';
-    final alphaColor = a.capm.annualizedAlpha >= 0 ? AppColors.positive : AppColors.negative;
+    final alphaColor = a.capm.annualizedAlpha >= 0
+        ? AppColors.positive
+        : AppColors.negative;
 
     return ScorecardGrid(
       metrics: [
         ScorecardMetric(
           title: '${a.fund.ticker} Annual Return (CAGR)',
           value: '${(a.risk.cagr * 100).toStringAsFixed(2)}%',
-          subtitle: 'Volatility: ${(a.risk.annualVolatility * 100).toStringAsFixed(2)}%',
+          subtitle:
+              'Volatility: ${(a.risk.annualVolatility * 100).toStringAsFixed(2)}%',
           valueColor: AppColors.accent,
         ),
         ScorecardMetric(
           title: 'CAPM Alpha (α)',
           value: '$alphaSign$alphaPct%',
-          subtitle: 'Market Beta: ${a.capm.beta.toStringAsFixed(2)} (R²: ${(a.capm.rSquared * 100).toStringAsFixed(1)}%)',
+          subtitle:
+              'Market Beta: ${a.capm.beta.toStringAsFixed(2)} (R²: ${(a.capm.rSquared * 100).toStringAsFixed(1)}%)',
           valueColor: alphaColor,
         ),
         ScorecardMetric(
           title: 'Sharpe / Sortino',
           value: a.risk.sharpeRatio.toStringAsFixed(2),
-          subtitle: 'Sortino: ${a.risk.sortinoRatio.toStringAsFixed(2)} · Treynor: ${a.risk.treynorRatio.toStringAsFixed(2)}',
+          subtitle:
+              'Sortino: ${a.risk.sortinoRatio.toStringAsFixed(2)} · Treynor: ${a.risk.treynorRatio.toStringAsFixed(2)}',
         ),
         ScorecardMetric(
           title: 'Up / Down Capture',
-          value: '${a.capture.upCapture.toStringAsFixed(0)}% / ${a.capture.downCapture.toStringAsFixed(0)}%',
-          subtitle: 'Max Drawdown: ${(a.risk.maxDrawdown * 100).toStringAsFixed(1)}%',
+          value:
+              '${a.capture.upCapture.toStringAsFixed(0)}% / ${a.capture.downCapture.toStringAsFixed(0)}%',
+          subtitle:
+              'Max Drawdown: ${(a.risk.maxDrawdown * 100).toStringAsFixed(1)}%',
           valueColor: AppColors.warning,
         ),
       ],
     );
   }
 
-  Widget _buildScorecardTable(List<FundCapmAnalysis> analyses, String benchTicker) {
+  Widget _buildScorecardTable(
+    List<FundCapmAnalysis> analyses,
+    String benchTicker,
+  ) {
     return AnalyticsTableCard(
       title: 'Executive Fund Scorecard (${analyses.length} funds)',
       infoText: 'Side-by-side CAPM diagnostics: Beta measures market sensitivity, Alpha measures risk-adjusted outperformance, and Up/Down Capture shows participation in rallies vs. selloffs.',
@@ -381,19 +411,25 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
                 isBench ? '${a.fund.ticker} (Bench)' : a.fund.ticker,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: isBench ? const Color(0xFFA855F7) : AppColors.textPrimary,
+                  color: isBench
+                      ? const Color(0xFFA855F7)
+                      : AppColors.textPrimary,
                 ),
               ),
             ),
             DataCell(Text('${(a.risk.cagr * 100).toStringAsFixed(2)}%')),
-            DataCell(Text('${(a.risk.annualVolatility * 100).toStringAsFixed(2)}%')),
+            DataCell(
+              Text('${(a.risk.annualVolatility * 100).toStringAsFixed(2)}%'),
+            ),
             DataCell(Text(a.capm.beta.toStringAsFixed(2))),
             DataCell(
               Text(
                 '${a.capm.annualizedAlpha >= 0 ? '+' : ''}$alphaPct%',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: a.capm.annualizedAlpha >= 0 ? AppColors.positive : AppColors.negative,
+                  color: a.capm.annualizedAlpha >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
                 ),
               ),
             ),

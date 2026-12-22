@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppColors {
   static const bg = Color(0xFF0B1120);
@@ -33,32 +33,45 @@ Color benchmarkCompareColor(
   return better ? AppColors.positive : AppColors.negative;
 }
 
-ThemeData buildAppTheme() {
+ThemeData buildAppTheme({bool highContrast = false}) {
+  final primaryText = highContrast ? Colors.white : AppColors.textPrimary;
+  final secondaryText = highContrast
+      ? const Color(0xFFE2E8F0)
+      : AppColors.textSecondary;
+  final borderColor = highContrast ? const Color(0xFF64748B) : AppColors.border;
+  final cardColor = highContrast ? const Color(0xFF131C2E) : AppColors.surface;
+
   return ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: AppColors.bg,
-    colorScheme: const ColorScheme.dark(
+    colorScheme: ColorScheme.dark(
       primary: AppColors.accent,
       secondary: AppColors.positive,
-      surface: AppColors.surface,
+      surface: cardColor,
+      onSurface: primaryText,
+      onSurfaceVariant: secondaryText,
       error: AppColors.negative,
     ),
+    textTheme: ThemeData.dark().textTheme.apply(
+      bodyColor: primaryText,
+      displayColor: primaryText,
+    ),
     cardTheme: CardThemeData(
-      color: AppColors.surface,
+      color: cardColor,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border, width: 1),
+        side: BorderSide(color: borderColor, width: highContrast ? 1.25 : 1),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.surfaceElevated,
-      contentTextStyle: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
+      contentTextStyle: TextStyle(color: primaryText, fontSize: 13),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: AppColors.border, width: 1),
+        side: BorderSide(color: borderColor, width: 1),
       ),
       elevation: 6,
       width: 360,
@@ -66,13 +79,15 @@ ThemeData buildAppTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.bg,
+      labelStyle: TextStyle(color: secondaryText),
+      hintStyle: TextStyle(color: secondaryText),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: borderColor),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: borderColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),

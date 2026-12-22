@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/factor_engine.dart';
 import '../engine/screener_engine.dart';
 import '../services/ticker_universe_store.dart';
@@ -101,7 +102,9 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -111,8 +114,10 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -138,7 +143,9 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
       ),
     ];
     final benchPool = [mktProxy, ...allFunds];
-    final benchFund = benchPool.where((f) => f.ticker == _ws.benchmarkTicker).firstOrNull ?? mktProxy;
+    final benchFund =
+        benchPool.where((f) => f.ticker == _ws.benchmarkTicker).firstOrNull ??
+        mktProxy;
 
     final rows = screenAndRankFunds(
       funds: allFunds,
@@ -166,55 +173,65 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
           buildPayload: rows.isEmpty
               ? null
               : () => ExportPayload(
-                    baseFileName: 'fund_screener_${_sortBy.name}',
-                    pngBoundaryKey: _pageCaptureKey,
-                    csvHeaders: const [
-                      'Ticker',
-                      'QualityScore',
-                      'Months',
-                      'CAGR_%',
-                      'Vol_%',
-                      'Sharpe',
-                      'Sortino',
-                      'Calmar',
-                      'MaxDD_%',
-                      'Beta',
-                      'Alpha_%',
-                      'InfoRatio',
-                      'UpCapture_%',
-                      'DownCapture_%',
-                      '1Y_%',
-                      '3Y_%',
-                      '5Y_%',
-                    ],
-                    csvRows: [
-                      for (final r in rows)
-                        [
-                          r.ticker,
-                          r.qualityScore.toStringAsFixed(0),
-                          '${r.months}',
-                          (r.cagr * 100).toStringAsFixed(2),
-                          (r.annualVol * 100).toStringAsFixed(2),
-                          r.sharpe.toStringAsFixed(2),
-                          r.sortino.toStringAsFixed(2),
-                          r.calmar.toStringAsFixed(2),
-                          (r.maxDrawdown * 100).toStringAsFixed(2),
-                          r.beta.toStringAsFixed(2),
-                          (r.alpha * 100).toStringAsFixed(2),
-                          r.infoRatio.toStringAsFixed(2),
-                          r.upCapture != null ? (r.upCapture! * 100).toStringAsFixed(1) : '',
-                          r.downCapture != null ? (r.downCapture! * 100).toStringAsFixed(1) : '',
-                          r.trailing1Y != null ? (r.trailing1Y! * 100).toStringAsFixed(2) : '',
-                          r.trailing3Y != null ? (r.trailing3Y! * 100).toStringAsFixed(2) : '',
-                          r.trailing5Y != null ? (r.trailing5Y! * 100).toStringAsFixed(2) : '',
-                        ],
-                    ],
-                    jsonPayload: {
-                      'sortBy': _sortBy.name,
-                      'count': rows.length,
-                      'topTicker': rows.first.ticker,
-                    },
-                  ),
+                  baseFileName: 'fund_screener_${_sortBy.name}',
+                  pngBoundaryKey: _pageCaptureKey,
+                  csvHeaders: const [
+                    'Ticker',
+                    'QualityScore',
+                    'Months',
+                    'CAGR_%',
+                    'Vol_%',
+                    'Sharpe',
+                    'Sortino',
+                    'Calmar',
+                    'MaxDD_%',
+                    'Beta',
+                    'Alpha_%',
+                    'InfoRatio',
+                    'UpCapture_%',
+                    'DownCapture_%',
+                    '1Y_%',
+                    '3Y_%',
+                    '5Y_%',
+                  ],
+                  csvRows: [
+                    for (final r in rows)
+                      [
+                        r.ticker,
+                        r.qualityScore.toStringAsFixed(0),
+                        '${r.months}',
+                        (r.cagr * 100).toStringAsFixed(2),
+                        (r.annualVol * 100).toStringAsFixed(2),
+                        r.sharpe.toStringAsFixed(2),
+                        r.sortino.toStringAsFixed(2),
+                        r.calmar.toStringAsFixed(2),
+                        (r.maxDrawdown * 100).toStringAsFixed(2),
+                        r.beta.toStringAsFixed(2),
+                        (r.alpha * 100).toStringAsFixed(2),
+                        r.infoRatio.toStringAsFixed(2),
+                        r.upCapture != null
+                            ? (r.upCapture! * 100).toStringAsFixed(1)
+                            : '',
+                        r.downCapture != null
+                            ? (r.downCapture! * 100).toStringAsFixed(1)
+                            : '',
+                        r.trailing1Y != null
+                            ? (r.trailing1Y! * 100).toStringAsFixed(2)
+                            : '',
+                        r.trailing3Y != null
+                            ? (r.trailing3Y! * 100).toStringAsFixed(2)
+                            : '',
+                        r.trailing5Y != null
+                            ? (r.trailing5Y! * 100).toStringAsFixed(2)
+                            : '',
+                      ],
+                  ],
+                  jsonPayload: {
+                    'sortBy': _sortBy.name,
+                    'count': rows.length,
+                    'topTicker': rows.first.ticker,
+                  },
+                ),
         ),
       ],
       sidebar: _buildSidebar(allFunds, benchPool, benchFund),
@@ -261,7 +278,10 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
                         },
                       )
                     : null,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               onChanged: (v) => setState(() => _searchQuery = v),
             ),
@@ -269,13 +289,26 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Workspace Basket Only',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+              title: const Text(
+                'Workspace Basket Only',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
               value: _activeOnly,
               onChanged: (v) => setState(() => _activeOnly = v),
             ),
             const SizedBox(height: 8),
-            const Text('Benchmark (for Beta, Alpha & Capture)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+            const Text(
+              'Benchmark (for Beta, Alpha & Capture)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
             const SizedBox(height: 4),
             DropdownButtonFormField<String>(
               isExpanded: true,
@@ -285,13 +318,21 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: benchPool
-                  .map((f) => DropdownMenuItem(
-                        value: f.ticker,
-                        child: Text('${f.ticker} — ${f.name}', overflow: TextOverflow.ellipsis),
-                      ))
+                  .map(
+                    (f) => DropdownMenuItem(
+                      value: f.ticker,
+                      child: Text(
+                        '${f.ticker} — ${f.name}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
                   .toList(),
               onChanged: (v) {
                 if (v != null) _ws.setBenchmarkTicker(v);
@@ -327,7 +368,8 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
                   min: 5.0,
                   max: 100.0,
                   divisions: 19,
-                  formatValue: (v) => v >= 100.0 ? 'No Cap' : '${v.toStringAsFixed(0)}%',
+                  formatValue: (v) =>
+                      v >= 100.0 ? 'No Cap' : '${v.toStringAsFixed(0)}%',
                 ),
                 ParameterSliderItem(
                   id: 'minMo',
@@ -389,25 +431,31 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
       metrics: [
         ScorecardMetric(
           title: 'Top Sharpe Ratio',
-          value: '${bestSharpe.first.ticker} (${bestSharpe.first.sharpe.toStringAsFixed(2)})',
-          subtitle: 'CAGR: ${(bestSharpe.first.cagr * 100).toStringAsFixed(2)}%',
+          value:
+              '${bestSharpe.first.ticker} (${bestSharpe.first.sharpe.toStringAsFixed(2)})',
+          subtitle:
+              'CAGR: ${(bestSharpe.first.cagr * 100).toStringAsFixed(2)}%',
           valueColor: AppColors.accent,
         ),
         ScorecardMetric(
           title: 'Highest CAGR',
-          value: '${bestCagr.first.ticker} (${(bestCagr.first.cagr * 100).toStringAsFixed(2)}%)',
-          subtitle: 'Vol: ${(bestCagr.first.annualVol * 100).toStringAsFixed(2)}%',
+          value:
+              '${bestCagr.first.ticker} (${(bestCagr.first.cagr * 100).toStringAsFixed(2)}%)',
+          subtitle:
+              'Vol: ${(bestCagr.first.annualVol * 100).toStringAsFixed(2)}%',
           valueColor: AppColors.positive,
         ),
         ScorecardMetric(
           title: 'Highest CAPM Alpha',
-          value: '${bestAlpha.first.ticker} (${(bestAlpha.first.alpha * 100).toStringAsFixed(2)}%)',
+          value:
+              '${bestAlpha.first.ticker} (${(bestAlpha.first.alpha * 100).toStringAsFixed(2)}%)',
           subtitle: 'Beta: ${bestAlpha.first.beta.toStringAsFixed(2)}',
           valueColor: AppColors.warning,
         ),
         ScorecardMetric(
           title: 'Shallowest Max DD',
-          value: '${shallowDd.first.ticker} (${(shallowDd.first.maxDrawdown * 100).toStringAsFixed(1)}%)',
+          value:
+              '${shallowDd.first.ticker} (${(shallowDd.first.maxDrawdown * 100).toStringAsFixed(1)}%)',
           subtitle: '${shallowDd.first.months}M history',
         ),
       ],
@@ -420,7 +468,8 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
         _sortAscending = !_sortAscending;
       } else {
         _sortBy = field;
-        _sortAscending = field == ScreenerSortField.ticker ||
+        _sortAscending =
+            field == ScreenerSortField.ticker ||
             field == ScreenerSortField.annualVol ||
             field == ScreenerSortField.beta ||
             field == ScreenerSortField.downCapture;
@@ -468,12 +517,13 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
   }
 
   Widget _buildRankingsTable(List<FundScreenRow> rows, String benchTicker) {
-    String optPct(double? v) => v == null ? '—' : '${(v * 100).toStringAsFixed(1)}%';
-    String optCap(double? v) => v == null ? '—' : '${(v * 100).toStringAsFixed(0)}%';
+    String optPct(double? v) =>
+        v == null ? '—' : '${(v * 100).toStringAsFixed(1)}%';
+    String optCap(double? v) =>
+        v == null ? '—' : '${(v * 100).toStringAsFixed(0)}%';
     return AnalyticsTableCard(
       title: 'Screener Rankings (${rows.length} funds · vs. $benchTicker)',
-      infoText:
-          'Click any column header to sort asc/desc. Quality Score (0–100) averages cross-sectional percentile ranks across Sharpe, Sortino, Calmar, and Alpha. Up/Down Capture >100% / <100% indicates asymmetric upside participation and downside protection.',
+      infoText: 'Click any column header to sort asc/desc. Quality Score (0–100) averages cross-sectional percentile ranks across Sharpe, Sortino, Calmar, and Alpha. Up/Down Capture >100% / <100% indicates asymmetric upside participation and downside protection.',
       sortColumnIndex: _sortColumnIndex,
       sortAscending: _sortAscending,
       columns: [
@@ -572,66 +622,106 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
             return DataRow(
               cells: [
                 DataCell(Text('${i + 1}')),
-                DataCell(Text(r.ticker, style: const TextStyle(fontWeight: FontWeight.w700))),
-                DataCell(Text(
-                  r.qualityScore.toStringAsFixed(0),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: r.qualityScore >= 70
-                        ? AppColors.positive
-                        : (r.qualityScore <= 30 ? AppColors.negative : AppColors.textPrimary),
+                DataCell(
+                  Text(
+                    r.ticker,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                )),
+                ),
+                DataCell(
+                  Text(
+                    r.qualityScore.toStringAsFixed(0),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: r.qualityScore >= 70
+                          ? AppColors.positive
+                          : (r.qualityScore <= 30
+                                ? AppColors.negative
+                                : AppColors.textPrimary),
+                    ),
+                  ),
+                ),
                 DataCell(Text('${r.months}')),
-                DataCell(Text(
-                  '${(r.cagr * 100).toStringAsFixed(2)}%',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: r.cagr >= 0 ? AppColors.positive : AppColors.negative,
+                DataCell(
+                  Text(
+                    '${(r.cagr * 100).toStringAsFixed(2)}%',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: r.cagr >= 0
+                          ? AppColors.positive
+                          : AppColors.negative,
+                    ),
                   ),
-                )),
+                ),
                 DataCell(Text('${(r.annualVol * 100).toStringAsFixed(2)}%')),
-                DataCell(Text(
-                  r.sharpe.toStringAsFixed(2),
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent),
-                )),
+                DataCell(
+                  Text(
+                    r.sharpe.toStringAsFixed(2),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                ),
                 DataCell(Text(r.sortino.toStringAsFixed(2))),
                 DataCell(Text(r.calmar.toStringAsFixed(2))),
-                DataCell(Text(
-                  '${(r.maxDrawdown * 100).toStringAsFixed(1)}%',
-                  style: const TextStyle(color: AppColors.negative),
-                )),
+                DataCell(
+                  Text(
+                    '${(r.maxDrawdown * 100).toStringAsFixed(1)}%',
+                    style: const TextStyle(color: AppColors.negative),
+                  ),
+                ),
                 DataCell(Text(r.beta.toStringAsFixed(2))),
-                DataCell(Text(
-                  '${r.alpha >= 0 ? '+' : ''}${(r.alpha * 100).toStringAsFixed(2)}%',
-                  style: TextStyle(
-                    color: r.alpha >= 0 ? AppColors.positive : AppColors.negative,
+                DataCell(
+                  Text(
+                    '${r.alpha >= 0 ? '+' : ''}${(r.alpha * 100).toStringAsFixed(2)}%',
+                    style: TextStyle(
+                      color: r.alpha >= 0
+                          ? AppColors.positive
+                          : AppColors.negative,
+                    ),
                   ),
-                )),
-                DataCell(Text(
-                  r.infoRatio.toStringAsFixed(2),
-                  style: TextStyle(
-                    color: r.infoRatio >= 0.3 ? AppColors.positive : AppColors.textSecondary,
+                ),
+                DataCell(
+                  Text(
+                    r.infoRatio.toStringAsFixed(2),
+                    style: TextStyle(
+                      color: r.infoRatio >= 0.3
+                          ? AppColors.positive
+                          : AppColors.textSecondary,
+                    ),
                   ),
-                )),
+                ),
                 DataCell(Text(optCap(r.upCapture))),
-                DataCell(Text(
-                  optCap(r.downCapture),
-                  style: TextStyle(
-                    color: (r.downCapture != null && r.downCapture! < 0.85)
-                        ? AppColors.positive
-                        : AppColors.textPrimary,
+                DataCell(
+                  Text(
+                    optCap(r.downCapture),
+                    style: TextStyle(
+                      color: (r.downCapture != null && r.downCapture! < 0.85)
+                          ? AppColors.positive
+                          : AppColors.textPrimary,
+                    ),
                   ),
-                )),
+                ),
                 DataCell(Text(optPct(r.trailing1Y))),
                 DataCell(Text(optPct(r.trailing3Y))),
                 DataCell(Text(optPct(r.trailing5Y))),
                 DataCell(
                   inWs
-                      ? const Text('Active', style: TextStyle(fontSize: 12, color: AppColors.positive, fontWeight: FontWeight.w600))
+                      ? const Text(
+                          'Active',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.positive,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
                       : TextButton(
                           onPressed: () {
-                            _ws.setActiveTickers([..._ws.activeTickers, r.ticker], focus: r.ticker);
+                            _ws.setActiveTickers([
+                              ..._ws.activeTickers,
+                              r.ticker,
+                            ], focus: r.ticker);
                           },
                           child: const Text('+ Add'),
                         ),

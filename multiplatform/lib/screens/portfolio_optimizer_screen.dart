@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/factor_engine.dart';
 import '../engine/portfolio_backtest_engine.dart';
 import '../engine/portfolio_optimizer_engine.dart';
@@ -19,7 +21,8 @@ class PortfolioOptimizerScreen extends StatefulWidget {
   const PortfolioOptimizerScreen({super.key});
 
   @override
-  State<PortfolioOptimizerScreen> createState() => _PortfolioOptimizerScreenState();
+  State<PortfolioOptimizerScreen> createState() =>
+      _PortfolioOptimizerScreenState();
 }
 
 class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
@@ -124,7 +127,9 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -132,7 +137,10 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
     return _perAssetBounds[ticker] ?? (min: _globalMinPct, max: _globalMaxPct);
   }
 
-  void _applyWeightsToWorkspace(PortfolioOptimizationResult res, {bool openBacktest = false}) {
+  void _applyWeightsToWorkspace(
+    PortfolioOptimizationResult res, {
+    bool openBacktest = false,
+  }) {
     final map = <String, double>{
       for (final r in res.assetRows) r.ticker: r.optimalWeight * 100.0,
     };
@@ -161,8 +169,10 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -187,7 +197,8 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
     ];
     final benchPool = [mktProxy, ...allFunds];
     final benchFund =
-        benchPool.where((f) => f.ticker == _ws.benchmarkTicker).firstOrNull ?? mktProxy;
+        benchPool.where((f) => f.ticker == _ws.benchmarkTicker).firstOrNull ??
+        mktProxy;
     final fundMap = {for (final f in allFunds) f.ticker: f};
     final activeFunds = _ws.activeTickers
         .map((t) => fundMap[t])
@@ -236,36 +247,36 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           buildPayload: res == null
               ? null
               : () => ExportPayload(
-                    baseFileName: 'portfolio_optimizer_${_goal.name}',
-                    pngBoundaryKey: _pageCaptureKey,
-                    csvHeaders: const [
-                      'Ticker',
-                      'Optimal_Wgt_%',
-                      'Baseline_Wgt_%',
-                      'Optimal_Risk_%',
-                      'Baseline_Risk_%',
-                      'Exp_Ret_%',
-                      'Standalone_Vol_%',
-                    ],
-                    csvRows: [
-                      for (final r in res!.assetRows)
-                        [
-                          r.ticker,
-                          (r.optimalWeight * 100).toStringAsFixed(2),
-                          (r.baselineWeight * 100).toStringAsFixed(2),
-                          (r.optimalRiskContrib * 100).toStringAsFixed(2),
-                          (r.baselineRiskContrib * 100).toStringAsFixed(2),
-                          (r.expectedReturn * 100).toStringAsFixed(2),
-                          (r.standaloneVol * 100).toStringAsFixed(2),
-                        ],
-                    ],
-                    jsonPayload: {
-                      'goal': _goal.name,
-                      'covEstimator': _covEstimator.name,
-                      'optimalSharpe': res.optimalMetrics.sharpe,
-                      'baselineSharpe': res.baselineMetrics.sharpe,
-                    },
-                  ),
+                  baseFileName: 'portfolio_optimizer_${_goal.name}',
+                  pngBoundaryKey: _pageCaptureKey,
+                  csvHeaders: const [
+                    'Ticker',
+                    'Optimal_Wgt_%',
+                    'Baseline_Wgt_%',
+                    'Optimal_Risk_%',
+                    'Baseline_Risk_%',
+                    'Exp_Ret_%',
+                    'Standalone_Vol_%',
+                  ],
+                  csvRows: [
+                    for (final r in res!.assetRows)
+                      [
+                        r.ticker,
+                        (r.optimalWeight * 100).toStringAsFixed(2),
+                        (r.baselineWeight * 100).toStringAsFixed(2),
+                        (r.optimalRiskContrib * 100).toStringAsFixed(2),
+                        (r.baselineRiskContrib * 100).toStringAsFixed(2),
+                        (r.expectedReturn * 100).toStringAsFixed(2),
+                        (r.standaloneVol * 100).toStringAsFixed(2),
+                      ],
+                  ],
+                  jsonPayload: {
+                    'goal': _goal.name,
+                    'covEstimator': _covEstimator.name,
+                    'optimalSharpe': res.optimalMetrics.sharpe,
+                    'baselineSharpe': res.baselineMetrics.sharpe,
+                  },
+                ),
         ),
         PortfolioPickerButton(
           label: 'Save / Load Optimal',
@@ -274,12 +285,17 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                   for (final t in _ws.activeTickers)
                     PortfolioHolding(
                       ticker: t,
-                      weightPct: _ws.weightsPct[t] ?? (100.0 / _ws.activeTickers.length),
+                      weightPct:
+                          _ws.weightsPct[t] ??
+                          (100.0 / _ws.activeTickers.length),
                     ),
                 ]
               : [
                   for (final r in res.assetRows)
-                    PortfolioHolding(ticker: r.ticker, weightPct: r.optimalWeight * 100.0),
+                    PortfolioHolding(
+                      ticker: r.ticker,
+                      weightPct: r.optimalWeight * 100.0,
+                    ),
                 ],
           currentBenchmark: () => _ws.benchmarkTicker,
           onLoadPortfolio: (p) async {
@@ -309,7 +325,10 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(optErr, style: const TextStyle(color: AppColors.negative)),
+              child: Text(
+                optErr,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           )
         else if (res != null) ...[
@@ -340,7 +359,8 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
     List<FactorFund> activeFunds,
   ) {
     final indexed = TickerUniverseStore.instance.indexedCount;
-    final showTargetSlider = _goal == OptimizationGoal.targetReturn ||
+    final showTargetSlider =
+        _goal == OptimizationGoal.targetReturn ||
         _goal == OptimizationGoal.targetRisk ||
         _goal == OptimizationGoal.minCvarTargetRet ||
         _goal == OptimizationGoal.maxRetTargetCvar ||
@@ -364,13 +384,18 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           children: [
             Row(
               children: [
-                const Text('Optimization Mandate',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                const Text(
+                  'Optimization Mandate',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
                 const SizedBox(width: 5),
                 const InfoBubbleIcon(
                   title: 'Optimization Mandate',
-                  message:
-                      'Choose the mathematical objective: Max Sharpe (tangency), Min Volatility (GMV), Equal Risk Contribution (Risk Parity), Hierarchical Risk Parity (HRP), Min CVaR (95% tail-risk), Max Utility, or Target Return/Risk.',
+                  message: 'Choose the mathematical objective: Max Sharpe (tangency), Min Volatility (GMV), Equal Risk Contribution (Risk Parity), Hierarchical Risk Parity (HRP), Min CVaR (95% tail-risk), Max Utility, or Target Return/Risk.',
                   size: 13,
                 ),
               ],
@@ -382,7 +407,10 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: OptimizationGoal.values
                   .map((g) => DropdownMenuItem(value: g, child: Text(g.label)))
@@ -394,13 +422,18 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Text('Covariance Estimator',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                const Text(
+                  'Covariance Estimator',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
                 const SizedBox(width: 5),
                 const InfoBubbleIcon(
                   title: 'Ledoit-Wolf Shrinkage',
-                  message:
-                      'Sample covariance matrices can amplify estimation noise into extreme corner weights. Ledoit-Wolf shrinks sample covariances toward a constant-correlation target, lowering condition number κ(Σ) and stabilizing out-of-sample weights.',
+                  message: 'Sample covariance matrices can amplify estimation noise into extreme corner weights. Ledoit-Wolf shrinks sample covariances toward a constant-correlation target, lowering condition number κ(Σ) and stabilizing out-of-sample weights.',
                   size: 13,
                 ),
               ],
@@ -412,7 +445,10 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: CovarianceEstimator.values
                   .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
@@ -422,8 +458,14 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               },
             ),
             const SizedBox(height: 10),
-            const Text('Comparison Baseline',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+            const Text(
+              'Comparison Baseline',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
             const SizedBox(height: 4),
             DropdownButtonFormField<OptimizerBaseline>(
               isExpanded: true,
@@ -431,7 +473,10 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: OptimizerBaseline.values
                   .map((b) => DropdownMenuItem(value: b, child: Text(b.label)))
@@ -441,8 +486,14 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               },
             ),
             const SizedBox(height: 10),
-            const Text('Benchmark',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+            const Text(
+              'Benchmark',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
             const SizedBox(height: 4),
             DropdownButtonFormField<String>(
               isExpanded: true,
@@ -452,13 +503,21 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: benchPool
-                  .map((f) => DropdownMenuItem(
-                        value: f.ticker,
-                        child: Text('${f.ticker} — ${f.name}', overflow: TextOverflow.ellipsis),
-                      ))
+                  .map(
+                    (f) => DropdownMenuItem(
+                      value: f.ticker,
+                      child: Text(
+                        '${f.ticker} — ${f.name}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
                   .toList(),
               onChanged: (v) {
                 if (v != null) _ws.setBenchmarkTicker(v);
@@ -468,16 +527,28 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Robust Optimization (Resampled)',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+              title: const Text(
+                'Robust Optimization (Resampled)',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
               value: _robustOptimization,
               onChanged: (v) => setState(() => _robustOptimization = v),
             ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Show Regime Performance',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+              title: const Text(
+                'Show Regime Performance',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
               value: _showRegimePerformance,
               onChanged: (v) => setState(() => _showRegimePerformance = v),
             ),
@@ -531,7 +602,8 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                   min: 10.0,
                   max: 100.0,
                   divisions: 18,
-                  formatValue: (v) => v >= 100.0 ? 'Uncapped' : '${v.toStringAsFixed(0)}%',
+                  formatValue: (v) =>
+                      v >= 100.0 ? 'Uncapped' : '${v.toStringAsFixed(0)}%',
                 ),
                 ParameterSliderItem(
                   id: 'costBps',
@@ -564,7 +636,11 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                 tilePadding: EdgeInsets.zero,
                 title: const Text(
                   'Per-Asset Weight Bounds',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 children: activeFunds.map((f) {
                   final b = _boundsFor(f.ticker);
@@ -576,19 +652,36 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(f.ticker, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                            Text('${b.min.toStringAsFixed(0)}% – ${b.max.toStringAsFixed(0)}%',
-                                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                            Text(
+                              f.ticker,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${b.min.toStringAsFixed(0)}% – ${b.max.toStringAsFixed(0)}%',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
                           ],
                         ),
                         RangeSlider(
-                          values: RangeValues(b.min.clamp(0.0, 100.0), b.max.clamp(0.0, 100.0)),
+                          values: RangeValues(
+                            b.min.clamp(0.0, 100.0),
+                            b.max.clamp(0.0, 100.0),
+                          ),
                           min: 0.0,
                           max: 100.0,
                           divisions: 20,
                           onChanged: (rv) {
                             setState(() {
-                              _perAssetBounds[f.ticker] = (min: rv.start, max: rv.end);
+                              _perAssetBounds[f.ticker] = (
+                                min: rv.start,
+                                max: rv.end,
+                              );
                             });
                           },
                         ),
@@ -601,7 +694,11 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                 tilePadding: EdgeInsets.zero,
                 title: const Text(
                   'Asset Group / Sleeve Caps',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 children: [
                   for (final f in activeFunds)
@@ -611,26 +708,41 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                         children: [
                           SizedBox(
                             width: 54,
-                            child: Text(f.ticker,
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            child: Text(
+                              f.ticker,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                           Expanded(
                             child: DropdownButtonFormField<AssetGroup>(
                               isExpanded: true,
-                              initialValue: _assetGroups[f.ticker] ?? AssetGroup.other,
+                              initialValue:
+                                  _assetGroups[f.ticker] ?? AssetGroup.other,
                               dropdownColor: AppColors.surfaceElevated,
                               decoration: const InputDecoration(
                                 isDense: true,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 6,
+                                ),
                               ),
                               items: AssetGroup.values
-                                  .map((g) => DropdownMenuItem(
-                                        value: g,
-                                        child: Text(g.label, style: const TextStyle(fontSize: 12)),
-                                      ))
+                                  .map(
+                                    (g) => DropdownMenuItem(
+                                      value: g,
+                                      child: Text(
+                                        g.label,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ),
+                                  )
                                   .toList(),
                               onChanged: (g) {
-                                if (g != null) setState(() => _assetGroups[f.ticker] = g);
+                                if (g != null)
+                                  setState(() => _assetGroups[f.ticker] = g);
                               },
                             ),
                           ),
@@ -638,7 +750,11 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                       ),
                     ),
                   const SizedBox(height: 6),
-                  for (final grp in [AssetGroup.equities, AssetGroup.fixedIncome, AssetGroup.hedges])
+                  for (final grp in [
+                    AssetGroup.equities,
+                    AssetGroup.fixedIncome,
+                    AssetGroup.hedges,
+                  ])
                     (() {
                       final gb = _groupBoundsPct[grp] ?? (min: 0.0, max: 100.0);
                       return Column(
@@ -647,9 +763,20 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('${grp.label} Cap', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                              Text('${gb.min.toStringAsFixed(0)}% – ${gb.max.toStringAsFixed(0)}%',
-                                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                              Text(
+                                '${grp.label} Cap',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                '${gb.min.toStringAsFixed(0)}% – ${gb.max.toStringAsFixed(0)}%',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                             ],
                           ),
                           RangeSlider(
@@ -659,7 +786,10 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                             divisions: 20,
                             onChanged: (rv) {
                               setState(() {
-                                _groupBoundsPct[grp] = (min: rv.start, max: rv.end);
+                                _groupBoundsPct[grp] = (
+                                  min: rv.start,
+                                  max: rv.end,
+                                );
                               });
                             },
                           ),
@@ -683,7 +813,9 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                   )
                   .toList(),
               onSelectTicker: _ws.setFocusTicker,
-              onRemoveTicker: _ws.activeTickers.length > 2 ? _ws.removeActiveTicker : null,
+              onRemoveTicker: _ws.activeTickers.length > 2
+                  ? _ws.removeActiveTicker
+                  : null,
               bulkController: _bulkController,
               onLoadBulk: _applyBulkTickers,
               onBulkInputChanged: _onBulkInputChanged,
@@ -709,7 +841,8 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
         ScorecardMetric(
           title: 'Optimal Return',
           value: '${(opt.expectedReturn * 100).toStringAsFixed(2)}%',
-          subtitle: 'Baseline: ${(base.expectedReturn * 100).toStringAsFixed(2)}%',
+          subtitle:
+              'Baseline: ${(base.expectedReturn * 100).toStringAsFixed(2)}%',
           valueColor: opt.expectedReturn >= base.expectedReturn
               ? AppColors.positive
               : AppColors.accent,
@@ -724,18 +857,20 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
         ),
         ScorecardMetric(
           title: 'Sharpe / Sortino',
-          value: '${opt.sharpe.toStringAsFixed(2)} / ${opt.sortino.toStringAsFixed(2)}',
-          subtitle: 'Δ Sharpe vs. base: ${dSharpe >= 0 ? '+' : ''}${dSharpe.toStringAsFixed(2)}',
+          value:
+              '${opt.sharpe.toStringAsFixed(2)} / ${opt.sortino.toStringAsFixed(2)}',
+          subtitle:
+              'Δ Sharpe vs. base: ${dSharpe >= 0 ? '+' : ''}${dSharpe.toStringAsFixed(2)}',
           valueColor: dSharpe >= 0 ? AppColors.positive : AppColors.accent,
         ),
         ScorecardMetric(
           title: 'CVaR 95% · κ(Σ)',
-          value: '${(opt.cvar95 * 100).toStringAsFixed(1)}% · ${res.usedConditionNumber.toStringAsFixed(1)}',
+          value:
+              '${(opt.cvar95 * 100).toStringAsFixed(1)}% · ${res.usedConditionNumber.toStringAsFixed(1)}',
           subtitle: res.covEstimator == CovarianceEstimator.ledoitWolf
               ? 'Shrinkage δ=${(res.shrinkageIntensity * 100).toStringAsFixed(0)}% (raw κ=${res.sampleConditionNumber.toStringAsFixed(1)})'
               : 'Raw sample covariance',
-          infoText:
-              'CVaR 95% measures annualized expected loss in the worst 5% of months. Condition number κ(Σ) measures covariance matrix stability (lower is more stable).',
+          infoText: 'CVaR 95% measures annualized expected loss in the worst 5% of months. Condition number κ(Σ) measures covariance matrix stability (lower is more stable).',
         ),
       ],
     );
@@ -780,15 +915,14 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
         );
         final rCard = ChartCard(
           title: 'Optimal Risk Contribution (%)',
-          infoText:
-              'Share of total portfolio variance contributed by each asset. Compare against capital weights to spot hidden risk concentration.',
+          infoText: 'Share of total portfolio variance contributed by each asset. Compare against capital weights to spot hidden risk concentration.',
           child: AllocationDonutChart(slices: riskSlices),
         );
         final cardHeight = 365.0 + res.assetRows.length * 28.0;
         Widget minBox(Widget child) => ConstrainedBox(
-              constraints: BoxConstraints(minHeight: cardHeight),
-              child: child,
-            );
+          constraints: BoxConstraints(minHeight: cardHeight),
+          child: child,
+        );
         if (constraints.maxWidth >= 860) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -817,13 +951,15 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             ],
           );
         }
-        return Column(children: [
-          bCard,
-          const SizedBox(height: 12),
-          wCard,
-          const SizedBox(height: 12),
-          rCard,
-        ]);
+        return Column(
+          children: [
+            bCard,
+            const SizedBox(height: 12),
+            wCard,
+            const SizedBox(height: 12),
+            rCard,
+          ],
+        );
       },
     );
   }
@@ -833,22 +969,38 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
     final b = res.baselineMetrics;
     final m = res.benchmarkMetrics;
 
-    DataRow row(String metric, String bStr, String oStr, String mStr, double diff,
-        {bool lowerIsBetter = false}) {
+    DataRow row(
+      String metric,
+      String bStr,
+      String oStr,
+      String mStr,
+      double diff, {
+      bool lowerIsBetter = false,
+    }) {
       final good = lowerIsBetter ? diff < 0 : diff > 0;
       final col = diff.abs() < 1e-4
           ? AppColors.textSecondary
           : (good ? AppColors.positive : AppColors.negative);
-      return DataRow(cells: [
-        DataCell(Text(metric, style: const TextStyle(fontWeight: FontWeight.w600))),
-        DataCell(Text(bStr)),
-        DataCell(Text(oStr, style: TextStyle(fontWeight: FontWeight.w700, color: col))),
-        DataCell(Text(mStr)),
-      ]);
+      return DataRow(
+        cells: [
+          DataCell(
+            Text(metric, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          DataCell(Text(bStr)),
+          DataCell(
+            Text(
+              oStr,
+              style: TextStyle(fontWeight: FontWeight.w700, color: col),
+            ),
+          ),
+          DataCell(Text(mStr)),
+        ],
+      );
     }
 
     return AnalyticsTableCard(
-      title: 'Portfolio Performance (Provided vs. Optimal vs. ${res.benchmarkTicker})',
+      title:
+          'Portfolio Performance (Provided vs. Optimal vs. ${res.benchmarkTicker})',
       trailing: Wrap(
         spacing: 8,
         children: [
@@ -872,59 +1024,115 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
       ],
       rows: [
         row('Start Balance', '\$10,000', '\$10,000', '\$10,000', 0),
-        row('End Balance', '\$${b.endBalance.toStringAsFixed(0)}',
-            '\$${o.endBalance.toStringAsFixed(0)}', '\$${m.endBalance.toStringAsFixed(0)}',
-            o.endBalance - b.endBalance),
-        row('Annualized Return (CAGR)', '${(b.cagr * 100).toStringAsFixed(2)}%',
-            '${(o.cagr * 100).toStringAsFixed(2)}%', '${(m.cagr * 100).toStringAsFixed(2)}%',
-            o.cagr - b.cagr),
-        row('Annual Volatility', '${(b.volatility * 100).toStringAsFixed(2)}%',
-            '${(o.volatility * 100).toStringAsFixed(2)}%', '${(m.volatility * 100).toStringAsFixed(2)}%',
-            o.volatility - b.volatility, lowerIsBetter: true),
-        row('Best Year', '${(b.bestYear * 100).toStringAsFixed(2)}%',
-            '${(o.bestYear * 100).toStringAsFixed(2)}%', '${(m.bestYear * 100).toStringAsFixed(2)}%',
-            o.bestYear - b.bestYear),
-        row('Worst Year', '${(b.worstYear * 100).toStringAsFixed(2)}%',
-            '${(o.worstYear * 100).toStringAsFixed(2)}%', '${(m.worstYear * 100).toStringAsFixed(2)}%',
-            o.worstYear - b.worstYear),
-        row('Max Drawdown', '${(b.maxDrawdown * 100).toStringAsFixed(2)}%',
-            '${(o.maxDrawdown * 100).toStringAsFixed(2)}%', '${(m.maxDrawdown * 100).toStringAsFixed(2)}%',
-            o.maxDrawdown - b.maxDrawdown),
-        row('Sharpe Ratio', b.sharpe.toStringAsFixed(2), o.sharpe.toStringAsFixed(2),
-            m.sharpe.toStringAsFixed(2), o.sharpe - b.sharpe),
-        row('Sortino Ratio', b.sortino.toStringAsFixed(2), o.sortino.toStringAsFixed(2),
-            m.sortino.toStringAsFixed(2), o.sortino - b.sortino),
-        row('Tail Risk (CVaR 95%)', '${(b.cvar95 * 100).toStringAsFixed(1)}%',
-            '${(o.cvar95 * 100).toStringAsFixed(1)}%', '${(m.cvar95 * 100).toStringAsFixed(1)}%',
-            o.cvar95 - b.cvar95),
-        row('Benchmark Correlation', b.benchCorr.toStringAsFixed(2), o.benchCorr.toStringAsFixed(2),
-            '1.00', 0),
-        row('Effective Risk Bets (ENB)', b.effectiveBets.toStringAsFixed(2),
-            o.effectiveBets.toStringAsFixed(2), '1.00', o.effectiveBets - b.effectiveBets),
-        row('One-Way Turnover', '0.0%', '${res.oneWayTurnoverPct.toStringAsFixed(1)}%', '—', 0),
-        row('Net CAGR (${_costBps.toStringAsFixed(0)} bps)',
-            '${(b.cagr * 100).toStringAsFixed(2)}%',
-            '${(res.netCagr * 100).toStringAsFixed(2)}%',
-            '${(m.cagr * 100).toStringAsFixed(2)}%',
-            res.netCagr - b.cagr),
+        row(
+          'End Balance',
+          '\$${b.endBalance.toStringAsFixed(0)}',
+          '\$${o.endBalance.toStringAsFixed(0)}',
+          '\$${m.endBalance.toStringAsFixed(0)}',
+          o.endBalance - b.endBalance,
+        ),
+        row(
+          'Annualized Return (CAGR)',
+          '${(b.cagr * 100).toStringAsFixed(2)}%',
+          '${(o.cagr * 100).toStringAsFixed(2)}%',
+          '${(m.cagr * 100).toStringAsFixed(2)}%',
+          o.cagr - b.cagr,
+        ),
+        row(
+          'Annual Volatility',
+          '${(b.volatility * 100).toStringAsFixed(2)}%',
+          '${(o.volatility * 100).toStringAsFixed(2)}%',
+          '${(m.volatility * 100).toStringAsFixed(2)}%',
+          o.volatility - b.volatility,
+          lowerIsBetter: true,
+        ),
+        row(
+          'Best Year',
+          '${(b.bestYear * 100).toStringAsFixed(2)}%',
+          '${(o.bestYear * 100).toStringAsFixed(2)}%',
+          '${(m.bestYear * 100).toStringAsFixed(2)}%',
+          o.bestYear - b.bestYear,
+        ),
+        row(
+          'Worst Year',
+          '${(b.worstYear * 100).toStringAsFixed(2)}%',
+          '${(o.worstYear * 100).toStringAsFixed(2)}%',
+          '${(m.worstYear * 100).toStringAsFixed(2)}%',
+          o.worstYear - b.worstYear,
+        ),
+        row(
+          'Max Drawdown',
+          '${(b.maxDrawdown * 100).toStringAsFixed(2)}%',
+          '${(o.maxDrawdown * 100).toStringAsFixed(2)}%',
+          '${(m.maxDrawdown * 100).toStringAsFixed(2)}%',
+          o.maxDrawdown - b.maxDrawdown,
+        ),
+        row(
+          'Sharpe Ratio',
+          b.sharpe.toStringAsFixed(2),
+          o.sharpe.toStringAsFixed(2),
+          m.sharpe.toStringAsFixed(2),
+          o.sharpe - b.sharpe,
+        ),
+        row(
+          'Sortino Ratio',
+          b.sortino.toStringAsFixed(2),
+          o.sortino.toStringAsFixed(2),
+          m.sortino.toStringAsFixed(2),
+          o.sortino - b.sortino,
+        ),
+        row(
+          'Tail Risk (CVaR 95%)',
+          '${(b.cvar95 * 100).toStringAsFixed(1)}%',
+          '${(o.cvar95 * 100).toStringAsFixed(1)}%',
+          '${(m.cvar95 * 100).toStringAsFixed(1)}%',
+          o.cvar95 - b.cvar95,
+        ),
+        row(
+          'Benchmark Correlation',
+          b.benchCorr.toStringAsFixed(2),
+          o.benchCorr.toStringAsFixed(2),
+          '1.00',
+          0,
+        ),
+        row(
+          'Effective Risk Bets (ENB)',
+          b.effectiveBets.toStringAsFixed(2),
+          o.effectiveBets.toStringAsFixed(2),
+          '1.00',
+          o.effectiveBets - b.effectiveBets,
+        ),
+        row(
+          'One-Way Turnover',
+          '0.0%',
+          '${res.oneWayTurnoverPct.toStringAsFixed(1)}%',
+          '—',
+          0,
+        ),
+        row(
+          'Net CAGR (${_costBps.toStringAsFixed(0)} bps)',
+          '${(b.cagr * 100).toStringAsFixed(2)}%',
+          '${(res.netCagr * 100).toStringAsFixed(2)}%',
+          '${(m.cagr * 100).toStringAsFixed(2)}%',
+          res.netCagr - b.cagr,
+        ),
       ],
     );
   }
 
   Widget _buildAllMandatesTable(PortfolioOptimizationResult res) {
     String shortLabel(OptimizationGoal g) => switch (g) {
-          OptimizationGoal.maxSharpe => 'Max Sharpe',
-          OptimizationGoal.minVol => 'Min Variance',
-          OptimizationGoal.riskParity => 'Risk Parity (ERC)',
-          OptimizationGoal.hrp => 'HRP',
-          OptimizationGoal.minCvar => 'Min CVaR 95%',
-          OptimizationGoal.maxKelly => 'Max Kelly',
-          _ => g.label,
-        };
+      OptimizationGoal.maxSharpe => 'Max Sharpe',
+      OptimizationGoal.minVol => 'Min Variance',
+      OptimizationGoal.riskParity => 'Risk Parity (ERC)',
+      OptimizationGoal.hrp => 'HRP',
+      OptimizationGoal.minCvar => 'Min CVaR 95%',
+      OptimizationGoal.maxKelly => 'Max Kelly',
+      _ => g.label,
+    };
     return AnalyticsTableCard(
       title: 'All-Mandate Comparison Matrix (Solve All)',
-      infoText:
-          'Solves 6 institutional mandates simultaneously on your active basket & constraints. Click "Use" to switch the active studio mandate.',
+      infoText: 'Solves 6 institutional mandates simultaneously on your active basket & constraints. Click "Use" to switch the active studio mandate.',
       columns: const [
         DataColumn(label: Text('Mandate')),
         DataColumn(label: Text('CAGR'), numeric: true),
@@ -939,33 +1147,55 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
       ],
       rows: res.mandateComparison.map((m) {
         final active = m.goal == _goal;
-        return DataRow(cells: [
-          DataCell(Text(
-            shortLabel(m.goal),
-            style: TextStyle(
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? AppColors.accent : AppColors.textPrimary,
+        return DataRow(
+          cells: [
+            DataCell(
+              Text(
+                shortLabel(m.goal),
+                style: TextStyle(
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: active ? AppColors.accent : AppColors.textPrimary,
+                ),
+              ),
             ),
-          )),
-          DataCell(Text('${(m.cagr * 100).toStringAsFixed(2)}%')),
-          DataCell(Text('${(m.volatility * 100).toStringAsFixed(2)}%')),
-          DataCell(Text(m.sharpe.toStringAsFixed(2),
-              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.positive))),
-          DataCell(Text(m.sortino.toStringAsFixed(2))),
-          DataCell(Text('${(m.maxDrawdown * 100).toStringAsFixed(1)}%',
-              style: const TextStyle(color: AppColors.negative))),
-          DataCell(Text('${(m.cvar95 * 100).toStringAsFixed(1)}%')),
-          DataCell(Text(m.effectiveBets.toStringAsFixed(2))),
-          DataCell(Text('${m.oneWayTurnoverPct.toStringAsFixed(1)}%')),
-          DataCell(
-            active
-                ? const Text('Active', style: TextStyle(fontSize: 12, color: AppColors.accent, fontWeight: FontWeight.w700))
-                : TextButton(
-                    onPressed: () => setState(() => _goal = m.goal),
-                    child: const Text('Use'),
-                  ),
-          ),
-        ]);
+            DataCell(Text('${(m.cagr * 100).toStringAsFixed(2)}%')),
+            DataCell(Text('${(m.volatility * 100).toStringAsFixed(2)}%')),
+            DataCell(
+              Text(
+                m.sharpe.toStringAsFixed(2),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.positive,
+                ),
+              ),
+            ),
+            DataCell(Text(m.sortino.toStringAsFixed(2))),
+            DataCell(
+              Text(
+                '${(m.maxDrawdown * 100).toStringAsFixed(1)}%',
+                style: const TextStyle(color: AppColors.negative),
+              ),
+            ),
+            DataCell(Text('${(m.cvar95 * 100).toStringAsFixed(1)}%')),
+            DataCell(Text(m.effectiveBets.toStringAsFixed(2))),
+            DataCell(Text('${m.oneWayTurnoverPct.toStringAsFixed(1)}%')),
+            DataCell(
+              active
+                  ? const Text(
+                      'Active',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    )
+                  : TextButton(
+                      onPressed: () => setState(() => _goal = m.goal),
+                      child: const Text('Use'),
+                    ),
+            ),
+          ],
+        );
       }).toList(),
     );
   }
@@ -973,14 +1203,16 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
   Widget _buildWalkForwardSection(PortfolioOptimizationResult res) {
     final oos = res.walkForwardOos!;
     return ChartCard(
-      title: 'Out-of-Sample Walk-Forward Validation (${oos.rebalanceCount} Annual Rebalances)',
+      title:
+          'Out-of-Sample Walk-Forward Validation (${oos.rebalanceCount} Annual Rebalances)',
       infoText:
           'Re-solves the active mandate every 12M using ONLY trailing history available at that rebalance date (no look-ahead bias). OOS CAGR: ${(oos.oosCagr * 100).toStringAsFixed(2)}%, Vol: ${(oos.oosVol * 100).toStringAsFixed(2)}%, Sharpe: ${oos.oosSharpe.toStringAsFixed(2)}, Max DD: ${(oos.oosMaxDd * 100).toStringAsFixed(1)}%.',
       child: MultiSeriesLineChart(
         unitSuffix: '',
         series: [
           OverlayLineSeries(
-            label: 'Walk-Forward OOS (Sharpe ${oos.oosSharpe.toStringAsFixed(2)})',
+            label:
+                'Walk-Forward OOS (Sharpe ${oos.oosSharpe.toStringAsFixed(2)})',
             color: AppColors.positive,
             dates: oos.dates,
             values: oos.oosGrowth,
@@ -1014,8 +1246,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
 
     return AnalyticsTableCard(
       title: 'FF6 Factor Exposure Check (Provided vs. Optimal)',
-      infoText:
-          'Regresses both portfolios against the 6-Factor model to reveal whether optimization reduced market beta or shifted style tilts.',
+      infoText: 'Regresses both portfolios against the 6-Factor model to reveal whether optimization reduced market beta or shifted style tilts.',
       columns: const [
         DataColumn(label: Text('Factor / Metric')),
         DataColumn(label: Text('Provided'), numeric: true),
@@ -1023,44 +1254,83 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
         DataColumn(label: Text('Tilt Δ'), numeric: true),
       ],
       rows: [
-        DataRow(cells: [
-          const DataCell(Text('Annualized Alpha', style: TextStyle(fontWeight: FontWeight.w600))),
-          DataCell(Text('${(prov.alpha.annualized * 100).toStringAsFixed(2)}%')),
-          DataCell(Text('${(opt.alpha.annualized * 100).toStringAsFixed(2)}%',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: opt.alpha.annualized >= prov.alpha.annualized
-                    ? AppColors.positive
-                    : AppColors.negative,
-              ))),
-          DataCell(Text(
-              '${((opt.alpha.annualized - prov.alpha.annualized) * 100).toStringAsFixed(2)}%')),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('R-Squared', style: TextStyle(fontWeight: FontWeight.w600))),
-          DataCell(Text('${(prov.rSquared * 100).toStringAsFixed(1)}%')),
-          DataCell(Text('${(opt.rSquared * 100).toStringAsFixed(1)}%')),
-          DataCell(Text('${((opt.rSquared - prov.rSquared) * 100).toStringAsFixed(1)}%')),
-        ]),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Annualized Alpha',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text('${(prov.alpha.annualized * 100).toStringAsFixed(2)}%'),
+            ),
+            DataCell(
+              Text(
+                '${(opt.alpha.annualized * 100).toStringAsFixed(2)}%',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: opt.alpha.annualized >= prov.alpha.annualized
+                      ? AppColors.positive
+                      : AppColors.negative,
+                ),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${((opt.alpha.annualized - prov.alpha.annualized) * 100).toStringAsFixed(2)}%',
+              ),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text('R-Squared', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            DataCell(Text('${(prov.rSquared * 100).toStringAsFixed(1)}%')),
+            DataCell(Text('${(opt.rSquared * 100).toStringAsFixed(1)}%')),
+            DataCell(
+              Text(
+                '${((opt.rSquared - prov.rSquared) * 100).toStringAsFixed(1)}%',
+              ),
+            ),
+          ],
+        ),
         for (final k in keys)
           (() {
             final pb = betaOf(prov, k) ?? 0.0;
             final ob = betaOf(opt, k) ?? 0.0;
             final d = ob - pb;
-            return DataRow(cells: [
-              DataCell(Text(labels[k] ?? k, style: const TextStyle(fontWeight: FontWeight.w600))),
-              DataCell(Text(pb.toStringAsFixed(2))),
-              DataCell(Text(ob.toStringAsFixed(2),
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent))),
-              DataCell(Text('${d >= 0 ? '+' : ''}${d.toStringAsFixed(2)}')),
-            ]);
+            return DataRow(
+              cells: [
+                DataCell(
+                  Text(
+                    labels[k] ?? k,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                DataCell(Text(pb.toStringAsFixed(2))),
+                DataCell(
+                  Text(
+                    ob.toStringAsFixed(2),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                ),
+                DataCell(Text('${d >= 0 ? '+' : ''}${d.toStringAsFixed(2)}')),
+              ],
+            );
           })(),
       ],
     );
   }
 
   Widget _buildTrailingReturnsTable(PortfolioOptimizationResult res) {
-    String pct(double? v) => v == null ? '—' : '${(v * 100).toStringAsFixed(2)}%';
+    String pct(double? v) =>
+        v == null ? '—' : '${(v * 100).toStringAsFixed(2)}%';
     final b = res.baselineMetrics;
     final o = res.optimalMetrics;
     final m = res.benchmarkMetrics;
@@ -1075,28 +1345,61 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
         DataColumn(label: Text('Full Sample'), numeric: true),
       ],
       rows: [
-        DataRow(cells: [
-          DataCell(Text('Provided (${res.baseline.label})')),
-          DataCell(Text(pct(b.trailing1Y))),
-          DataCell(Text(pct(b.trailing3Y))),
-          DataCell(Text(pct(b.trailing5Y))),
-          DataCell(Text(pct(b.cagr))),
-        ]),
-        DataRow(cells: [
-          DataCell(Text('Optimal (${res.goal.label})',
-              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.positive))),
-          DataCell(Text(pct(o.trailing1Y), style: const TextStyle(fontWeight: FontWeight.w700))),
-          DataCell(Text(pct(o.trailing3Y), style: const TextStyle(fontWeight: FontWeight.w700))),
-          DataCell(Text(pct(o.trailing5Y), style: const TextStyle(fontWeight: FontWeight.w700))),
-          DataCell(Text(pct(o.cagr), style: const TextStyle(fontWeight: FontWeight.w700))),
-        ]),
-        DataRow(cells: [
-          DataCell(Text(res.benchmarkTicker)),
-          DataCell(Text(pct(m.trailing1Y))),
-          DataCell(Text(pct(m.trailing3Y))),
-          DataCell(Text(pct(m.trailing5Y))),
-          DataCell(Text(pct(m.cagr))),
-        ]),
+        DataRow(
+          cells: [
+            DataCell(Text('Provided (${res.baseline.label})')),
+            DataCell(Text(pct(b.trailing1Y))),
+            DataCell(Text(pct(b.trailing3Y))),
+            DataCell(Text(pct(b.trailing5Y))),
+            DataCell(Text(pct(b.cagr))),
+          ],
+        ),
+        DataRow(
+          cells: [
+            DataCell(
+              Text(
+                'Optimal (${res.goal.label})',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.positive,
+                ),
+              ),
+            ),
+            DataCell(
+              Text(
+                pct(o.trailing1Y),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            DataCell(
+              Text(
+                pct(o.trailing3Y),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            DataCell(
+              Text(
+                pct(o.trailing5Y),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            DataCell(
+              Text(
+                pct(o.cagr),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            DataCell(Text(res.benchmarkTicker)),
+            DataCell(Text(pct(m.trailing1Y))),
+            DataCell(Text(pct(m.trailing3Y))),
+            DataCell(Text(pct(m.trailing5Y))),
+            DataCell(Text(pct(m.cagr))),
+          ],
+        ),
       ],
     );
   }
@@ -1118,25 +1421,45 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
       ],
       rows: res.assetRows.map((r) {
         final shift = (r.optimalWeight - r.baselineWeight) * 100.0;
-        return DataRow(cells: [
-          DataCell(Text(r.ticker, style: const TextStyle(fontWeight: FontWeight.w700))),
-          DataCell(Text('${(r.baselineWeight * 100).toStringAsFixed(1)}%')),
-          DataCell(Text('${(r.optimalWeight * 100).toStringAsFixed(1)}%',
-              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent))),
-          DataCell(Text(
-            '${shift >= 0 ? '+' : ''}${shift.toStringAsFixed(1)}%',
-            style: TextStyle(
-              color: shift.abs() < 0.2
-                  ? AppColors.textSecondary
-                  : (shift > 0 ? AppColors.positive : AppColors.negative),
+        return DataRow(
+          cells: [
+            DataCell(
+              Text(
+                r.ticker,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
-          )),
-          DataCell(Text('${(r.optimalReturnContrib * 100).toStringAsFixed(1)}%')),
-          DataCell(Text('${(r.optimalRiskContrib * 100).toStringAsFixed(1)}%')),
-          DataCell(Text('${(r.expectedReturn * 100).toStringAsFixed(2)}%')),
-          DataCell(Text('${(r.standaloneVol * 100).toStringAsFixed(2)}%')),
-          DataCell(Text(r.standaloneSharpe.toStringAsFixed(2))),
-        ]);
+            DataCell(Text('${(r.baselineWeight * 100).toStringAsFixed(1)}%')),
+            DataCell(
+              Text(
+                '${(r.optimalWeight * 100).toStringAsFixed(1)}%',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accent,
+                ),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${shift >= 0 ? '+' : ''}${shift.toStringAsFixed(1)}%',
+                style: TextStyle(
+                  color: shift.abs() < 0.2
+                      ? AppColors.textSecondary
+                      : (shift > 0 ? AppColors.positive : AppColors.negative),
+                ),
+              ),
+            ),
+            DataCell(
+              Text('${(r.optimalReturnContrib * 100).toStringAsFixed(1)}%'),
+            ),
+            DataCell(
+              Text('${(r.optimalRiskContrib * 100).toStringAsFixed(1)}%'),
+            ),
+            DataCell(Text('${(r.expectedReturn * 100).toStringAsFixed(2)}%')),
+            DataCell(Text('${(r.standaloneVol * 100).toStringAsFixed(2)}%')),
+            DataCell(Text(r.standaloneSharpe.toStringAsFixed(2))),
+          ],
+        );
       }).toList(),
     );
   }
@@ -1154,7 +1477,8 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
       children: [
         ChartCard(
           title: 'Portfolio Growth (\$10,000 Initial)',
-          infoText: 'Tracks cumulative growth of Optimal vs. Provided vs. Benchmark.',
+          infoText:
+              'Tracks cumulative growth of Optimal vs. Provided vs. Benchmark.',
           child: MultiSeriesLineChart(
             unitSuffix: '',
             series: [
@@ -1237,7 +1561,10 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
         const SizedBox(height: 14),
         ChartCard(
           title: 'Portfolio Transition Map (Weight Shift Along Frontier)',
-          child: FrontierTransitionChart(tickers: res.tickers, frontier: res.frontier),
+          child: FrontierTransitionChart(
+            tickers: res.tickers,
+            frontier: res.frontier,
+          ),
         ),
       ],
     );
@@ -1258,8 +1585,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
     String pct(double v) => '${(v * 100).toStringAsFixed(2)}%';
     return AnalyticsTableCard(
       title: 'Market Regime Performance (Annualized)',
-      infoText:
-          'Compares annualized return across Bull, Bear, Low-Volatility, and High-Volatility months.',
+      infoText: 'Compares annualized return across Bull, Bear, Low-Volatility, and High-Volatility months.',
       columns: [
         const DataColumn(label: Text('Market Regime')),
         const DataColumn(label: Text('Months'), numeric: true),
@@ -1269,19 +1595,28 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
       ],
       rows: res.regimeRows.map((r) {
         final better = r.optimalCagr >= r.providedCagr;
-        return DataRow(cells: [
-          DataCell(Text(r.regime, style: const TextStyle(fontWeight: FontWeight.w600))),
-          DataCell(Text('${r.months}')),
-          DataCell(Text(pct(r.providedCagr))),
-          DataCell(Text(
-            pct(r.optimalCagr),
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: better ? AppColors.positive : AppColors.accent,
+        return DataRow(
+          cells: [
+            DataCell(
+              Text(
+                r.regime,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
-          )),
-          DataCell(Text(pct(r.benchmarkCagr))),
-        ]);
+            DataCell(Text('${r.months}')),
+            DataCell(Text(pct(r.providedCagr))),
+            DataCell(
+              Text(
+                pct(r.optimalCagr),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: better ? AppColors.positive : AppColors.accent,
+                ),
+              ),
+            ),
+            DataCell(Text(pct(r.benchmarkCagr))),
+          ],
+        );
       }).toList(),
     );
   }
@@ -1321,14 +1656,25 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               DataColumn(label: Text('Length (M)'), numeric: true),
             ],
             rows: res.optimalTopDrawdowns
-                .map((d) => DataRow(cells: [
+                .map(
+                  (d) => DataRow(
+                    cells: [
                       DataCell(Text(d.start)),
                       DataCell(Text(d.trough)),
                       DataCell(Text(d.recovery)),
-                      DataCell(Text('${d.depthPct.toStringAsFixed(2)}%',
-                          style: const TextStyle(color: AppColors.negative, fontWeight: FontWeight.w600))),
+                      DataCell(
+                        Text(
+                          '${d.depthPct.toStringAsFixed(2)}%',
+                          style: const TextStyle(
+                            color: AppColors.negative,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                       DataCell(Text('${d.lengthMonths}')),
-                    ]))
+                    ],
+                  ),
+                )
                 .toList(),
           ),
         ],

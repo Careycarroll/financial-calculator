@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/factor_engine.dart';
 import '../theme/app_theme.dart';
 import 'chart_interaction.dart';
@@ -13,7 +15,10 @@ class FactorLoadingsChart extends StatelessWidget {
   Widget build(BuildContext context) {
     if (loadings.isEmpty) {
       return const Center(
-        child: Text('No factor loadings', style: TextStyle(color: AppColors.textSecondary)),
+        child: Text(
+          'No factor loadings',
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
       );
     }
 
@@ -32,9 +37,21 @@ class FactorLoadingsChart extends StatelessWidget {
           anchor: pos,
           title: '${l.symbol} — ${l.name}',
           rows: [
-            (label: 'Beta (β)', value: '${l.beta.toStringAsFixed(3)}${l.stars}', color: colorFromHex(l.colorHex)),
-            (label: 't-Stat', value: l.tStat.toStringAsFixed(2), color: AppColors.textSecondary),
-            (label: 'p-Value', value: l.pVal.toStringAsFixed(4), color: AppColors.textSecondary),
+            (
+              label: 'Beta (β)',
+              value: '${l.beta.toStringAsFixed(3)}${l.stars}',
+              color: colorFromHex(l.colorHex),
+            ),
+            (
+              label: 't-Stat',
+              value: l.tStat.toStringAsFixed(2),
+              color: AppColors.textSecondary,
+            ),
+            (
+              label: 'p-Value',
+              value: l.pVal.toStringAsFixed(4),
+              color: AppColors.textSecondary,
+            ),
           ],
         );
       },
@@ -69,7 +86,8 @@ class _FactorLoadingsPainter extends CustomPainter {
     final rangeMax = absMax;
     final totalSpan = rangeMax - rangeMin;
 
-    double xFor(double v) => leftPad + ((v - rangeMin) / totalSpan) * chartWidth;
+    double xFor(double v) =>
+        leftPad + ((v - rangeMin) / totalSpan) * chartWidth;
     final zeroX = xFor(0.0);
 
     // Vertical X-axis ticks (5 ticks)
@@ -79,7 +97,11 @@ class _FactorLoadingsPainter extends CustomPainter {
     for (int i = 0; i < 5; i++) {
       final v = rangeMin + totalSpan * (i / 4);
       final x = xFor(v);
-      canvas.drawLine(Offset(x, topPad), Offset(x, topPad + chartHeight), gridPaint);
+      canvas.drawLine(
+        Offset(x, topPad),
+        Offset(x, topPad + chartHeight),
+        gridPaint,
+      );
       final tp = TextPainter(
         text: TextSpan(
           text: v.toStringAsFixed(1),
@@ -119,7 +141,10 @@ class _FactorLoadingsPainter extends CustomPainter {
       )..layout(maxWidth: leftPad - 8);
       labelPainter.paint(
         canvas,
-        Offset(leftPad - labelPainter.width - 10, centerY - labelPainter.height / 2),
+        Offset(
+          leftPad - labelPainter.width - 10,
+          centerY - labelPainter.height / 2,
+        ),
       );
 
       final endX = xFor(l.beta);
@@ -134,7 +159,8 @@ class _FactorLoadingsPainter extends CustomPainter {
         Paint()..color = colorFromHex(l.colorHex),
       );
 
-      final valText = '${l.beta >= 0 ? '+' : ''}${l.beta.toStringAsFixed(2)}${l.stars}';
+      final valText =
+          '${l.beta >= 0 ? '+' : ''}${l.beta.toStringAsFixed(2)}${l.stars}';
       final valPainter = TextPainter(
         text: TextSpan(
           text: valText,
@@ -186,13 +212,17 @@ class RollingLoadingsChart extends StatelessWidget {
           spacing: 14,
           runSpacing: 6,
           children: factorMeta.map((f) {
-            return _SimpleLegend(color: colorFromHex(f.colorHex), label: f.symbol);
+            return _SimpleLegend(
+              color: colorFromHex(f.colorHex),
+              label: f.symbol,
+            );
           }).toList(),
         ),
         const SizedBox(height: 12),
         InteractiveChartFrame(
           height: 220,
-          painterBuilder: (hoverPos) => _RollingLoadingsPainter(points, factorMeta, hoverPos),
+          painterBuilder: (hoverPos) =>
+              _RollingLoadingsPainter(points, factorMeta, hoverPos),
           hitTest: (pos, size) {
             const leftPad = 48.0;
             const rightPad = 16.0;
@@ -312,9 +342,16 @@ class _SimpleLegend extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
       ],
     );
   }
@@ -384,7 +421,8 @@ class ResidualsTimeSeriesChart extends StatelessWidget {
     if (residuals.length < 2) return const SizedBox(height: 160);
     return InteractiveChartFrame(
       height: 190,
-      painterBuilder: (hoverPos) => _ResidualsPainter(dates, residuals, hoverPos),
+      painterBuilder: (hoverPos) =>
+          _ResidualsPainter(dates, residuals, hoverPos),
       hitTest: (pos, size) {
         const leftPad = 52.0;
         const rightPad = 16.0;
@@ -457,7 +495,12 @@ class _ResidualsPainter extends CustomPainter {
           ? AppColors.positive.withValues(alpha: 0.85)
           : AppColors.negative.withValues(alpha: 0.85);
       canvas.drawRect(
-        Rect.fromLTRB(x - barW / 2, math.min(zeroY, y), x + barW / 2, math.max(zeroY, y)),
+        Rect.fromLTRB(
+          x - barW / 2,
+          math.min(zeroY, y),
+          x + barW / 2,
+          math.max(zeroY, y),
+        ),
         Paint()..color = color,
       );
     }
@@ -488,8 +531,10 @@ class RollingAlphaR2Chart extends StatelessWidget {
       return const SizedBox(
         height: 180,
         child: Center(
-          child: Text('Insufficient history for rolling window.',
-              style: TextStyle(color: AppColors.textSecondary)),
+          child: Text(
+            'Insufficient history for rolling window.',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
       );
     }
@@ -499,14 +544,18 @@ class RollingAlphaR2Chart extends StatelessWidget {
         const Wrap(
           spacing: 16,
           children: [
-            _SimpleLegend(color: AppColors.accent, label: 'Rolling Alpha (%/yr)'),
+            _SimpleLegend(
+              color: AppColors.accent,
+              label: 'Rolling Alpha (%/yr)',
+            ),
             _SimpleLegend(color: AppColors.positive, label: 'Rolling R² (%)'),
           ],
         ),
         const SizedBox(height: 12),
         InteractiveChartFrame(
           height: 200,
-          painterBuilder: (hoverPos) => _RollingAlphaR2Painter(points, hoverPos),
+          painterBuilder: (hoverPos) =>
+              _RollingAlphaR2Painter(points, hoverPos),
           hitTest: (pos, size) {
             const leftPad = 48.0;
             const rightPad = 46.0;
@@ -654,7 +703,8 @@ class ActualVsPredictedChart extends StatelessWidget {
     if (actualExcess.length < 3) return const SizedBox(height: 200);
     return InteractiveChartFrame(
       height: 240,
-      painterBuilder: (hoverPos) => _ActualVsPredictedPainter(actualExcess, fitted, hoverPos),
+      painterBuilder: (hoverPos) =>
+          _ActualVsPredictedPainter(actualExcess, fitted, hoverPos),
       hitTest: (pos, size) {
         const leftPad = 48.0;
         const rightPad = 16.0;
@@ -670,8 +720,10 @@ class ActualVsPredictedChart extends StatelessWidget {
         }
         absMax *= 1.1;
 
-        double xFor(double pct) => leftPad + ((pct + absMax) / (2 * absMax)) * w;
-        double yFor(double pct) => topPad + h - ((pct + absMax) / (2 * absMax)) * h;
+        double xFor(double pct) =>
+            leftPad + ((pct + absMax) / (2 * absMax)) * w;
+        double yFor(double pct) =>
+            topPad + h - ((pct + absMax) / (2 * absMax)) * h;
 
         int? bestIdx;
         double bestDist = 18.0;
@@ -801,19 +853,27 @@ const overlayPalette = [
 ];
 
 /// Multi-fund overlay line chart with 5-tick axes and hover tooltips.
-String _formatCompactOverlayValue(double v, String suffix, {bool axis = false}) {
+String _formatCompactOverlayValue(
+  double v,
+  String suffix, {
+  bool axis = false,
+  String prefix = '',
+}) {
   if (suffix.isEmpty) {
     final av = v.abs();
-    if (av >= 1e9) return '${(v / 1e9).toStringAsFixed(2)}B';
-    if (av >= 1e6) return '${(v / 1e6).toStringAsFixed(2)}M';
-    if (av >= 1e4) return '${(v / 1e3).toStringAsFixed(1)}k';
-    if (av >= 1000) return '${(v / 1e3).toStringAsFixed(2)}k';
+    final sign = v < 0 ? '-' : '';
+    if (av >= 1e9) return '$sign$prefix${(av / 1e9).toStringAsFixed(2)}B';
+    if (av >= 1e6) return '$sign$prefix${(av / 1e6).toStringAsFixed(2)}M';
+    if (av >= 1e4) return '$sign$prefix${(av / 1e3).toStringAsFixed(1)}k';
+    if (av >= 1000) return '$sign$prefix${(av / 1e3).toStringAsFixed(2)}k';
+    return '$sign$prefix${av.toStringAsFixed(axis ? 0 : 2)}';
   }
   return '${v.toStringAsFixed(axis ? 1 : 2)}$suffix';
 }
 
 class MultiSeriesLineChart extends StatelessWidget {
   final List<OverlayLineSeries> series;
+  final String unitPrefix;
   final String unitSuffix;
   final bool sortDates;
   final double height;
@@ -821,6 +881,7 @@ class MultiSeriesLineChart extends StatelessWidget {
   const MultiSeriesLineChart({
     super.key,
     required this.series,
+    this.unitPrefix = '',
     this.unitSuffix = '%',
     this.sortDates = true,
     this.height = 300,
@@ -833,8 +894,10 @@ class MultiSeriesLineChart extends StatelessWidget {
       return const SizedBox(
         height: 180,
         child: Center(
-          child: Text('Insufficient history for overlay.',
-              style: TextStyle(color: AppColors.textSecondary)),
+          child: Text(
+            'Insufficient history for overlay.',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
       );
     }
@@ -863,13 +926,20 @@ class MultiSeriesLineChart extends StatelessWidget {
         const SizedBox(height: 12),
         InteractiveChartFrame(
           height: height,
-          painterBuilder: (hoverPos) =>
-              _MultiSeriesPainter(valid, allDates, unitSuffix, hoverPos),
+          painterBuilder: (hoverPos) => _MultiSeriesPainter(
+            valid,
+            allDates,
+            unitPrefix,
+            unitSuffix,
+            hoverPos,
+          ),
           hitTest: (pos, size) {
             const leftPad = 56.0;
             const rightPad = 16.0;
             final w = math.max(10.0, size.width - leftPad - rightPad);
-            if (allDates.length < 2 || pos.dx < leftPad || pos.dx > leftPad + w) {
+            if (allDates.length < 2 ||
+                pos.dx < leftPad ||
+                pos.dx > leftPad + w) {
               return null;
             }
             final idx = (((pos.dx - leftPad) / w) * (allDates.length - 1))
@@ -892,7 +962,11 @@ class MultiSeriesLineChart extends StatelessWidget {
                 for (final e in entries)
                   (
                     label: e.label,
-                    value: _formatCompactOverlayValue(e.numVal, unitSuffix),
+                    value: _formatCompactOverlayValue(
+                      e.numVal,
+                      unitSuffix,
+                      prefix: unitPrefix,
+                    ),
                     color: e.color,
                   ),
               ],
@@ -907,10 +981,17 @@ class MultiSeriesLineChart extends StatelessWidget {
 class _MultiSeriesPainter extends CustomPainter {
   final List<OverlayLineSeries> series;
   final List<String> allDates;
+  final String unitPrefix;
   final String unitSuffix;
   final Offset? hoverPos;
 
-  _MultiSeriesPainter(this.series, this.allDates, this.unitSuffix, this.hoverPos);
+  _MultiSeriesPainter(
+    this.series,
+    this.allDates,
+    this.unitPrefix,
+    this.unitSuffix,
+    this.hoverPos,
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -922,7 +1003,9 @@ class _MultiSeriesPainter extends CustomPainter {
     final w = math.max(10.0, size.width - leftPad - rightPad);
     final h = math.max(10.0, size.height - topPad - bottomPad);
 
-    final dateToIdx = {for (int i = 0; i < allDates.length; i++) allDates[i]: i};
+    final dateToIdx = {
+      for (int i = 0; i < allDates.length; i++) allDates[i]: i,
+    };
 
     double minY = series.first.values.first;
     double maxY = series.first.values.first;
@@ -932,8 +1015,9 @@ class _MultiSeriesPainter extends CustomPainter {
         maxY = math.max(maxY, v);
       }
     }
+    final rawMinY = minY;
     final pad = math.max(0.5, (maxY - minY) * 0.10);
-    minY -= pad;
+    minY = rawMinY >= 0 ? math.max(0.0, minY - pad) : minY - pad;
     maxY += pad;
 
     double xForDate(String d) =>
@@ -949,7 +1033,12 @@ class _MultiSeriesPainter extends CustomPainter {
       chartH: h,
       minY: minY,
       maxY: maxY,
-      formatY: (v) => _formatCompactOverlayValue(v, unitSuffix, axis: true),
+      formatY: (v) => _formatCompactOverlayValue(
+        v,
+        unitSuffix,
+        axis: true,
+        prefix: unitPrefix,
+      ),
       xLabels: allDates,
     );
 
@@ -1012,14 +1101,19 @@ class GroupedExposureChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (factors.isEmpty || funds.isEmpty) return const SizedBox(height: 160);
-    final height = math.max(180.0, factors.length * (funds.length * 14.0 + 22.0) + 28.0);
+    final height = math.max(
+      180.0,
+      factors.length * (funds.length * 14.0 + 22.0) + 28.0,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
           spacing: 14,
           runSpacing: 6,
-          children: funds.map((f) => _SimpleLegend(color: f.color, label: f.ticker)).toList(),
+          children: funds
+              .map((f) => _SimpleLegend(color: f.color, label: f.ticker))
+              .toList(),
         ),
         const SizedBox(height: 10),
         InteractiveChartFrame(
@@ -1039,7 +1133,9 @@ class GroupedExposureChart extends StatelessWidget {
                 for (final f in funds)
                   (
                     label: f.ticker,
-                    value: (f.betasByFactorKey[fac.key] ?? 0.0).toStringAsFixed(3),
+                    value: (f.betasByFactorKey[fac.key] ?? 0.0).toStringAsFixed(
+                      3,
+                    ),
                     color: f.color,
                   ),
               ],
@@ -1116,11 +1212,18 @@ class _GroupedExposurePainter extends CustomPainter {
       final lbl = TextPainter(
         text: TextSpan(
           text: fac.symbol,
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      lbl.paint(canvas, Offset(leftPad - lbl.width - 10, gTop + groupH / 2 - lbl.height / 2));
+      lbl.paint(
+        canvas,
+        Offset(leftPad - lbl.width - 10, gTop + groupH / 2 - lbl.height / 2),
+      );
 
       for (int i = 0; i < funds.length; i++) {
         final v = funds[i].betasByFactorKey[fac.key] ?? 0.0;
@@ -1128,7 +1231,12 @@ class _GroupedExposurePainter extends CustomPainter {
         final endX = xFor(v);
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromLTRB(math.min(zeroX, endX), y, math.max(zeroX, endX), y + barH),
+            Rect.fromLTRB(
+              math.min(zeroX, endX),
+              y,
+              math.max(zeroX, endX),
+              y + barH,
+            ),
             const Radius.circular(3),
           ),
           Paint()..color = funds[i].color,

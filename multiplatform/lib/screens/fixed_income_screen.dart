@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/fixed_income_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/export_menu_button.dart';
@@ -129,8 +131,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             const SizedBox(height: 12),
             ParameterSliderGroup(
               title: 'Bond Terms',
-              infoText:
-                  'Adjust Face Value, Coupon Rate, Yield to Maturity, and Maturity to price the bond and recompute Duration, Convexity, and Key Rate Durations.',
+              infoText: 'Adjust Face Value, Coupon Rate, Yield to Maturity, and Maturity to price the bond and recompute Duration, Convexity, and Key Rate Durations.',
               items: [
                 ParameterSliderItem(
                   id: 'face',
@@ -191,7 +192,11 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
               children: [
                 const Text(
                   'Coupon Frequency',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(width: 5),
                 const InfoBubbleIcon(
@@ -208,7 +213,10 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: CouponFrequency.values
                   .map((f) => DropdownMenuItem(value: f, child: Text(f.label)))
@@ -222,7 +230,11 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
               children: [
                 const Text(
                   'Yield Curve Regime',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(width: 5),
                 const InfoBubbleIcon(
@@ -239,7 +251,10 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: YieldCurvePreset.values
                   .map((p) => DropdownMenuItem(value: p, child: Text(p.label)))
@@ -253,13 +268,16 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
               children: [
                 const Text(
                   'Bond Tax Regime',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(width: 5),
                 const InfoBubbleIcon(
                   title: 'Bond Tax Treatment',
-                  message:
-                      'US Treasuries are exempt from State/Local income taxes. In-State Municipal bonds are exempt from both Federal & State income taxes. Corporate bonds are taxed at both.',
+                  message: 'US Treasuries are exempt from State/Local income taxes. In-State Municipal bonds are exempt from both Federal & State income taxes. Corporate bonds are taxed at both.',
                   size: 13,
                 ),
               ],
@@ -271,7 +289,10 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: BondTaxTreatment.values
                   .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
@@ -343,7 +364,11 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
               children: [
                 const Text(
                   'Ladder / Barbell Strategy',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(width: 5),
                 const InfoBubbleIcon(
@@ -360,7 +385,10 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: LadderPreset.values
                   .map((l) => DropdownMenuItem(value: l, child: Text(l.label)))
@@ -434,9 +462,9 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
     final realNetGain = res.totalRealProceeds - res.price;
     final inflErosion = res.totalNominalProceeds - res.totalRealProceeds;
     return AnalyticsTableCard(
-      title: 'Total Bond Output — Pre- vs. Post-Inflation (${_inflationPct.toStringAsFixed(2)}% CPI)',
-      infoText:
-          'Compares total nominal dollars received (coupons + principal) against real inflation-adjusted purchasing power in today\'s dollars.',
+      title:
+          'Total Bond Output — Pre- vs. Post-Inflation (${_inflationPct.toStringAsFixed(2)}% CPI)',
+      infoText: 'Compares total nominal dollars received (coupons + principal) against real inflation-adjusted purchasing power in today\'s dollars.',
       columns: const [
         DataColumn(label: Text('Metric')),
         DataColumn(label: Text('Pre-Inflation (Nominal)'), numeric: true),
@@ -444,33 +472,103 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
         DataColumn(label: Text('Inflation Impact'), numeric: true),
       ],
       rows: [
-        DataRow(cells: [
-          const DataCell(Text('Total Payout (Coupons + Principal)', style: TextStyle(fontWeight: FontWeight.w600))),
-          DataCell(Text('\$${res.totalNominalProceeds.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w600))),
-          DataCell(Text('\$${res.totalRealProceeds.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent))),
-          DataCell(Text('-\$${inflErosion.toStringAsFixed(2)}', style: const TextStyle(color: AppColors.negative))),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Net Gain Over Purchase Price', style: TextStyle(fontWeight: FontWeight.w600))),
-          DataCell(Text(
-            '${nomNetGain >= 0 ? '+' : ''}\$${nomNetGain.toStringAsFixed(2)}',
-            style: TextStyle(color: nomNetGain >= 0 ? AppColors.positive : AppColors.negative, fontWeight: FontWeight.w600),
-          )),
-          DataCell(Text(
-            '${realNetGain >= 0 ? '+' : ''}\$${realNetGain.toStringAsFixed(2)}',
-            style: TextStyle(color: realNetGain >= 0 ? AppColors.positive : AppColors.negative, fontWeight: FontWeight.w700),
-          )),
-          DataCell(Text('-\$${inflErosion.toStringAsFixed(2)}', style: const TextStyle(color: AppColors.negative))),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Annualized Yield (YTM vs. Real Fisher)', style: TextStyle(fontWeight: FontWeight.w600))),
-          DataCell(Text('${(res.ytm * 100).toStringAsFixed(2)}%')),
-          DataCell(Text(
-            '${(res.realYtm * 100).toStringAsFixed(2)}%',
-            style: TextStyle(color: res.realYtm >= 0 ? AppColors.positive : AppColors.negative, fontWeight: FontWeight.w700),
-          )),
-          DataCell(Text('-${_inflationPct.toStringAsFixed(2)}%/yr', style: const TextStyle(color: AppColors.negative))),
-        ]),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Total Payout (Coupons + Principal)',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                '\$${res.totalNominalProceeds.toStringAsFixed(2)}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                '\$${res.totalRealProceeds.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accent,
+                ),
+              ),
+            ),
+            DataCell(
+              Text(
+                '-\$${inflErosion.toStringAsFixed(2)}',
+                style: const TextStyle(color: AppColors.negative),
+              ),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Net Gain Over Purchase Price',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${nomNetGain >= 0 ? '+' : ''}\$${nomNetGain.toStringAsFixed(2)}',
+                style: TextStyle(
+                  color: nomNetGain >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${realNetGain >= 0 ? '+' : ''}\$${realNetGain.toStringAsFixed(2)}',
+                style: TextStyle(
+                  color: realNetGain >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            DataCell(
+              Text(
+                '-\$${inflErosion.toStringAsFixed(2)}',
+                style: const TextStyle(color: AppColors.negative),
+              ),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Annualized Yield (YTM vs. Real Fisher)',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(Text('${(res.ytm * 100).toStringAsFixed(2)}%')),
+            DataCell(
+              Text(
+                '${(res.realYtm * 100).toStringAsFixed(2)}%',
+                style: TextStyle(
+                  color: res.realYtm >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            DataCell(
+              Text(
+                '-${_inflationPct.toStringAsFixed(2)}%/yr',
+                style: const TextStyle(color: AppColors.negative),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -478,84 +576,184 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
   Widget _buildTaxEquivalentCard(TaxEquivalentSummary tax) {
     return AnalyticsTableCard(
       title: 'Credit Spread & Tax-Equivalent Yield (${_taxTreatment.label})',
-      infoText:
-          'Separates yield into Treasury benchmark + Credit Spread (bps), computes After-Tax Yield using your exact Fed/State rules, and shows the Corporate-Equivalent Yield needed to match it.',
+      infoText: 'Separates yield into Treasury benchmark + Credit Spread (bps), computes After-Tax Yield using your exact Fed/State rules, and shows the Corporate-Equivalent Yield needed to match it.',
       columns: const [
         DataColumn(label: Text('Metric')),
         DataColumn(label: Text('Value'), numeric: true),
       ],
       rows: [
-        DataRow(cells: [
-          const DataCell(Text('Matched Treasury Benchmark Yield', style: TextStyle(fontWeight: FontWeight.w500))),
-          DataCell(Text('${(tax.benchmarkTreasuryYield * 100).toStringAsFixed(2)}%')),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Credit / Yield Spread vs. Treasury', style: TextStyle(fontWeight: FontWeight.w500))),
-          DataCell(Text(
-            '${tax.creditSpreadBps >= 0 ? '+' : ''}${tax.creditSpreadBps.toStringAsFixed(0)} bps',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: tax.creditSpreadBps >= 0 ? AppColors.positive : AppColors.warning,
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Matched Treasury Benchmark Yield',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
             ),
-          )),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Effective Tax Rate Applied', style: TextStyle(fontWeight: FontWeight.w500))),
-          DataCell(Text('${(tax.effectiveTaxRate * 100).toStringAsFixed(1)}%')),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('After-Tax Yield', style: TextStyle(fontWeight: FontWeight.w600))),
-          DataCell(Text(
-            '${(tax.afterTaxYield * 100).toStringAsFixed(2)}%',
-            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.positive),
-          )),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Taxable Corporate-Equivalent Yield', style: TextStyle(fontWeight: FontWeight.w600))),
-          DataCell(Text(
-            '${(tax.corpEquivalentYield * 100).toStringAsFixed(2)}%',
-            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent),
-          )),
-        ]),
+            DataCell(
+              Text('${(tax.benchmarkTreasuryYield * 100).toStringAsFixed(2)}%'),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Credit / Yield Spread vs. Treasury',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${tax.creditSpreadBps >= 0 ? '+' : ''}${tax.creditSpreadBps.toStringAsFixed(0)} bps',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: tax.creditSpreadBps >= 0
+                      ? AppColors.positive
+                      : AppColors.warning,
+                ),
+              ),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Effective Tax Rate Applied',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            DataCell(
+              Text('${(tax.effectiveTaxRate * 100).toStringAsFixed(1)}%'),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'After-Tax Yield',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${(tax.afterTaxYield * 100).toStringAsFixed(2)}%',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.positive,
+                ),
+              ),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Taxable Corporate-Equivalent Yield',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${(tax.corpEquivalentYield * 100).toStringAsFixed(2)}%',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accent,
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
 
   Widget _buildHorizonCard(HorizonAttributionResult h) {
     return AnalyticsTableCard(
-      title: 'Horizon Total Return Attribution (${h.holdingYears.toStringAsFixed(0)}Y Hold)',
-      infoText:
-          'Breaks your holding-period total return into Coupon Income, Interest-on-Coupons (Reinvestment), and Exit Price Capital Gain/Loss.',
+      title:
+          'Horizon Total Return Attribution (${h.holdingYears.toStringAsFixed(0)}Y Hold)',
+      infoText: 'Breaks your holding-period total return into Coupon Income, Interest-on-Coupons (Reinvestment), and Exit Price Capital Gain/Loss.',
       columns: const [
         DataColumn(label: Text('Return Component')),
         DataColumn(label: Text('Amount (\$)'), numeric: true),
       ],
       rows: [
-        DataRow(cells: [
-          const DataCell(Text('Coupon Income Collected', style: TextStyle(fontWeight: FontWeight.w500))),
-          DataCell(Text('+\$${h.couponIncome.toStringAsFixed(2)}', style: const TextStyle(color: AppColors.positive))),
-        ]),
-        DataRow(cells: [
-          DataCell(Text('Reinvestment Income (at ${_reinvestPct.toStringAsFixed(2)}%)', style: const TextStyle(fontWeight: FontWeight.w500))),
-          DataCell(Text('+\$${h.reinvestmentIncome.toStringAsFixed(2)}', style: const TextStyle(color: AppColors.positive))),
-        ]),
-        DataRow(cells: [
-          DataCell(Text('Exit Price Capital Gain / Loss (at ${_exitYieldPct.toStringAsFixed(2)}% YTM)', style: const TextStyle(fontWeight: FontWeight.w500))),
-          DataCell(Text(
-            '${h.capitalGain >= 0 ? '+' : ''}\$${h.capitalGain.toStringAsFixed(2)}',
-            style: TextStyle(color: h.capitalGain >= 0 ? AppColors.positive : AppColors.negative),
-          )),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Total Horizon Return (\$ & Ann. %)', style: TextStyle(fontWeight: FontWeight.w700))),
-          DataCell(Text(
-            '${h.totalDollarReturn >= 0 ? '+' : ''}\$${h.totalDollarReturn.toStringAsFixed(2)} (${(h.annualizedReturn * 100).toStringAsFixed(2)}%/yr)',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: h.totalDollarReturn >= 0 ? AppColors.accent : AppColors.negative,
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Coupon Income Collected',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
             ),
-          )),
-        ]),
+            DataCell(
+              Text(
+                '+\$${h.couponIncome.toStringAsFixed(2)}',
+                style: const TextStyle(color: AppColors.positive),
+              ),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            DataCell(
+              Text(
+                'Reinvestment Income (at ${_reinvestPct.toStringAsFixed(2)}%)',
+                style: const TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            DataCell(
+              Text(
+                '+\$${h.reinvestmentIncome.toStringAsFixed(2)}',
+                style: const TextStyle(color: AppColors.positive),
+              ),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            DataCell(
+              Text(
+                'Exit Price Capital Gain / Loss (at ${_exitYieldPct.toStringAsFixed(2)}% YTM)',
+                style: const TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${h.capitalGain >= 0 ? '+' : ''}\$${h.capitalGain.toStringAsFixed(2)}',
+                style: TextStyle(
+                  color: h.capitalGain >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
+                ),
+              ),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Total Horizon Return (\$ & Ann. %)',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${h.totalDollarReturn >= 0 ? '+' : ''}\$${h.totalDollarReturn.toStringAsFixed(2)} (${(h.annualizedReturn * 100).toStringAsFixed(2)}%/yr)',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: h.totalDollarReturn >= 0
+                      ? AppColors.accent
+                      : AppColors.negative,
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -565,39 +763,88 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
     final immunized = gap.abs() <= 0.75;
     return AnalyticsTableCard(
       title: '${l.label} — Portfolio & Immunization',
-      infoText:
-          'Portfolio-weighted Yield, Duration, Convexity, and DV01 for the selected multi-bond strategy, compared against your Liability Horizon.',
+      infoText: 'Portfolio-weighted Yield, Duration, Convexity, and DV01 for the selected multi-bond strategy, compared against your Liability Horizon.',
       columns: const [
         DataColumn(label: Text('Portfolio Metric')),
         DataColumn(label: Text('Value'), numeric: true),
       ],
       rows: [
-        DataRow(cells: [
-          const DataCell(Text('Weighted YTM', style: TextStyle(fontWeight: FontWeight.w500))),
-          DataCell(Text('${(l.weightedYtm * 100).toStringAsFixed(2)}%', style: const TextStyle(fontWeight: FontWeight.w600))),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Weighted Modified Duration', style: TextStyle(fontWeight: FontWeight.w500))),
-          DataCell(Text('${l.weightedModDuration.toStringAsFixed(2)} yrs', style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.accent))),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Weighted Convexity', style: TextStyle(fontWeight: FontWeight.w500))),
-          DataCell(Text(l.weightedConvexity.toStringAsFixed(2))),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Total Portfolio DV01', style: TextStyle(fontWeight: FontWeight.w500))),
-          DataCell(Text('\$${l.totalDv01.toStringAsFixed(3)}')),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Duration Gap vs. Liability Horizon', style: TextStyle(fontWeight: FontWeight.w600))),
-          DataCell(Text(
-            '${gap >= 0 ? '+' : ''}${gap.toStringAsFixed(2)} yrs (${immunized ? 'Immunized' : 'Unmatched'})',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: immunized ? AppColors.positive : AppColors.warning,
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Weighted YTM',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
             ),
-          )),
-        ]),
+            DataCell(
+              Text(
+                '${(l.weightedYtm * 100).toStringAsFixed(2)}%',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Weighted Modified Duration',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${l.weightedModDuration.toStringAsFixed(2)} yrs',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.accent,
+                ),
+              ),
+            ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Weighted Convexity',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            DataCell(Text(l.weightedConvexity.toStringAsFixed(2))),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Total Portfolio DV01',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            DataCell(Text('\$${l.totalDv01.toStringAsFixed(3)}')),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Duration Gap vs. Liability Horizon',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${gap >= 0 ? '+' : ''}${gap.toStringAsFixed(2)} yrs (${immunized ? 'Immunized' : 'Unmatched'})',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: immunized ? AppColors.positive : AppColors.warning,
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -606,8 +853,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
     final labels = [for (final p in res.curvePoints) '${p.tenor}Y'];
     return ChartCard(
       title: 'Treasury Term Structure — Par, Spot & 1Y Forward Curves (%)',
-      infoText:
-          'Bootstrapped zero-coupon Spot Curve and implied 1-Year Forward Curve from the selected Par Yield Curve.',
+      infoText: 'Bootstrapped zero-coupon Spot Curve and implied 1-Year Forward Curve from the selected Par Yield Curve.',
       child: MultiSeriesLineChart(
         unitSuffix: '%',
         sortDates: false,
@@ -642,8 +888,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
     ];
     return ChartCard(
       title: 'Price-Yield Curve — Exact vs. Duration+Convexity Approx (\$)',
-      infoText:
-          'Compares exact bond repricing against the Duration + Convexity Taylor approximation across -200 to +200 bps shocks.',
+      infoText: 'Compares exact bond repricing against the Duration + Convexity Taylor approximation across -200 to +200 bps shocks.',
       child: MultiSeriesLineChart(
         unitSuffix: '',
         sortDates: false,
@@ -676,20 +921,30 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
         DataColumn(label: Text('Approx % Chg'), numeric: true),
       ],
       rows: res.yieldShocks.map((s) {
-        final col = s.exactChangePct >= 0 ? AppColors.positive : AppColors.negative;
+        final col = s.exactChangePct >= 0
+            ? AppColors.positive
+            : AppColors.negative;
         return DataRow(
           cells: [
-            DataCell(Text('${s.shiftBps >= 0 ? '+' : ''}${s.shiftBps} bps',
-                style: const TextStyle(fontWeight: FontWeight.w600))),
+            DataCell(
+              Text(
+                '${s.shiftBps >= 0 ? '+' : ''}${s.shiftBps} bps',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
             DataCell(Text('\$${s.exactPrice.toStringAsFixed(2)}')),
             DataCell(Text('\$${s.approxPrice.toStringAsFixed(2)}')),
-            DataCell(Text(
-              '${s.exactChangePct >= 0 ? '+' : ''}${(s.exactChangePct * 100).toStringAsFixed(2)}%',
-              style: TextStyle(fontWeight: FontWeight.w600, color: col),
-            )),
-            DataCell(Text(
-              '${s.approxChangePct >= 0 ? '+' : ''}${(s.approxChangePct * 100).toStringAsFixed(2)}%',
-            )),
+            DataCell(
+              Text(
+                '${s.exactChangePct >= 0 ? '+' : ''}${(s.exactChangePct * 100).toStringAsFixed(2)}%',
+                style: TextStyle(fontWeight: FontWeight.w600, color: col),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${s.approxChangePct >= 0 ? '+' : ''}${(s.approxChangePct * 100).toStringAsFixed(2)}%',
+              ),
+            ),
           ],
         );
       }).toList(),
@@ -699,25 +954,32 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
   Widget _buildKrdSection(FixedIncomeResult res) {
     return AnalyticsTableCard(
       title: 'Key Rate Duration (KRD) Profile Across Curve Tenors',
-      infoText:
-          'Measures sensitivity to 1 bp shifts at each individual Treasury key tenor (0.5Y to 30Y). Sum of KRDs equals Modified Duration.',
+      infoText: 'Measures sensitivity to 1 bp shifts at each individual Treasury key tenor (0.5Y to 30Y). Sum of KRDs equals Modified Duration.',
       columns: const [
         DataColumn(label: Text('Key Tenor')),
         DataColumn(label: Text('KRD (yrs)'), numeric: true),
         DataColumn(label: Text('DV01 (\$)'), numeric: true),
       ],
       rows: res.krdProfile.map((k) {
-        final label = k.tenor < 1 ? '${(k.tenor * 12).toInt()}M' : '${k.tenor.toInt()}Y';
+        final label = k.tenor < 1
+            ? '${(k.tenor * 12).toInt()}M'
+            : '${k.tenor.toInt()}Y';
         return DataRow(
           cells: [
-            DataCell(Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
-            DataCell(Text(
-              k.krd.toStringAsFixed(3),
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: k.krd.abs() > 0.25 ? AppColors.accent : AppColors.textSecondary,
+            DataCell(
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            DataCell(
+              Text(
+                k.krd.toStringAsFixed(3),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: k.krd.abs() > 0.25
+                      ? AppColors.accent
+                      : AppColors.textSecondary,
+                ),
               ),
-            )),
+            ),
             DataCell(Text('\$${k.dv01.toStringAsFixed(4)}')),
           ],
         );
@@ -735,18 +997,29 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
         DataColumn(label: Text('Dollar P&L'), numeric: true),
       ],
       rows: res.curveScenarios.map((sc) {
-        final col = sc.priceChangePct >= 0 ? AppColors.positive : AppColors.negative;
+        final col = sc.priceChangePct >= 0
+            ? AppColors.positive
+            : AppColors.negative;
         return DataRow(
           cells: [
-            DataCell(Text(sc.name, style: const TextStyle(fontWeight: FontWeight.w600))),
-            DataCell(Text(
-              '${sc.priceChangePct >= 0 ? '+' : ''}${(sc.priceChangePct * 100).toStringAsFixed(2)}%',
-              style: TextStyle(fontWeight: FontWeight.w700, color: col),
-            )),
-            DataCell(Text(
-              '${sc.dollarPnl >= 0 ? '+' : ''}\$${sc.dollarPnl.toStringAsFixed(2)}',
-              style: TextStyle(fontWeight: FontWeight.w600, color: col),
-            )),
+            DataCell(
+              Text(
+                sc.name,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${sc.priceChangePct >= 0 ? '+' : ''}${(sc.priceChangePct * 100).toStringAsFixed(2)}%',
+                style: TextStyle(fontWeight: FontWeight.w700, color: col),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${sc.dollarPnl >= 0 ? '+' : ''}\$${sc.dollarPnl.toStringAsFixed(2)}',
+                style: TextStyle(fontWeight: FontWeight.w600, color: col),
+              ),
+            ),
           ],
         );
       }).toList(),
@@ -755,7 +1028,8 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
 
   Widget _buildCashFlowTable(FixedIncomeResult res) {
     return AnalyticsTableCard(
-      title: 'Cashflow & Present Value Schedule (${res.cashFlows.length} periods)',
+      title:
+          'Cashflow & Present Value Schedule (${res.cashFlows.length} periods)',
       columns: const [
         DataColumn(label: Text('Period'), numeric: true),
         DataColumn(label: Text('Time (Yrs)'), numeric: true),
@@ -771,10 +1045,18 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             DataCell(Text(cf.timeYears.toStringAsFixed(2))),
             DataCell(Text('\$${cf.coupon.toStringAsFixed(2)}')),
             DataCell(Text('\$${cf.principal.toStringAsFixed(2)}')),
-            DataCell(Text('\$${cf.totalCashFlow.toStringAsFixed(2)}',
-                style: const TextStyle(fontWeight: FontWeight.w600))),
-            DataCell(Text('\$${cf.presentValue.toStringAsFixed(2)}',
-                style: const TextStyle(color: AppColors.accent))),
+            DataCell(
+              Text(
+                '\$${cf.totalCashFlow.toStringAsFixed(2)}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                '\$${cf.presentValue.toStringAsFixed(2)}',
+                style: const TextStyle(color: AppColors.accent),
+              ),
+            ),
           ],
         );
       }).toList(),

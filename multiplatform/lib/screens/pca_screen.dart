@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/factor_engine.dart';
 import '../engine/pca_engine.dart';
 import '../models/saved_portfolio.dart';
@@ -84,7 +86,8 @@ class _PcaScreenState extends State<PcaScreen> {
       if (res.found.isNotEmpty) {
         final foundTickers = res.found.map((f) => f.ticker).toList();
         _ws.setActiveTickers(foundTickers, focus: foundTickers.first);
-        _bulkStatus = 'Loaded ${res.found.length} fund${res.found.length == 1 ? '' : 's'}'
+        _bulkStatus =
+            'Loaded ${res.found.length} fund${res.found.length == 1 ? '' : 's'}'
             '${res.missing.isNotEmpty ? ' · Not found: ${res.missing.join(', ')}' : ''}';
       } else {
         _bulkStatus = 'No matching funds for: ${res.missing.join(', ')}';
@@ -96,7 +99,9 @@ class _PcaScreenState extends State<PcaScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -106,8 +111,10 @@ class _PcaScreenState extends State<PcaScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -152,34 +159,38 @@ class _PcaScreenState extends State<PcaScreen> {
           buildPayload: pca == null
               ? null
               : () => ExportPayload(
-                    baseFileName: 'pca_${_mode.name}_${pca!.tickers.length}assets',
-                    pngBoundaryKey: _pageCaptureKey,
-                    csvHeaders: [
-                      'Asset',
-                      for (int c = 0; c < pca.tickers.length; c++) 'PC${c + 1}_Loading',
-                    ],
-                    csvRows: [
-                      for (int r = 0; r < pca.tickers.length; r++)
-                        [
-                          pca.tickers[r],
-                          for (int c = 0; c < pca.tickers.length; c++)
-                            pca.loadings[r][c].toStringAsFixed(4),
-                        ],
-                    ],
-                    jsonPayload: {
-                      'mode': _mode.name,
-                      'sampleMonths': pca.sampleMonths,
-                      'tickers': pca.tickers,
-                      'eigenvalues': pca.eigenvalues,
-                      'varianceRatios': pca.varianceRatios,
-                      'cumulativeRatios': pca.cumulativeRatios,
-                      'kaiserCount': pca.kaiserCount,
-                    },
-                  ),
+                  baseFileName:
+                      'pca_${_mode.name}_${pca!.tickers.length}assets',
+                  pngBoundaryKey: _pageCaptureKey,
+                  csvHeaders: [
+                    'Asset',
+                    for (int c = 0; c < pca.tickers.length; c++)
+                      'PC${c + 1}_Loading',
+                  ],
+                  csvRows: [
+                    for (int r = 0; r < pca.tickers.length; r++)
+                      [
+                        pca.tickers[r],
+                        for (int c = 0; c < pca.tickers.length; c++)
+                          pca.loadings[r][c].toStringAsFixed(4),
+                      ],
+                  ],
+                  jsonPayload: {
+                    'mode': _mode.name,
+                    'sampleMonths': pca.sampleMonths,
+                    'tickers': pca.tickers,
+                    'eigenvalues': pca.eigenvalues,
+                    'varianceRatios': pca.varianceRatios,
+                    'cumulativeRatios': pca.cumulativeRatios,
+                    'kaiserCount': pca.kaiserCount,
+                  },
+                ),
         ),
         PortfolioPickerButton(
           currentHoldings: () {
-            final eq = _ws.activeTickers.isEmpty ? 100.0 : 100.0 / _ws.activeTickers.length;
+            final eq = _ws.activeTickers.isEmpty
+                ? 100.0
+                : 100.0 / _ws.activeTickers.length;
             return _ws.activeTickers
                 .map((t) => PortfolioHolding(ticker: t, weightPct: eq))
                 .toList();
@@ -204,7 +215,10 @@ class _PcaScreenState extends State<PcaScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(pcaError, style: const TextStyle(color: AppColors.negative)),
+              child: Text(
+                pcaError,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           )
         else if (pca != null) ...[
@@ -267,7 +281,10 @@ class _PcaScreenState extends State<PcaScreen> {
           children: [
             const Text(
               'Decomposition Matrix',
-              style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -276,12 +293,14 @@ class _PcaScreenState extends State<PcaScreen> {
                 ChoiceChip(
                   label: const Text('Correlation'),
                   selected: _mode == PcaMatrixMode.correlation,
-                  onSelected: (_) => setState(() => _mode = PcaMatrixMode.correlation),
+                  onSelected: (_) =>
+                      setState(() => _mode = PcaMatrixMode.correlation),
                 ),
                 ChoiceChip(
                   label: const Text('Covariance'),
                   selected: _mode == PcaMatrixMode.covariance,
-                  onSelected: (_) => setState(() => _mode = PcaMatrixMode.covariance),
+                  onSelected: (_) =>
+                      setState(() => _mode = PcaMatrixMode.covariance),
                 ),
               ],
             ),
@@ -299,7 +318,9 @@ class _PcaScreenState extends State<PcaScreen> {
                   )
                   .toList(),
               onSelectTicker: _ws.setFocusTicker,
-              onRemoveTicker: _ws.activeTickers.length > 1 ? _ws.removeActiveTicker : null,
+              onRemoveTicker: _ws.activeTickers.length > 1
+                  ? _ws.removeActiveTicker
+                  : null,
               onSelectAll: () {
                 _ws.setActiveTickers(
                   allFunds.map((f) => f.ticker).toList(),
@@ -335,7 +356,12 @@ class _PcaScreenState extends State<PcaScreen> {
         for (int r = 0; r < pca.tickers.length; r++)
           DataRow(
             cells: [
-              DataCell(Text(pca.tickers[r], style: const TextStyle(fontWeight: FontWeight.w700))),
+              DataCell(
+                Text(
+                  pca.tickers[r],
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
               for (int c = 0; c < colsToShow; c++)
                 DataCell(
                   Text('${(pca.eigenvectors[r][c] * 100).toStringAsFixed(2)}%'),
@@ -360,7 +386,12 @@ class _PcaScreenState extends State<PcaScreen> {
         for (int r = 0; r < pca.tickers.length; r++)
           DataRow(
             cells: [
-              DataCell(Text(pca.tickers[r], style: const TextStyle(fontWeight: FontWeight.w700))),
+              DataCell(
+                Text(
+                  pca.tickers[r],
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
               for (int c = 0; c < colsToShow; c++)
                 DataCell(
                   Text(

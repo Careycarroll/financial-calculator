@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/options_stress_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
@@ -63,36 +64,46 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
       sidebar: _buildSidebar(),
       sections: [
         if (_tab == 0) ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: opt.breakevens.length > 1 ? 'Breakeven Range' : 'Breakeven Price',
-              value: opt.breakevens
-                  .map((b) => '\$${b.toStringAsFixed(2)}')
-                  .join(' / '),
-              subtitle: 'Prob. of Profit (PoP): ${opt.probOfProfitPct.toStringAsFixed(1)}%',
-              valueColor: AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'Max Profit / Max Loss',
-              value:
-                  '${opt.maxProfitUnlimited ? "Unlimited" : "\$${opt.maxProfit.toStringAsFixed(0)}"} / \$${opt.maxLoss.toStringAsFixed(0)}',
-              subtitle: 'Net ${opt.netCost <= 0 ? "Credit" : "Debit"}: \$${opt.netCost.abs().toStringAsFixed(0)}',
-              valueColor: AppColors.positive,
-            ),
-            ScorecardMetric(
-              title: 'BS Call / Put Price',
-              value: '\$${opt.quote.callPrice.toStringAsFixed(2)} / \$${opt.quote.putPrice.toStringAsFixed(2)}',
-              subtitle: 'Delta Δ: ${opt.quote.callDelta.toStringAsFixed(2)} · Gamma Γ: ${opt.quote.gamma.toStringAsFixed(3)}',
-            ),
-            ScorecardMetric(
-              title: 'Daily Theta (Θ) / Vega (ν)',
-              value: '\$${opt.quote.callThetaDaily.toStringAsFixed(3)}/d',
-              subtitle: 'Vega: \$${opt.quote.vega.toStringAsFixed(2)}/1% IV · Put Θ: \$${opt.quote.putThetaDaily.toStringAsFixed(3)}/d',
-              valueColor: AppColors.warning,
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: opt.breakevens.length > 1
+                    ? 'Breakeven Range'
+                    : 'Breakeven Price',
+                value: opt.breakevens
+                    .map((b) => '\$${b.toStringAsFixed(2)}')
+                    .join(' / '),
+                subtitle:
+                    'Prob. of Profit (PoP): ${opt.probOfProfitPct.toStringAsFixed(1)}%',
+                valueColor: AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'Max Profit / Max Loss',
+                value:
+                    '${opt.maxProfitUnlimited ? "Unlimited" : "\$${opt.maxProfit.toStringAsFixed(0)}"} / \$${opt.maxLoss.toStringAsFixed(0)}',
+                subtitle:
+                    'Net ${opt.netCost <= 0 ? "Credit" : "Debit"}: \$${opt.netCost.abs().toStringAsFixed(0)}',
+                valueColor: AppColors.positive,
+              ),
+              ScorecardMetric(
+                title: 'BS Call / Put Price',
+                value:
+                    '\$${opt.quote.callPrice.toStringAsFixed(2)} / \$${opt.quote.putPrice.toStringAsFixed(2)}',
+                subtitle:
+                    'Delta Δ: ${opt.quote.callDelta.toStringAsFixed(2)} · Gamma Γ: ${opt.quote.gamma.toStringAsFixed(3)}',
+              ),
+              ScorecardMetric(
+                title: 'Daily Theta (Θ) / Vega (ν)',
+                value: '\$${opt.quote.callThetaDaily.toStringAsFixed(3)}/d',
+                subtitle:
+                    'Vega: \$${opt.quote.vega.toStringAsFixed(2)}/1% IV · Put Θ: \$${opt.quote.putThetaDaily.toStringAsFixed(3)}/d',
+                valueColor: AppColors.warning,
+              ),
+            ],
+          ),
           ChartCard(
-            title: '${_strategy.label} — Expiration P&L (\$ per 100-share contract)',
+            title:
+                '${_strategy.label} — Expiration P&L (\$ per 100-share contract)',
             infoText:
                 'Breakeven(s): ${opt.breakevens.map((b) => "\$${b.toStringAsFixed(2)}").join(" & ")} · Probability of Profit at expiry: ${opt.probOfProfitPct.toStringAsFixed(1)}%.',
             child: MultiSeriesLineChart(
@@ -116,31 +127,36 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
           ),
           _buildStrategyGuideCard(opt),
         ] else ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'Portfolio Shock',
-              value: '${stress.portfolioShockPct.toStringAsFixed(1)}%',
-              subtitle: '${_eqWeightPct.toStringAsFixed(0)}% Equity / ${(100 - _eqWeightPct).toStringAsFixed(0)}% Bond',
-              valueColor: AppColors.negative,
-            ),
-            ScorecardMetric(
-              title: 'Trough Portfolio Value',
-              value: '\$${(stress.stressedValue / 1000).toStringAsFixed(1)}k',
-              subtitle: 'Drawdown: -\$${(stress.dollarLoss / 1000).toStringAsFixed(1)}k',
-              valueColor: AppColors.warning,
-            ),
-            ScorecardMetric(
-              title: 'Gain Needed to Breakeven',
-              value: '+${stress.gainNeededToRecoverPct.toStringAsFixed(1)}%',
-              subtitle: 'Asymmetric loss math',
-              valueColor: AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'Est. Time to Recover',
-              value: '${stress.recoveryYears.toStringAsFixed(1)} yrs',
-              subtitle: 'At ${_recReturnPct.toStringAsFixed(1)}% recovery CAGR',
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'Portfolio Shock',
+                value: '${stress.portfolioShockPct.toStringAsFixed(1)}%',
+                subtitle:
+                    '${_eqWeightPct.toStringAsFixed(0)}% Equity / ${(100 - _eqWeightPct).toStringAsFixed(0)}% Bond',
+                valueColor: AppColors.negative,
+              ),
+              ScorecardMetric(
+                title: 'Trough Portfolio Value',
+                value: '\$${(stress.stressedValue / 1000).toStringAsFixed(1)}k',
+                subtitle:
+                    'Drawdown: -\$${(stress.dollarLoss / 1000).toStringAsFixed(1)}k',
+                valueColor: AppColors.warning,
+              ),
+              ScorecardMetric(
+                title: 'Gain Needed to Breakeven',
+                value: '+${stress.gainNeededToRecoverPct.toStringAsFixed(1)}%',
+                subtitle: 'Asymmetric loss math',
+                valueColor: AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'Est. Time to Recover',
+                value: '${stress.recoveryYears.toStringAsFixed(1)} yrs',
+                subtitle:
+                    'At ${_recReturnPct.toStringAsFixed(1)}% recovery CAGR',
+              ),
+            ],
+          ),
           ChartCard(
             title: 'Crash & Recovery Trajectory — ${_scenario.label}',
             child: MultiSeriesLineChart(
@@ -171,7 +187,10 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
           trailing: Text(
             'Capital Required: \$${opt.capitalRequired.toStringAsFixed(0)}',
             style: const TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.accent),
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.accent,
+            ),
           ),
           columns: const [
             DataColumn(label: Text('Action')),
@@ -181,30 +200,60 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
           ],
           rows: [
             for (final leg in opt.legQuotes)
-              DataRow(cells: [
-                DataCell(Text(leg.action, style: const TextStyle(fontWeight: FontWeight.w700))),
-                DataCell(Text(leg.instrument)),
-                DataCell(Text('\$${leg.pricePerShare.toStringAsFixed(2)}')),
-                DataCell(Text(
-                  '${leg.cashFlow100 >= 0 ? '+' : '-'}\$${leg.cashFlow100.abs().toStringAsFixed(0)}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: leg.cashFlow100 >= 0 ? AppColors.positive : AppColors.negative,
+              DataRow(
+                cells: [
+                  DataCell(
+                    Text(
+                      leg.action,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
-                )),
-              ]),
-            DataRow(cells: [
-              const DataCell(Text('Breakeven', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent))),
-              DataCell(Text(opt.breakevenFormula, style: const TextStyle(fontWeight: FontWeight.w600))),
-              const DataCell(Text('—')),
-              DataCell(Text(
-                '${opt.netCost <= 0 ? 'Net Credit +' : 'Net Debit -'}\$${opt.netCost.abs().toStringAsFixed(0)}',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: opt.netCost <= 0 ? AppColors.positive : AppColors.warning,
+                  DataCell(Text(leg.instrument)),
+                  DataCell(Text('\$${leg.pricePerShare.toStringAsFixed(2)}')),
+                  DataCell(
+                    Text(
+                      '${leg.cashFlow100 >= 0 ? '+' : '-'}\$${leg.cashFlow100.abs().toStringAsFixed(0)}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: leg.cashFlow100 >= 0
+                            ? AppColors.positive
+                            : AppColors.negative,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            DataRow(
+              cells: [
+                const DataCell(
+                  Text(
+                    'Breakeven',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.accent,
+                    ),
+                  ),
                 ),
-              )),
-            ]),
+                DataCell(
+                  Text(
+                    opt.breakevenFormula,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const DataCell(Text('—')),
+                DataCell(
+                  Text(
+                    '${opt.netCost <= 0 ? 'Net Credit +' : 'Net Debit -'}\$${opt.netCost.abs().toStringAsFixed(0)}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: opt.netCost <= 0
+                          ? AppColors.positive
+                          : AppColors.warning,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
         const SizedBox(height: 14),
@@ -216,12 +265,19 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.menu_book_outlined, size: 18, color: AppColors.accent),
+                    const Icon(
+                      Icons.menu_book_outlined,
+                      size: 18,
+                      color: AppColors.accent,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       'Strategy Guide: ${_strategy.label}',
                       style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ],
                 ),
@@ -236,12 +292,24 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text(g.explanation,
-                    style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, height: 1.4)),
+                Text(
+                  g.explanation,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textPrimary,
+                    height: 1.4,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                Text('Key Risk: ${g.keyRisk}',
-                    style: const TextStyle(
-                        fontSize: 12.5, color: AppColors.warning, fontWeight: FontWeight.w600, height: 1.35)),
+                Text(
+                  'Key Risk: ${g.keyRisk}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.warning,
+                    fontWeight: FontWeight.w600,
+                    height: 1.35,
+                  ),
+                ),
               ],
             ),
           ),
@@ -258,8 +326,14 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (_tab == 0) ...[
-              const Text('Option Strategy',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+              const Text(
+                'Option Strategy',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
               const SizedBox(height: 4),
               DropdownButtonFormField<OptionStrategy>(
                 isExpanded: true,
@@ -267,10 +341,15 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
                 dropdownColor: AppColors.surfaceElevated,
                 decoration: const InputDecoration(
                   isDense: true,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                 ),
                 items: OptionStrategy.values
-                    .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
+                    .map(
+                      (s) => DropdownMenuItem(value: s, child: Text(s.label)),
+                    )
                     .toList(),
                 onChanged: (v) {
                   if (v != null) setState(() => _strategy = v);
@@ -345,8 +424,14 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
                 }),
               ),
             ] else ...[
-              const Text('Historical Stress Scenario',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+              const Text(
+                'Historical Stress Scenario',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
               const SizedBox(height: 4),
               DropdownButtonFormField<StressScenario>(
                 isExpanded: true,
@@ -354,10 +439,18 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
                 dropdownColor: AppColors.surfaceElevated,
                 decoration: const InputDecoration(
                   isDense: true,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                 ),
                 items: StressScenario.values
-                    .map((s) => DropdownMenuItem(value: s, child: Text(s.label, overflow: TextOverflow.ellipsis)))
+                    .map(
+                      (s) => DropdownMenuItem(
+                        value: s,
+                        child: Text(s.label, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
                     .toList(),
                 onChanged: (v) {
                   if (v != null) setState(() => _scenario = v);

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../theme/app_theme.dart';
 
 /// Standard responsive shell for every analytics studio.
@@ -47,68 +48,68 @@ class _StudioScaffoldState extends State<StudioScaffold> {
     final content = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 1560),
       child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 12,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 12,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.title,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        widget.subtitle,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    widget.title,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
-                  if (actions.isNotEmpty)
-                    Wrap(spacing: 8, runSpacing: 8, children: actions),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.subtitle,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 16),
-              if (widget.sidebar == null || !_showSidebar)
-                _buildSectionsColumn()
-              else
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (constraints.maxWidth >= 1040) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(width: 300, child: widget.sidebar!),
-                          const SizedBox(width: 16),
-                          Expanded(child: _buildSectionsColumn()),
-                        ],
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        widget.sidebar!,
-                        const SizedBox(height: 16),
-                        _buildSectionsColumn(),
-                      ],
-                    );
-                  },
-                ),
+              if (actions.isNotEmpty)
+                Wrap(spacing: 8, runSpacing: 8, children: actions),
             ],
           ),
-        );
+          const SizedBox(height: 16),
+          if (widget.sidebar == null || !_showSidebar)
+            _buildSectionsColumn()
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth >= 1040) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(width: 300, child: widget.sidebar!),
+                      const SizedBox(width: 16),
+                      Expanded(child: _buildSectionsColumn()),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    widget.sidebar!,
+                    const SizedBox(height: 16),
+                    _buildSectionsColumn(),
+                  ],
+                );
+              },
+            ),
+        ],
+      ),
+    );
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -183,7 +184,11 @@ class InfoBubbleIcon extends StatelessWidget {
               ),
               title: Row(
                 children: [
-                  const Icon(Icons.info_outline, size: 24, color: AppColors.accent),
+                  const Icon(
+                    Icons.info_outline,
+                    size: 24,
+                    color: AppColors.accent,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -254,11 +259,7 @@ class ScorecardGrid extends StatelessWidget {
   final List<ScorecardMetric> metrics;
   final int maxColumns;
 
-  const ScorecardGrid({
-    super.key,
-    required this.metrics,
-    this.maxColumns = 4,
-  });
+  const ScorecardGrid({super.key, required this.metrics, this.maxColumns = 4});
 
   @override
   Widget build(BuildContext context) {
@@ -394,7 +395,7 @@ class ChartCard extends StatelessWidget {
                     ],
                   ],
                 ),
-                if (trailing != null) trailing!,
+                ?trailing,
               ],
             ),
             const SizedBox(height: 12),
@@ -458,7 +459,7 @@ class AnalyticsTableCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (trailing != null) trailing!,
+                ?trailing,
               ],
             ),
             const SizedBox(height: 12),
@@ -537,14 +538,20 @@ class TickerUniverseBar extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
             if (onSelectAll != null)
               TextButton(
                 onPressed: onSelectAll,
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -561,8 +568,12 @@ class TickerUniverseBar extends StatelessWidget {
               label: Text(
                 item.ticker,
                 style: TextStyle(
-                  color: item.isFocused ? AppColors.accent : AppColors.textPrimary,
-                  fontWeight: item.isFocused ? FontWeight.w700 : FontWeight.w500,
+                  color: item.isFocused
+                      ? AppColors.accent
+                      : AppColors.textPrimary,
+                  fontWeight: item.isFocused
+                      ? FontWeight.w700
+                      : FontWeight.w500,
                 ),
               ),
               tooltip: item.isActive
@@ -572,13 +583,15 @@ class TickerUniverseBar extends StatelessWidget {
               selectedColor: AppColors.surfaceElevated,
               backgroundColor: AppColors.bg,
               showCheckmark: item.isActive,
-              checkmarkColor: item.isFocused ? AppColors.accent : AppColors.positive,
+              checkmarkColor: item.isFocused
+                  ? AppColors.accent
+                  : AppColors.positive,
               side: BorderSide(
                 color: item.isFocused
                     ? AppColors.accent
                     : (item.isActive
-                        ? AppColors.positive.withValues(alpha: 0.7)
-                        : AppColors.border),
+                          ? AppColors.positive.withValues(alpha: 0.7)
+                          : AppColors.border),
               ),
               onPressed: () => onSelectTicker(item.ticker),
               onDeleted: item.isActive && onRemoveTicker != null
@@ -592,7 +605,11 @@ class TickerUniverseBar extends StatelessWidget {
         if (indexBadge != null) ...[
           Text(
             indexBadge!,
-            style: const TextStyle(fontSize: 11, color: AppColors.positive, fontWeight: FontWeight.w500),
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.positive,
+              fontWeight: FontWeight.w500,
+            ),
           ),
           const SizedBox(height: 6),
         ],
@@ -630,7 +647,10 @@ class TickerUniverseBar extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             bulkStatus,
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
           ),
         ],
       ],
@@ -678,7 +698,10 @@ class WeightAllocationEditor extends StatelessWidget {
           children: [
             Text(
               title,
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
             ),
             Row(
               children: [
@@ -695,11 +718,17 @@ class WeightAllocationEditor extends StatelessWidget {
                   TextButton(
                     onPressed: onNormalize,
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: const Text('Normalize', style: TextStyle(fontSize: 12)),
+                    child: const Text(
+                      'Normalize',
+                      style: TextStyle(fontSize: 12),
+                    ),
                   ),
                 ],
               ],
@@ -737,8 +766,12 @@ class WeightAllocationEditor extends StatelessWidget {
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
                     trackHeight: 3,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 6,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 12,
+                    ),
                   ),
                   child: Slider(
                     value: item.weightPct.clamp(0.0, 100.0),
@@ -801,9 +834,14 @@ class ParameterSliderGroup extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+            Flexible(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ),
             if (infoText != null) ...[
               const SizedBox(width: 6),
@@ -819,9 +857,17 @@ class ParameterSliderGroup extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(p.label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                    Expanded(
+                      child: Text(
+                        p.label,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     _EditableMetricValue(
                       rawValue: p.value,
                       formattedText: p.formatValue(p.value),
@@ -931,7 +977,8 @@ class _EditableMetricValueState extends State<_EditableMetricValue> {
   }
 
   void _startEdit() {
-    final isWhole = (widget.rawValue - widget.rawValue.roundToDouble()).abs() < 1e-6;
+    final isWhole =
+        (widget.rawValue - widget.rawValue.roundToDouble()).abs() < 1e-6;
     _controller.text = isWhole
         ? widget.rawValue.round().toString()
         : widget.rawValue.toStringAsFixed(2);
@@ -985,7 +1032,10 @@ class _EditableMetricValueState extends State<_EditableMetricValue> {
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
             border: Border(
-              bottom: BorderSide(color: widget.color.withValues(alpha: 0.45), width: 1),
+              bottom: BorderSide(
+                color: widget.color.withValues(alpha: 0.45),
+                width: 1,
+              ),
             ),
           ),
           child: Text(

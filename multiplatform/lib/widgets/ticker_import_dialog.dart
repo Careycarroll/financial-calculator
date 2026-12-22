@@ -1,7 +1,9 @@
 import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../engine/csv_ticker_parser.dart';
 import '../services/diagnostics_log.dart';
 import '../services/ticker_universe_store.dart';
@@ -40,7 +42,8 @@ class _TickerImportDialog extends StatefulWidget {
 
 class _TickerImportDialogState extends State<_TickerImportDialog> {
   final TextEditingController _folderCtrl = TextEditingController(
-    text: TickerUniverseStore.instance.folderPath ??
+    text:
+        TickerUniverseStore.instance.folderPath ??
         '/Users/careycarroll/Github Projects/financial-calculator/data',
   );
   final TextEditingController _tickerCtrl = TextEditingController();
@@ -75,7 +78,11 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
       _folderCtrl.text = selectedPath;
       await _scanFolder();
     } catch (e) {
-      DiagnosticsLog.instance.log('TickerImport', 'Folder picker error: $e', isError: true);
+      DiagnosticsLog.instance.log(
+        'TickerImport',
+        'Folder picker error: $e',
+        isError: true,
+      );
       if (!mounted) return;
       setState(() {
         _isError = true;
@@ -113,12 +120,17 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
       if (!mounted) return;
       setState(() {
         _isError = imported == 0;
-        _status = 'Imported $imported file(s)'
+        _status =
+            'Imported $imported file(s)'
             '${failed.isNotEmpty ? ' · Skipped: ${failed.join(', ')}' : ''}';
       });
       if (imported > 0) widget.onImported?.call();
     } catch (e) {
-      DiagnosticsLog.instance.log('TickerImport', 'File picker error: $e', isError: true);
+      DiagnosticsLog.instance.log(
+        'TickerImport',
+        'File picker error: $e',
+        isError: true,
+      );
       if (!mounted) return;
       setState(() {
         _isError = true;
@@ -134,11 +146,14 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
       _isError = false;
     });
     try {
-      final count = await TickerUniverseStore.instance.indexFolder(_folderCtrl.text);
+      final count = await TickerUniverseStore.instance.indexFolder(
+        _folderCtrl.text,
+      );
       if (!mounted) return;
       setState(() {
         _scanning = false;
-        _status = 'Indexed $count ticker file(s). Type any ticker in the search bar to load it.';
+        _status =
+            'Indexed $count ticker file(s). Type any ticker in the search bar to load it.';
       });
       widget.onImported?.call();
     } catch (e) {
@@ -195,7 +210,8 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
       setState(() {
         _inspection = null;
         _isError = false;
-        _status = 'Imported ${fund.ticker} (${fund.returns.length} monthly return points).';
+        _status =
+            'Imported ${fund.ticker} (${fund.returns.length} monthly return points).';
       });
       widget.onImported?.call();
     } catch (e) {
@@ -234,14 +250,20 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                 children: [
                   const Text(
                     '1. Local Files & Folder Import',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     store.supportsFolderScan
                         ? 'Browse to a folder of Stooq (.us.txt) or Yahoo (.csv) files to index by filename, or pick individual files.'
                         : 'Running in Web browser — pick one or more .csv / .txt files from your computer, or paste rows below.',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   if (store.supportsFolderScan) ...[
@@ -250,7 +272,9 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                         Expanded(
                           child: TextField(
                             controller: _folderCtrl,
-                            decoration: const InputDecoration(hintText: '/path/to/data'),
+                            decoration: const InputDecoration(
+                              hintText: '/path/to/data',
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -266,7 +290,9 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                               ? const SizedBox(
                                   width: 14,
                                   height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : const Icon(Icons.search, size: 18),
                           label: const Text('Scan'),
@@ -288,13 +314,19 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                     const SizedBox(height: 6),
                     Text(
                       'Active index: ${store.indexedCount} tickers in ${store.folderPath}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.positive),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.positive,
+                      ),
                     ),
                   ],
                   const Divider(color: AppColors.border, height: 24),
                   const Text(
                     '2. Paste Excel / CSV / TSV / Stooq Data & Map Columns',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   TextField(
@@ -339,14 +371,21 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                     const Divider(color: AppColors.border, height: 24),
                     Text(
                       'Loaded Custom / Local Tickers (${store.importedFunds.length})',
-                      style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       children: store.importedFunds
-                          .map((f) => Chip(label: Text('${f.ticker} (${f.returns.length}M)')))
+                          .map(
+                            (f) => Chip(
+                              label: Text('${f.ticker} (${f.returns.length}M)'),
+                            ),
+                          )
                           .toList(),
                     ),
                   ],
@@ -404,9 +443,18 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                 value: _valueKind,
                 dropdownColor: AppColors.surfaceElevated,
                 items: const [
-                  DropdownMenuItem(value: CsvValueKind.price, child: Text('Price (Adj Close / Close)')),
-                  DropdownMenuItem(value: CsvValueKind.returnDecimal, child: Text('Return (Decimal 0.025)')),
-                  DropdownMenuItem(value: CsvValueKind.returnPercent, child: Text('Return (Percent 2.5%)')),
+                  DropdownMenuItem(
+                    value: CsvValueKind.price,
+                    child: Text('Price (Adj Close / Close)'),
+                  ),
+                  DropdownMenuItem(
+                    value: CsvValueKind.returnDecimal,
+                    child: Text('Return (Decimal 0.025)'),
+                  ),
+                  DropdownMenuItem(
+                    value: CsvValueKind.returnPercent,
+                    child: Text('Return (Percent 2.5%)'),
+                  ),
                 ],
                 onChanged: (v) {
                   if (v != null) setState(() => _valueKind = v);
@@ -427,7 +475,9 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                     label: Text(
                       c == _dateCol
                           ? '${headers[c]} [Date]'
-                          : (c == _valueCol ? '${headers[c]} [Value]' : headers[c]),
+                          : (c == _valueCol
+                                ? '${headers[c]} [Value]'
+                                : headers[c]),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -467,13 +517,19 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('$label: ', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Text(
+          '$label: ',
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
         DropdownButton<int>(
           value: value,
           dropdownColor: AppColors.surfaceElevated,
           items: [
             for (int i = 0; i < headers.length; i++)
-              DropdownMenuItem(value: i, child: Text(headers[i], style: const TextStyle(fontSize: 13))),
+              DropdownMenuItem(
+                value: i,
+                child: Text(headers[i], style: const TextStyle(fontSize: 13)),
+              ),
           ],
           onChanged: (v) {
             if (v != null) onChanged(v);

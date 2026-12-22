@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/factor_engine.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
@@ -95,7 +96,8 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       if (res.found.isNotEmpty) {
         final foundTickers = res.found.map((f) => f.ticker).toList();
         _ws.setActiveTickers(foundTickers, focus: foundTickers.first);
-        _bulkStatus = 'Loaded ${res.found.length} fund${res.found.length == 1 ? '' : 's'}'
+        _bulkStatus =
+            'Loaded ${res.found.length} fund${res.found.length == 1 ? '' : 's'}'
             '${res.missing.isNotEmpty ? ' · Not found: ${res.missing.join(', ')}' : ''}';
       } else {
         _bulkStatus = 'No matching funds for: ${res.missing.join(', ')}';
@@ -161,7 +163,11 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
         windowMonths: _rollingMonths,
         definitions: ds.definitions,
       );
-      attribution = computeFactorAttribution(aligned, regression, model.factors);
+      attribution = computeFactorAttribution(
+        aligned,
+        regression,
+        model.factors,
+      );
     } catch (e) {
       regError = e.toString();
     }
@@ -173,12 +179,15 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       maxMonths: windowMonths,
     );
 
-    final allAnalyses = <({
-      FactorFund fund,
-      RegressionResult reg,
-      FactorAttributionResult attr,
-      List<RollingRegressionPoint> rolling,
-    })>[];
+    final allAnalyses =
+        <
+          ({
+            FactorFund fund,
+            RegressionResult reg,
+            FactorAttributionResult attr,
+            List<RollingRegressionPoint> rolling,
+          })
+        >[];
     for (final ticker in _activeTickers) {
       final f = allFunds.where((x) => x.ticker == ticker).firstOrNull;
       if (f == null) continue;
@@ -214,57 +223,59 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
           buildPayload: regression == null
               ? null
               : () => ExportPayload(
-                    baseFileName: '${focusFund.ticker}_${model.id}_factors',
-                    pngBoundaryKey: _chartCaptureKey,
-                    csvHeaders: const [
-                      'Ticker',
-                      'Model',
-                      'Factor',
-                      'Beta',
-                      'StdError',
-                      'tStat',
-                      'pValue',
-                      'Significance',
-                    ],
-                    csvRows: [
-                      for (final l in regression!.loadings)
-                        [
-                          focusFund.ticker,
-                          model.shortName,
-                          l.symbol,
-                          l.beta.toStringAsFixed(4),
-                          l.stdError.toStringAsFixed(4),
-                          l.tStat.toStringAsFixed(3),
-                          l.pVal.toStringAsFixed(5),
-                          l.stars,
-                        ],
-                    ],
-                    jsonPayload: {
-                      'ticker': focusFund.ticker,
-                      'name': focusFund.name,
-                      'model': model.id,
-                      'sampleSize': regression.sampleSize,
-                      'rSquared': regression.rSquared,
-                      'adjRSquared': regression.adjRSquared,
-                      'fStat': regression.fStat,
-                      'alphaAnnualized': regression.alpha.annualized,
-                      'loadings': [
-                        for (final l in regression.loadings)
-                          {
-                            'factor': l.symbol,
-                            'beta': l.beta,
-                            'stdError': l.stdError,
-                            'tStat': l.tStat,
-                            'pVal': l.pVal,
-                            'stars': l.stars,
-                          },
+                  baseFileName: '${focusFund.ticker}_${model.id}_factors',
+                  pngBoundaryKey: _chartCaptureKey,
+                  csvHeaders: const [
+                    'Ticker',
+                    'Model',
+                    'Factor',
+                    'Beta',
+                    'StdError',
+                    'tStat',
+                    'pValue',
+                    'Significance',
+                  ],
+                  csvRows: [
+                    for (final l in regression!.loadings)
+                      [
+                        focusFund.ticker,
+                        model.shortName,
+                        l.symbol,
+                        l.beta.toStringAsFixed(4),
+                        l.stdError.toStringAsFixed(4),
+                        l.tStat.toStringAsFixed(3),
+                        l.pVal.toStringAsFixed(5),
+                        l.stars,
                       ],
-                    },
-                  ),
+                  ],
+                  jsonPayload: {
+                    'ticker': focusFund.ticker,
+                    'name': focusFund.name,
+                    'model': model.id,
+                    'sampleSize': regression.sampleSize,
+                    'rSquared': regression.rSquared,
+                    'adjRSquared': regression.adjRSquared,
+                    'fStat': regression.fStat,
+                    'alphaAnnualized': regression.alpha.annualized,
+                    'loadings': [
+                      for (final l in regression.loadings)
+                        {
+                          'factor': l.symbol,
+                          'beta': l.beta,
+                          'stdError': l.stdError,
+                          'tStat': l.tStat,
+                          'pVal': l.pVal,
+                          'stars': l.stars,
+                        },
+                    ],
+                  },
+                ),
         ),
         PortfolioPickerButton(
           currentHoldings: () {
-            final eqWeight = _activeTickers.isEmpty ? 100.0 : 100.0 / _activeTickers.length;
+            final eqWeight = _activeTickers.isEmpty
+                ? 100.0
+                : 100.0 / _activeTickers.length;
             return _activeTickers
                 .map((t) => PortfolioHolding(ticker: t, weightPct: eqWeight))
                 .toList();
@@ -280,9 +291,11 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
               if (res.found.isNotEmpty) {
                 final foundTickers = res.found.map((f) => f.ticker).toList();
                 _ws.setActiveTickers(foundTickers, focus: foundTickers.first);
-                _bulkStatus = 'Loaded "${pf.name}" (${res.found.length} matched)';
+                _bulkStatus =
+                    'Loaded "${pf.name}" (${res.found.length} matched)';
               } else {
-                _bulkStatus = 'None of "${pf.name}" tickers found in preloaded or local data.';
+                _bulkStatus =
+                    'None of "${pf.name}" tickers found in preloaded or local data.';
               }
             });
           },
@@ -294,7 +307,10 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(regError, style: const TextStyle(color: AppColors.negative)),
+              child: Text(
+                regError,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           )
         else if (regression != null) ...[
@@ -323,7 +339,8 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                     for (final item in allAnalyses)
                       ChoiceChip(
                         label: Text(item.fund.ticker),
-                        selected: _deepDiveMode == _DeepDiveMode.single &&
+                        selected:
+                            _deepDiveMode == _DeepDiveMode.single &&
                             item.fund.ticker == focusFund.ticker,
                         visualDensity: VisualDensity.compact,
                         onSelected: (_) {
@@ -335,12 +352,22 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                 ),
                 SegmentedButton<_DeepDiveMode>(
                   segments: const [
-                    ButtonSegment(value: _DeepDiveMode.single, label: Text('Single Fund')),
-                    ButtonSegment(value: _DeepDiveMode.all, label: Text('All Funds')),
-                    ButtonSegment(value: _DeepDiveMode.overlay, label: Text('Overlay')),
+                    ButtonSegment(
+                      value: _DeepDiveMode.single,
+                      label: Text('Single Fund'),
+                    ),
+                    ButtonSegment(
+                      value: _DeepDiveMode.all,
+                      label: Text('All Funds'),
+                    ),
+                    ButtonSegment(
+                      value: _DeepDiveMode.overlay,
+                      label: Text('Overlay'),
+                    ),
                   ],
                   selected: {_deepDiveMode},
-                  onSelectionChanged: (s) => setState(() => _deepDiveMode = s.first),
+                  onSelectionChanged: (s) =>
+                      setState(() => _deepDiveMode = s.first),
                 ),
               ],
             ),
@@ -356,7 +383,8 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                 child: FactorLoadingsChart(loadings: item.reg.loadings),
               ),
               ChartCard(
-                title: '${item.fund.ticker} Cumulative Excess Return vs. Factor Model',
+                title:
+                    '${item.fund.ticker} Cumulative Excess Return vs. Factor Model',
                 child: CumulativeAttributionChart(
                   dates: item.reg.dates,
                   actualExcess: item.reg.actualExcess,
@@ -365,25 +393,29 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
               ),
               ChartCard(
                 title: '${item.fund.ticker} Monthly Regression Residuals (ε)',
-                subtitle: 'Durbin-Watson: ${item.reg.durbinWatson.toStringAsFixed(2)}',
+                subtitle:
+                    'Durbin-Watson: ${item.reg.durbinWatson.toStringAsFixed(2)}',
                 child: ResidualsTimeSeriesChart(
                   dates: item.reg.dates,
                   residuals: item.reg.residuals,
                 ),
               ),
               ChartCard(
-                title: '${item.fund.ticker} Rolling Factor Drift (${_rollingMonths}M Window)',
+                title:
+                    '${item.fund.ticker} Rolling Factor Drift (${_rollingMonths}M Window)',
                 child: RollingLoadingsChart(
                   points: item.rolling,
                   factorMeta: item.reg.loadings,
                 ),
               ),
               ChartCard(
-                title: '${item.fund.ticker} Rolling Alpha & R² (${_rollingMonths}M Window)',
+                title:
+                    '${item.fund.ticker} Rolling Alpha & R² (${_rollingMonths}M Window)',
                 child: RollingAlphaR2Chart(points: item.rolling),
               ),
               ChartCard(
-                title: '${item.fund.ticker} Actual vs. Predicted Monthly Excess Return',
+                title:
+                    '${item.fund.ticker} Actual vs. Predicted Monthly Excess Return',
                 child: ActualVsPredictedChart(
                   actualExcess: item.reg.actualExcess,
                   fitted: item.reg.fitted,
@@ -399,7 +431,8 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
               child: FactorLoadingsChart(loadings: regression.loadings),
             ),
             ChartCard(
-              title: '${focusFund.ticker} Rolling Factor Drift (${_rollingMonths}M Window)',
+              title:
+                  '${focusFund.ticker} Rolling Factor Drift (${_rollingMonths}M Window)',
               infoText: 'Tracks whether the fund\'s style exposures stay constant over time or drift across market cycles.',
               trailing: Wrap(
                 spacing: 6,
@@ -411,15 +444,20 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                   );
                 }).toList(),
               ),
-              child: RollingLoadingsChart(points: rolling, factorMeta: regression.loadings),
+              child: RollingLoadingsChart(
+                points: rolling,
+                factorMeta: regression.loadings,
+              ),
             ),
             ChartCard(
-              title: '${focusFund.ticker} Rolling Alpha & R² (${_rollingMonths}M Window)',
+              title:
+                  '${focusFund.ticker} Rolling Alpha & R² (${_rollingMonths}M Window)',
               infoText: 'Rolling annualized alpha (unexplained outperformance) and R² (how tightly the factor model explains returns).',
               child: RollingAlphaR2Chart(points: rolling),
             ),
             ChartCard(
-              title: '${focusFund.ticker} Cumulative Excess Return vs. Factor Model',
+              title:
+                  '${focusFund.ticker} Cumulative Excess Return vs. Factor Model',
               infoText: 'Compares actual cumulative excess return against the return predicted by factor exposures. The gap between lines is cumulative alpha.',
               child: CumulativeAttributionChart(
                 dates: regression.dates,
@@ -429,21 +467,24 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             ),
             ChartCard(
               title: '${focusFund.ticker} Monthly Regression Residuals (ε)',
-              subtitle: 'Unexplained monthly return around 0% · Durbin-Watson: ${regression.durbinWatson.toStringAsFixed(2)}',
+              subtitle:
+                  'Unexplained monthly return around 0% · Durbin-Watson: ${regression.durbinWatson.toStringAsFixed(2)}',
               child: ResidualsTimeSeriesChart(
                 dates: regression.dates,
                 residuals: regression.residuals,
               ),
             ),
             ChartCard(
-              title: '${focusFund.ticker} Actual vs. Predicted Monthly Excess Return',
+              title:
+                  '${focusFund.ticker} Actual vs. Predicted Monthly Excess Return',
               subtitle: 'Monthly actual excess return (Y) vs. factor-model fitted return (X) with 45° reference',
               child: ActualVsPredictedChart(
                 actualExcess: regression.actualExcess,
                 fitted: regression.fitted,
               ),
             ),
-            if (attribution != null) _buildAttributionCard(focusFund, attribution),
+            if (attribution != null)
+              _buildAttributionCard(focusFund, attribution),
           ],
           if (factorStats != null) _buildFactorStatsSection(factorStats),
         ],
@@ -455,7 +496,9 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -471,7 +514,10 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
               children: [
                 const Text(
                   'Factor Model',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 const SizedBox(width: 6),
                 const InfoBubbleIcon(
@@ -512,7 +558,9 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
               onSelectTicker: (ticker) {
                 _ws.setFocusTicker(ticker);
               },
-              onRemoveTicker: _activeTickers.length > 1 ? _ws.removeActiveTicker : null,
+              onRemoveTicker: _activeTickers.length > 1
+                  ? _ws.removeActiveTicker
+                  : null,
               onSelectAll: () {
                 _ws.setActiveTickers(
                   allFunds.map((f) => f.ticker).toList(),
@@ -537,7 +585,9 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
   Widget _buildScorecards(FactorFund fund, RegressionResult reg) {
     final alphaPct = (reg.alpha.annualized * 100).toStringAsFixed(2);
     final alphaSign = reg.alpha.annualized >= 0 ? '+' : '';
-    final alphaColor = reg.alpha.annualized >= 0 ? AppColors.positive : AppColors.negative;
+    final alphaColor = reg.alpha.annualized >= 0
+        ? AppColors.positive
+        : AppColors.negative;
 
     return ScorecardGrid(
       metrics: [
@@ -550,24 +600,31 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
         ScorecardMetric(
           title: 'Annualized Alpha',
           value: '$alphaSign$alphaPct%${reg.alpha.stars}',
-          subtitle: 't = ${reg.alpha.tStat.toStringAsFixed(2)} (p = ${reg.alpha.pVal.toStringAsFixed(3)})',
+          subtitle:
+              't = ${reg.alpha.tStat.toStringAsFixed(2)} (p = ${reg.alpha.pVal.toStringAsFixed(3)})',
           valueColor: alphaColor,
         ),
         ScorecardMetric(
           title: 'Tracking Residual',
           value: '${(reg.annualizedResidualStdErr * 100).toStringAsFixed(2)}%',
-          subtitle: 'Monthly SE: ${(reg.residualStdErr * 100).toStringAsFixed(2)}%',
+          subtitle:
+              'Monthly SE: ${(reg.residualStdErr * 100).toStringAsFixed(2)}%',
         ),
         ScorecardMetric(
           title: 'F-Statistic',
           value: reg.fStat.toStringAsFixed(1),
-          subtitle: '${reg.sampleSize}M · DW: ${reg.durbinWatson.toStringAsFixed(2)}',
+          subtitle:
+              '${reg.sampleSize}M · DW: ${reg.durbinWatson.toStringAsFixed(2)}',
         ),
       ],
     );
   }
 
-  Widget _buildLoadingsTable(FactorFund fund, FactorModel model, RegressionResult reg) {
+  Widget _buildLoadingsTable(
+    FactorFund fund,
+    FactorModel model,
+    RegressionResult reg,
+  ) {
     return AnalyticsTableCard(
       title: '${fund.ticker} — ${model.name} Loadings',
       infoText: 'Multivariate OLS regression coefficients. Beta shows sensitivity to each factor; t-Stat > 2.0 (p < 0.05) indicates statistically significant exposure.',
@@ -598,7 +655,10 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(l.symbol, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(
+                    l.symbol,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ],
               ),
             ),
@@ -606,11 +666,19 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             DataCell(Text(l.stdError.toStringAsFixed(3))),
             DataCell(Text(l.tStat.toStringAsFixed(2))),
             DataCell(Text(l.pVal.toStringAsFixed(4))),
-            DataCell(Text('[$ciLo, $ciHi]', style: const TextStyle(color: AppColors.textSecondary))),
+            DataCell(
+              Text(
+                '[$ciLo, $ciHi]',
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
             DataCell(
               Text(
                 l.stars,
-                style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  color: AppColors.warning,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -620,12 +688,15 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
   }
 
   Widget _buildMultiFundComparisonTable(
-    List<({
-      FactorFund fund,
-      RegressionResult reg,
-      FactorAttributionResult attr,
-      List<RollingRegressionPoint> rolling,
-    })> items,
+    List<
+      ({
+        FactorFund fund,
+        RegressionResult reg,
+        FactorAttributionResult attr,
+        List<RollingRegressionPoint> rolling,
+      })
+    >
+    items,
     FactorModel model,
   ) {
     final firstLoadings = items.first.reg.loadings;
@@ -636,14 +707,16 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
         const DataColumn(label: Text('Ticker')),
         const DataColumn(label: Text('Months'), numeric: true),
         const DataColumn(label: Text('Alpha/yr'), numeric: true),
-        for (final l in firstLoadings) DataColumn(label: Text(l.symbol), numeric: true),
+        for (final l in firstLoadings)
+          DataColumn(label: Text(l.symbol), numeric: true),
         const DataColumn(label: Text('R²'), numeric: true),
         const DataColumn(label: Text('Adj R²'), numeric: true),
       ],
       rows: items.map((entry) {
         final f = entry.fund;
         final r = entry.reg;
-        final isFocus = _deepDiveMode == _DeepDiveMode.single && f.ticker == _focusTicker;
+        final isFocus =
+            _deepDiveMode == _DeepDiveMode.single && f.ticker == _focusTicker;
         final alphaPct = (r.alpha.annualized * 100).toStringAsFixed(2);
         return DataRow(
           cells: [
@@ -668,7 +741,9 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                 '${r.alpha.annualized >= 0 ? '+' : ''}$alphaPct%',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: r.alpha.annualized >= 0 ? AppColors.positive : AppColors.negative,
+                  color: r.alpha.annualized >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
                 ),
               ),
             ),
@@ -683,28 +758,38 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
   }
 
   Widget _buildMultiFundAttributionTable(
-    List<({
-      FactorFund fund,
-      RegressionResult reg,
-      FactorAttributionResult attr,
-      List<RollingRegressionPoint> rolling,
-    })> items,
+    List<
+      ({
+        FactorFund fund,
+        RegressionResult reg,
+        FactorAttributionResult attr,
+        List<RollingRegressionPoint> rolling,
+      })
+    >
+    items,
   ) {
     final firstFactors = items.first.attr.factors;
-    String fmtPct(double v) => '${v >= 0 ? '+' : ''}${(v * 100).toStringAsFixed(2)}%';
+    String fmtPct(double v) =>
+        '${v >= 0 ? '+' : ''}${(v * 100).toStringAsFixed(2)}%';
     return AnalyticsTableCard(
       title: 'Factor Return Attribution (${items.length} assets · Annualized)',
       columns: [
         const DataColumn(label: Text('Ticker')),
         const DataColumn(label: Text('Excess/yr'), numeric: true),
         const DataColumn(label: Text('Alpha'), numeric: true),
-        for (final f in firstFactors) DataColumn(label: Text(f.symbol), numeric: true),
+        for (final f in firstFactors)
+          DataColumn(label: Text(f.symbol), numeric: true),
       ],
       rows: items.map((entry) {
         final a = entry.attr;
         return DataRow(
           cells: [
-            DataCell(Text(entry.fund.ticker, style: const TextStyle(fontWeight: FontWeight.w700))),
+            DataCell(
+              Text(
+                entry.fund.ticker,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
             DataCell(
               Text(
                 fmtPct(a.totalExplainedAnnualizedReturn),
@@ -724,7 +809,10 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
     );
   }
 
-  Widget _buildAttributionCard(FactorFund fund, FactorAttributionResult attribution) {
+  Widget _buildAttributionCard(
+    FactorFund fund,
+    FactorAttributionResult attribution,
+  ) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -755,7 +843,9 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                       '${f.contribution >= 0 ? '+' : ''}$pct%',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: f.contribution >= 0 ? AppColors.positive : AppColors.negative,
+                        color: f.contribution >= 0
+                            ? AppColors.positive
+                            : AppColors.negative,
                       ),
                     ),
                   ],
@@ -766,12 +856,17 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Unexplained Alpha (α)', style: TextStyle(color: AppColors.textSecondary)),
+                const Text(
+                  'Unexplained Alpha (α)',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
                 Text(
                   '${attribution.alphaContribution >= 0 ? '+' : ''}${(attribution.alphaContribution * 100).toStringAsFixed(2)}%',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: attribution.alphaContribution >= 0 ? AppColors.positive : AppColors.negative,
+                    color: attribution.alphaContribution >= 0
+                        ? AppColors.positive
+                        : AppColors.negative,
                   ),
                 ),
               ],
@@ -782,11 +877,17 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
               children: [
                 const Text(
                   'Total Explained Excess Return',
-                  style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 Text(
                   '${attribution.totalExplainedAnnualizedReturn >= 0 ? '+' : ''}${(attribution.totalExplainedAnnualizedReturn * 100).toStringAsFixed(2)}%/yr',
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.accent,
+                  ),
                 ),
               ],
             ),
@@ -797,12 +898,15 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
   }
 
   List<Widget> _buildOverlaySections(
-    List<({
-      FactorFund fund,
-      RegressionResult reg,
-      FactorAttributionResult attr,
-      List<RollingRegressionPoint> rolling,
-    })> items,
+    List<
+      ({
+        FactorFund fund,
+        RegressionResult reg,
+        FactorAttributionResult attr,
+        List<RollingRegressionPoint> rolling,
+      })
+    >
+    items,
     FactorModel model,
   ) {
     final activeFactorKey = model.factors.contains(_overlayFactorKey)
@@ -819,11 +923,13 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       final item = items[i];
       final color = overlayPalette[i % overlayPalette.length];
 
-      groupedFunds.add(GroupedExposureFund(
-        ticker: item.fund.ticker,
-        color: color,
-        betasByFactorKey: {for (final l in item.reg.loadings) l.key: l.beta},
-      ));
+      groupedFunds.add(
+        GroupedExposureFund(
+          ticker: item.fund.ticker,
+          color: color,
+          betasByFactorKey: {for (final l in item.reg.loadings) l.key: l.beta},
+        ),
+      );
 
       // Cumulative excess return %
       double cumVal = 1.0;
@@ -832,32 +938,42 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
         cumVal *= (1.0 + r);
         cumPct.add((cumVal - 1.0) * 100.0);
       }
-      cumSeries.add(OverlayLineSeries(
-        label: item.fund.ticker,
-        color: color,
-        dates: item.reg.dates,
-        values: cumPct,
-      ));
+      cumSeries.add(
+        OverlayLineSeries(
+          label: item.fund.ticker,
+          color: color,
+          dates: item.reg.dates,
+          values: cumPct,
+        ),
+      );
 
       final rDates = [for (final p in item.rolling) p.date];
-      alphaSeries.add(OverlayLineSeries(
-        label: item.fund.ticker,
-        color: color,
-        dates: rDates,
-        values: [for (final p in item.rolling) p.alphaAnnualized * 100.0],
-      ));
-      r2Series.add(OverlayLineSeries(
-        label: item.fund.ticker,
-        color: color,
-        dates: rDates,
-        values: [for (final p in item.rolling) p.rSquared * 100.0],
-      ));
-      factorDriftSeries.add(OverlayLineSeries(
-        label: item.fund.ticker,
-        color: color,
-        dates: rDates,
-        values: [for (final p in item.rolling) p.loadings[activeFactorKey] ?? 0.0],
-      ));
+      alphaSeries.add(
+        OverlayLineSeries(
+          label: item.fund.ticker,
+          color: color,
+          dates: rDates,
+          values: [for (final p in item.rolling) p.alphaAnnualized * 100.0],
+        ),
+      );
+      r2Series.add(
+        OverlayLineSeries(
+          label: item.fund.ticker,
+          color: color,
+          dates: rDates,
+          values: [for (final p in item.rolling) p.rSquared * 100.0],
+        ),
+      );
+      factorDriftSeries.add(
+        OverlayLineSeries(
+          label: item.fund.ticker,
+          color: color,
+          dates: rDates,
+          values: [
+            for (final p in item.rolling) p.loadings[activeFactorKey] ?? 0.0,
+          ],
+        ),
+      );
     }
 
     return [
@@ -865,7 +981,8 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
         title: 'Grouped Factor Exposure Profile (${items.length} funds)',
         child: GroupedExposureChart(
           factors: [
-            for (final l in items.first.reg.loadings) (key: l.key, symbol: l.symbol),
+            for (final l in items.first.reg.loadings)
+              (key: l.key, symbol: l.symbol),
           ],
           funds: groupedFunds,
         ),
@@ -914,7 +1031,8 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AnalyticsTableCard(
-          title: 'Factor Returns (${stats.startDate} to ${stats.endDate} · ${stats.sampleMonths}M)',
+          title:
+              'Factor Returns (${stats.startDate} to ${stats.endDate} · ${stats.sampleMonths}M)',
           columns: const [
             DataColumn(label: Text('Factor')),
             DataColumn(label: Text('Annual Return'), numeric: true),
@@ -925,17 +1043,26 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             final retPct = (r.annualizedReturn * 100).toStringAsFixed(2);
             return DataRow(
               cells: [
-                DataCell(Text(r.symbol, style: const TextStyle(fontWeight: FontWeight.w700))),
+                DataCell(
+                  Text(
+                    r.symbol,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
                 DataCell(
                   Text(
                     '${r.annualizedReturn >= 0 ? '+' : ''}$retPct%',
                     style: TextStyle(
-                      color: r.annualizedReturn >= 0 ? AppColors.positive : AppColors.negative,
+                      color: r.annualizedReturn >= 0
+                          ? AppColors.positive
+                          : AppColors.negative,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                DataCell(Text('${(r.annualizedVol * 100).toStringAsFixed(2)}%')),
+                DataCell(
+                  Text('${(r.annualizedVol * 100).toStringAsFixed(2)}%'),
+                ),
                 DataCell(Text(r.sharpeRatio.toStringAsFixed(2))),
               ],
             );
