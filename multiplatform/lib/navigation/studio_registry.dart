@@ -1,5 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../features/investment_db/core/http/app_http_client.dart';
+import '../features/investment_db/data/repositories/ticker_repository_impl.dart';
+import '../features/investment_db/data/sources/sec_edgar_ticker_source.dart';
+import '../features/investment_db/data/sync_service.dart';
+import '../features/investment_db/investment_db_studio_launcher.dart';
+import '../features/investment_db/ui/screens/fred_calendar_view.dart';
+import '../features/investment_db/ui/screens/setup_screen.dart';
+import '../features/investment_db/ui/screens/spike_attribution_screen.dart';
+import '../features/investment_db/ui/screens/stress_lab_screen.dart';
 import '../screens/asset_analytics_screen.dart';
 import '../screens/asset_correlation_screen.dart';
 import '../screens/black_litterman_screen.dart';
@@ -24,7 +33,7 @@ import '../screens/template_gallery_screen.dart';
 import '../screens/tvm_loan_screen.dart';
 import '../screens/valuation_screen.dart';
 
-enum StudioDomain { home, factors, portfolios, simulation, screener }
+enum StudioDomain { home, markets, factors, portfolios, simulation, screener }
 
 class StudioDomainMeta {
   final StudioDomain domain;
@@ -68,6 +77,12 @@ const studioDomains = [
     label: 'Home',
     icon: Icons.home_outlined,
     selectedIcon: Icons.home,
+  ),
+  StudioDomainMeta(
+    domain: StudioDomain.markets,
+    label: 'Markets',
+    icon: Icons.candlestick_chart_outlined,
+    selectedIcon: Icons.candlestick_chart,
   ),
   StudioDomainMeta(
     domain: StudioDomain.factors,
@@ -346,5 +361,74 @@ List<StudioTool> buildStudioTools() => [
     milestone: 'M6',
     isReady: true,
     builder: (_) => const EconCostScreen(),
+  ),
+  StudioTool(
+    id: 'spike-attribution',
+    title: 'Spike & Event Attribution',
+    shortTitle: 'Spike Attribution',
+    description:
+        'Flag sharp volatility spikes, inspect T+5/T+20 follow-through, and log catalyst notes.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => InvestmentDbStudioLauncher(
+      title: 'Spike & Event Attribution',
+      builder: (db) => SpikeAttributionScreen(db: db),
+    ),
+  ),
+  StudioTool(
+    id: 'stress-backtest-lab',
+    title: 'Stress & Backtest Lab',
+    shortTitle: 'Stress Lab',
+    description:
+        'Historical regime replays, slippage-adjusted backtests, Sortino/Calmar/Alpha & custom DCA.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => InvestmentDbStudioLauncher(
+      title: 'Stress & Backtest Lab',
+      builder: (db) => StressLabScreen(db: db),
+    ),
+  ),
+  StudioTool(
+    id: 'fred-calendar',
+    title: 'FRED Macro Release Calendar',
+    shortTitle: 'Macro Calendar',
+    description:
+        'Upcoming economic releases, FRED series guides, and macro event context.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => InvestmentDbStudioLauncher(
+      title: 'FRED Macro Calendar',
+      builder: (db) => Scaffold(
+        appBar: AppBar(title: const Text('FRED Macro Calendar')),
+        body: FredCalendarView(db: db),
+      ),
+    ),
+  ),
+  StudioTool(
+    id: 'market-db-setup',
+    title: 'Market DB Setup & Pipeline',
+    shortTitle: 'DB Setup',
+    description:
+        'Configure local market_data.db path, API keys, and ticker/macro sync pipeline.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => InvestmentDbStudioLauncher(
+      title: 'Market DB Setup & Pipeline',
+      builder: (db) => SetupScreen(
+        db: db,
+        tickerRepo: TickerRepositoryImpl(
+          SecEdgarTickerSource(DefaultAppHttpClient()),
+        ),
+        syncState: ValueNotifier<({bool syncing, SyncProgress? progress})>(
+          (syncing: false, progress: null),
+        ),
+        onStartSync: () {},
+        onSummaryChanged: () {},
+      ),
+    ),
   ),
 ];
