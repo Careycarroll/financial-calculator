@@ -4,6 +4,8 @@ import '../engine/csv_ticker_parser.dart';
 import '../engine/factor_engine.dart';
 import 'local_folder_scanner_stub.dart'
     if (dart.library.io) 'local_folder_scanner_io.dart' as scanner;
+import 'market_db_loader_stub.dart'
+    if (dart.library.io) 'market_db_loader_io.dart' as market_db;
 
 class TickerUniverseStore extends ChangeNotifier {
   TickerUniverseStore._internal();
@@ -132,6 +134,14 @@ class TickerUniverseStore extends ChangeNotifier {
       final existing = _importedFunds[sym] ?? preloadedMap[sym];
       if (existing != null) {
         found.add(existing);
+        continue;
+      }
+
+      final dbFund = await market_db.loadMarketDbTicker(sym);
+      if (dbFund != null) {
+        _importedFunds[sym] = dbFund;
+        found.add(dbFund);
+        addedNew = true;
         continue;
       }
 

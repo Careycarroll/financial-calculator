@@ -10,6 +10,13 @@ legacy/data/*.zip
 # Dependencies & OS artifacts
 node_modules/
 .DS_Store
+
+# Local market DB & secrets
+market_data.db
+market_data.db-shm
+market_data.db-wal
+.env
+.env.*
 Thumbs.db
 
 # Local-only dev/emulator notes

@@ -90,32 +90,17 @@ class MarketDb {
 
   static Future<String?> findDatabasePath() async {
     final candidates = <String>[];
-    if (Platform.isMacOS) {
-      final home = Platform.environment['HOME'];
-      if (home != null) {
-        candidates.add(
-          p.join(
-            home,
-            'Github Projects',
-            'Investment Database',
-            'market_data.db',
-          ),
-        );
-      }
-    } else if (Platform.isAndroid) {
-      try {
-        final ext = await getExternalStorageDirectory();
-        if (ext != null) candidates.add(p.join(ext.path, 'market_data.db'));
-      } catch (_) {}
-      candidates.add('/storage/emulated/0/InvestmentDatabase/market_data.db');
-      candidates.add('/storage/emulated/0/Investment Database/market_data.db');
-      candidates.add('/sdcard/InvestmentDatabase/market_data.db');
-    }
-
     try {
       final docs = await getApplicationDocumentsDirectory();
       candidates.add(p.join(docs.path, 'market_data.db'));
     } catch (_) {}
+
+    if (Platform.isAndroid) {
+      try {
+        final ext = await getExternalStorageDirectory();
+        if (ext != null) candidates.add(p.join(ext.path, 'market_data.db'));
+      } catch (_) {}
+    }
 
     for (final c in candidates) {
       if (File(c).existsSync()) return c;

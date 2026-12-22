@@ -144,6 +144,27 @@ class _SetupScreenState extends State<SetupScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF161B22),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.storage_outlined, size: 16, color: Color(0xFF58A6FF)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: SelectableText(
+                              'DB Path: ${widget.db.dbPath ?? 'Not initialized'}',
+                              style: const TextStyle(fontSize: 12, color: Colors.white70),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     _stepCard(
                       step: 1,
                       title: 'Universe',

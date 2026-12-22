@@ -43,9 +43,14 @@ class SyncService {
     required void Function(SyncProgress) onProgress,
   }) async {
     final nowIso = DateTime.now().toUtc().toIso8601String();
-    final tickerRows = await db.rawQuery(
-      'SELECT symbol FROM tickers WHERE active = 1 ORDER BY symbol',
-    );
+    final tickerRows = await db.rawQuery('''
+      SELECT symbol FROM tickers
+      WHERE active = 1
+         OR NOT EXISTS (
+           SELECT 1 FROM daily_prices dp WHERE dp.symbol = tickers.symbol
+         )
+      ORDER BY symbol
+    ''');
     final symbols = tickerRows.map((r) => r['symbol'] as String).toList();
 
     final lastDateRows = await db.rawQuery(
@@ -381,10 +386,10 @@ class SyncService {
         WHERE rn <= 20
         GROUP BY symbol
       )
-      SELECT t.symbol, t.tier, t.asset_class, t.active, a.avg_dvol_m
+      SELECT t.symbol, t.sleeve_eligible, t.asset_class, t.active, a.avg_dvol_m
       FROM tickers t
       LEFT JOIN avg_vol a ON a.symbol = t.symbol
-      WHERE t.tier NOT IN ('tier1_core', 'tier2_tactical', 'benchmark_only')
+      WHERE t.sleeve_eligible NOT IN ('tier1_core', 'tier2_tactical', 'benchmark_only')
     ''');
 
     final batch = db.batch();
@@ -409,7 +414,7 @@ class SyncService {
       if (targetActive != currentActive) {
         batch.update(
           'tickers',
-          {'active': targetActive, 'tier': targetTier},
+          {'active': targetActive, 'sleeve_eligible': targetTier},
           where: 'symbol = ?',
           whereArgs: [sym],
         );

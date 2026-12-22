@@ -416,19 +416,6 @@ List<StudioTool> buildStudioTools() => [
     domain: StudioDomain.markets,
     milestone: 'DB',
     isReady: true,
-    builder: (_) => InvestmentDbStudioLauncher(
-      title: 'Market DB Setup & Pipeline',
-      builder: (db) => SetupScreen(
-        db: db,
-        tickerRepo: TickerRepositoryImpl(
-          SecEdgarTickerSource(DefaultAppHttpClient()),
-        ),
-        syncState: ValueNotifier<({bool syncing, SyncProgress? progress})>(
-          (syncing: false, progress: null),
-        ),
-        onStartSync: () {},
-        onSummaryChanged: () {},
-      ),
-    ),
+    builder: (_) => const MarketDbSetupHost(),
   ),
 ];

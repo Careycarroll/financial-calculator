@@ -1,7 +1,13 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import 'core/http/app_http_client.dart';
+import 'data/api_keys.dart';
 import 'data/market_db.dart';
+import 'data/repositories/ticker_repository_impl.dart';
+import 'data/sources/sec_edgar_ticker_source.dart';
+import 'data/sync_service.dart';
+import 'ui/screens/setup_screen.dart';
 
 /// Lazy SQLite launcher for `Investment Database` studios.
 /// Guards local DB access behind `!kIsWeb` so web builds stay green.
@@ -114,5 +120,110 @@ class _InvestmentDbStudioLauncherState
     }
 
     return widget.builder(_db);
+  }
+}
+
+/// Self-contained host for [SetupScreen] wired to the pure-Dart [SyncService].
+/// Lets the app create and populate `market_data.db` directly without Python.
+class MarketDbSetupHost extends StatefulWidget {
+  const MarketDbSetupHost({super.key});
+
+  @override
+  State<MarketDbSetupHost> createState() => _MarketDbSetupHostState();
+}
+
+class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
+  final MarketDb _db = MarketDb();
+  late final TickerRepositoryImpl _tickerRepo = TickerRepositoryImpl(
+    SecEdgarTickerSource(DefaultAppHttpClient()),
+  );
+  final ValueNotifier<({bool syncing, SyncProgress? progress})> _syncState =
+      ValueNotifier((syncing: false, progress: null));
+
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      _loading = false;
+    } else {
+      _openOrInit();
+    }
+  }
+
+  @override
+  void dispose() {
+    _syncState.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openOrInit() async {
+    try {
+      final ok = await _db.openAuto();
+      if (!ok) {
+        await _db.createNewDb();
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _loading = false);
+  }
+
+  Future<void> _startSync() async {
+    if (_syncState.value.syncing || !_db.isOpen) return;
+    _syncState.value = (syncing: true, progress: null);
+    try {
+      final fredKey = await ApiKeys.getFredKey();
+      final conc = await ApiKeys.getSyncConcurrency();
+      await SyncService.syncAll(
+        db: _db.rawDb,
+        fredApiKey: fredKey,
+        concurrency: conc,
+        onProgress: (p) {
+          if (mounted) {
+            _syncState.value = (syncing: true, progress: p);
+          }
+        },
+      );
+    } finally {
+      if (mounted) {
+        _syncState.value = (syncing: false, progress: _syncState.value.progress);
+        setState(() {});
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (kIsWeb) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Market DB Setup & Pipeline')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Local SQLite setup is available on desktop/mobile builds.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70),
+            ),
+          ),
+        ),
+      );
+    }
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Market DB Setup & Pipeline')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    return SetupScreen(
+      db: _db,
+      tickerRepo: _tickerRepo,
+      syncState: _syncState,
+      onStartSync: _startSync,
+      onSummaryChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
   }
 }
