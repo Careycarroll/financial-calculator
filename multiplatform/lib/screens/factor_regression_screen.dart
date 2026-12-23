@@ -10,7 +10,9 @@ import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 enum _DeepDiveMode { single, all, overlay }
 
@@ -218,6 +220,45 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       subtitle:
           'Multivariate OLS across Kenneth French factors (${ds.factorSeries.first.date} to ${ds.factorSeries.last.date}) · ${model.name}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'factor_regression',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'factor_regression',
+            inputs: {
+              'focusTicker': focusFund.ticker,
+              'model': model.id,
+              'rollingMonths': _rollingMonths,
+            },
+            outputs: regression == null
+                ? null
+                : {
+                    'sampleSize': regression.sampleSize,
+                    'rSquared': regression.rSquared,
+                    'adjRSquared': regression.adjRSquared,
+                    'fStat': regression.fStat,
+                    'alphaAnnualized': regression.alpha.annualized,
+                    'alphaTStat': regression.alpha.tStat,
+                    'loadings': [
+                      for (final l in regression.loadings)
+                        {
+                          'key': l.key,
+                          'beta': l.beta,
+                          'stdError': l.stdError,
+                          'tStat': l.tStat,
+                          'pVal': l.pVal,
+                        },
+                    ],
+                  },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              if (inp['rollingMonths'] is num) {
+                _rollingMonths = (inp['rollingMonths'] as num).toInt();
+              }
+            });
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: regression == null

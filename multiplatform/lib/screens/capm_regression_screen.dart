@@ -10,7 +10,9 @@ import '../widgets/export_menu_button.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/sml_chart.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class CapmRegressionScreen extends StatefulWidget {
   const CapmRegressionScreen({super.key});
@@ -176,6 +178,29 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
       subtitle:
           'Benchmark: ${benchFund.ticker} · Rf: ${(rf * 100).toStringAsFixed(1)}% · Window: ${_ws.dateWindow.label}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'capm',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'capm',
+            inputs: {
+              'benchmarkTicker': benchFund.ticker,
+              'annualRf': rf,
+            },
+            outputs: {
+              'analyses': [
+                for (final a in analyses)
+                  {
+                    'ticker': a.fund.ticker,
+                    'beta': a.capm.beta,
+                    'annualizedAlpha': a.capm.annualizedAlpha,
+                    'rSquared': a.capm.rSquared,
+                    'correlation': a.capm.correlation,
+                  },
+              ],
+            },
+          ),
+          onImportEnvelope: (_) {},
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: analyses.isEmpty
