@@ -1,0 +1,83 @@
+import '../../models/tool_io_envelope.dart';
+import '../factor_engine.dart';
+import '../portfolio_optimizer_engine.dart';
+
+/// Executes [runMultiObjectiveOptimization] from a [ToolIoEnvelope] input
+/// payload and returns a new [ToolIoEnvelope] populated with deterministic outputs.
+ToolIoEnvelope runPortfolioOptimizerFromEnvelope(
+  ToolIoEnvelope envelope, {
+  required List<FactorFund> funds,
+  FactorFund? benchmark,
+}) {
+  if (envelope.tool != 'portfolio_optimizer') {
+    throw FormatException(
+      'Expected tool "portfolio_optimizer", got "${envelope.tool}".',
+    );
+  }
+  if (funds.length < 2) {
+    throw const FormatException(
+      'At least 2 resolved funds are required for portfolio_optimizer.',
+    );
+  }
+
+  final inp = envelope.inputs;
+  final warnings = <ToolWarning>[];
+
+  final goalName =
+      (inp['goal'] as String?) ?? OptimizationGoal.values.first.name;
+  final goal = OptimizationGoal.values.firstWhere(
+    (g) => g.name == goalName,
+    orElse: () {
+      warnings.add(
+        ToolWarning(
+          code: 'unknown_goal_fallback',
+          message:
+              'Unknown goal "$goalName"; falling back to ${OptimizationGoal.values.first.name}.',
+          field: 'goal',
+        ),
+      );
+      return OptimizationGoal.values.first;
+    },
+  );
+
+  final covName =
+      (inp['covEstimator'] as String?) ?? CovarianceEstimator.ledoitWolf.name;
+  final covEstimator = CovarianceEstimator.values.firstWhere(
+    (c) => c.name == covName,
+    orElse: () => CovarianceEstimator.ledoitWolf,
+  );
+
+  final res = runMultiObjectiveOptimization(
+    funds: funds,
+    goal: goal,
+    benchmark: benchmark,
+    covEstimator: covEstimator,
+    robustOptimization: (inp['robustOptimization'] as bool?) ?? false,
+    compareAllMandates: (inp['compareAllMandates'] as bool?) ?? false,
+    includeWalkForward: (inp['includeWalkForward'] as bool?) ?? false,
+    rf: (inp['rf'] as num?)?.toDouble() ?? 0.03,
+    riskAversion: (inp['riskAversion'] as num?)?.toDouble() ?? 3.0,
+    targetValue: (inp['targetValue'] as num?)?.toDouble() ?? 0.10,
+    transactionCostBps: (inp['transactionCostBps'] as num?)?.toDouble() ?? 10.0,
+    maxMonths: (inp['maxMonths'] as num?)?.toInt(),
+  );
+
+  return ToolIoEnvelope.now(
+    tool: 'portfolio_optimizer',
+    dataSnapshotId: envelope.dataSnapshotId,
+    inputs: inp,
+    outputs: {
+      'goal': res.goal.name,
+      'covEstimator': res.covEstimator.name,
+      'benchmarkTicker': res.benchmarkTicker,
+      'tickers': res.tickers,
+      'sampleMonths': res.sampleMonths,
+      'startDate': res.startDate,
+      'endDate': res.endDate,
+      'shrinkageIntensity': res.shrinkageIntensity,
+      'sampleConditionNumber': res.sampleConditionNumber,
+      'usedConditionNumber': res.usedConditionNumber,
+    },
+    warnings: warnings,
+  );
+}
