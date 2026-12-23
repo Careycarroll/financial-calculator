@@ -54,13 +54,13 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   late final List<StudioTool> _allTools;
-  StudioDomain _selectedDomain = StudioDomain.portfolios;
+  StudioDomain _selectedDomain = StudioDomain.home;
   /// 0 = hidden, 1 = icons only, 2 = icons + text
   int _railMode = 2;
   final Map<StudioDomain, String> _activeToolByDomain = {
     StudioDomain.home: 'launcher',
     StudioDomain.factors: 'factor-lab',
-    StudioDomain.portfolios: 'portfolio-optimizer',
+    StudioDomain.portfolios: 'portfolio-backtest',
     StudioDomain.simulation: 'monte-carlo',
     StudioDomain.screener: 'fund-screener',
   };
