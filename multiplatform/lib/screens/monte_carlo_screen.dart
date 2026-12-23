@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/factor_engine.dart';
 import '../engine/monte_carlo_engine.dart';
 import '../models/saved_portfolio.dart';
+import '../models/tool_io_envelope.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
@@ -12,6 +13,7 @@ import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class MonteCarloScreen extends StatefulWidget {
   const MonteCarloScreen({super.key});
@@ -200,6 +202,89 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
       subtitle:
           '${activeFunds.length} workspace holdings · $_numSims trials · $_horizonYears-yr horizon · ${_model.label}${_goals.isEmpty ? ' · No cashflow goals (configure in Goals & ALM)' : ' · ${_goals.length} goal(s)'}',
       headerActions: [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: const Size(0, 28),
+          ),
+          onPressed: () => showToolJsonIoDialog(
+            context,
+            toolId: 'monte_carlo',
+            buildExportEnvelope: () => ToolIoEnvelope.now(
+              tool: 'monte_carlo',
+              seed: 42,
+              inputs: {
+                'initialBalance': _initialBalance,
+                'horizonYears': _horizonYears,
+                'numSimulations': _numSims,
+                'model': _model.name,
+                'expectedAnnualReturn': _paramReturnPct / 100.0,
+                'annualVolatility': _paramVolPct / 100.0,
+                'fixedInflationRate': _inflationPct / 100.0,
+                'useGlidePath': _useGlidePath,
+                'useHistoricalInflation': _useHistInflation,
+              },
+              outputs: {
+                'successRatePct': res.successRatePct,
+                'medianFinalNominal': res.medianFinalNominal,
+                'medianFinalReal': res.medianFinalReal,
+                'p10FinalReal': res.p10FinalReal,
+                'p90FinalReal': res.p90FinalReal,
+                'medianCagr': res.medianCagr,
+                'medianMaxDrawdown': res.medianMaxDrawdown,
+                'finalFundedRatioP50': res.finalFundedRatioP50,
+                if (res.medianDepletionYear != null)
+                  'medianDepletionYear': res.medianDepletionYear,
+                'maxSwr90Pct': res.maxSwr90Pct,
+                'maxSwr95Pct': res.maxSwr95Pct,
+                'numSimulations': res.numSimulations,
+              },
+            ),
+            onImportEnvelope: (env) {
+              final inp = env.inputs;
+              setState(() {
+                if (inp['initialBalance'] is num) {
+                  _initialBalance = (inp['initialBalance'] as num).toDouble();
+                }
+                if (inp['horizonYears'] is num) {
+                  _horizonYears = (inp['horizonYears'] as num).toInt();
+                }
+                if (inp['numSimulations'] is num) {
+                  _numSims = (inp['numSimulations'] as num).toInt();
+                }
+                if (inp['model'] is String) {
+                  final name = inp['model'] as String;
+                  _model = MonteCarloModel.values.firstWhere(
+                    (m) => m.name == name,
+                    orElse: () => _model,
+                  );
+                }
+                if (inp['expectedAnnualReturn'] is num) {
+                  _paramReturnPct =
+                      (inp['expectedAnnualReturn'] as num).toDouble() * 100.0;
+                }
+                if (inp['annualVolatility'] is num) {
+                  _paramVolPct =
+                      (inp['annualVolatility'] as num).toDouble() * 100.0;
+                }
+                if (inp['fixedInflationRate'] is num) {
+                  _inflationPct =
+                      (inp['fixedInflationRate'] as num).toDouble() * 100.0;
+                }
+                if (inp['useGlidePath'] is bool) {
+                  _useGlidePath = inp['useGlidePath'] as bool;
+                }
+                if (inp['useHistoricalInflation'] is bool) {
+                  _useHistInflation = inp['useHistoricalInflation'] as bool;
+                }
+                _cachedKey = null;
+              });
+            },
+          ),
+          icon: const Icon(Icons.data_object, size: 14),
+          label: const Text('JSON I/O', style: TextStyle(fontSize: 11)),
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: () => ExportPayload(

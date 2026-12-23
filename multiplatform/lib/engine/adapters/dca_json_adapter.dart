@@ -1,0 +1,67 @@
+import '../../models/tool_io_envelope.dart';
+import '../dca_engine.dart';
+import '../factor_engine.dart';
+
+/// Executes [runDcaComparison] from a [ToolIoEnvelope] input payload and
+/// returns a new [ToolIoEnvelope] populated with deterministic outputs.
+///
+/// The caller supplies resolved [funds] matching the requested tickers.
+ToolIoEnvelope runDcaFromEnvelope(
+  ToolIoEnvelope envelope, {
+  required List<FactorFund> funds,
+}) {
+  if (envelope.tool != 'dca') {
+    throw FormatException('Expected tool "dca", got "${envelope.tool}".');
+  }
+  if (funds.isEmpty) {
+    throw const FormatException('No resolved funds provided for DCA run.');
+  }
+
+  final inp = envelope.inputs;
+  final totalCapital = (inp['totalCapital'] as num?)?.toDouble() ?? 100000.0;
+  if (totalCapital <= 0) {
+    throw const FormatException('inputs.totalCapital must be > 0.');
+  }
+  final dcaMonths = (inp['dcaMonths'] as num?)?.toInt() ?? 12;
+  if (dcaMonths < 1) {
+    throw const FormatException('inputs.dcaMonths must be >= 1.');
+  }
+
+  final rawWeights = inp['weightsPct'];
+  final weightsPct = rawWeights is Map
+      ? rawWeights.map(
+          (k, v) => MapEntry(k.toString().toUpperCase(), (v as num).toDouble()),
+        )
+      : null;
+
+  final res = runDcaComparison(
+    funds: funds,
+    weightsPct: weightsPct,
+    totalCapital: totalCapital,
+    dcaMonths: dcaMonths,
+    annualRf: (inp['annualRf'] as num?)?.toDouble() ?? 0.03,
+    cashEarnsRf: (inp['cashEarnsRf'] as bool?) ?? true,
+    maxMonths: (inp['maxMonths'] as num?)?.toInt(),
+  );
+
+  return ToolIoEnvelope.now(
+    tool: 'dca',
+    dataSnapshotId: envelope.dataSnapshotId,
+    inputs: inp,
+    outputs: {
+      'tickers': res.tickers,
+      'months': res.dates.length,
+      'totalCapital': res.totalCapital,
+      'dcaMonths': res.dcaMonths,
+      'lumpSumEnd': res.lumpSumEnd,
+      'dcaEnd': res.dcaEnd,
+      'lsAdvantageDollars': res.lsAdvantageDollars,
+      'lsAdvantagePct': res.lsAdvantagePct,
+      'lumpSumCagr': res.lumpSumCagr,
+      'dcaIrr': res.dcaIrr,
+      'lumpSumMaxDd': res.lumpSumMaxDd,
+      'dcaMaxDd': res.dcaMaxDd,
+      'cashInterestEarned': res.cashInterestEarned,
+    },
+  );
+}
