@@ -17,6 +17,7 @@ import '../screens/fund_screener_screen.dart';
 import '../screens/manager_performance_screen.dart';
 import '../screens/monte_carlo_screen.dart';
 import '../screens/options_stress_screen.dart';
+import '../screens/optimizer_lab_screen.dart';
 import '../screens/pca_screen.dart';
 import '../screens/portfolio_backtest_screen.dart';
 import '../screens/portfolio_optimizer_screen.dart';
@@ -107,6 +108,17 @@ const studioDomains = [
 
 List<StudioTool> buildStudioTools() => [
   // Home / Dev
+  StudioTool(
+    id: 'optimizer-lab',
+    title: 'Optimizer Layout Lab',
+    shortTitle: 'Optimizer Lab',
+    description:
+        'Compare 3 Material 3 Portfolio Optimizer layouts (Workbench, Bento, Focus) with collapsible settings.',
+    domain: StudioDomain.home,
+    milestone: 'M1',
+    isReady: true,
+    builder: (_) => const OptimizerLabScreen(),
+  ),
   StudioTool(
     id: 'template-gallery',
     title: 'Template Gallery',

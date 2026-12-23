@@ -15,28 +15,20 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
       listenable: ws,
       builder: (context, _) {
         final wf = ws.activeWorkflow;
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: const BoxDecoration(
-            color: AppColors.bg,
-            border: Border(bottom: BorderSide(color: AppColors.border)),
-          ),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 8,
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               if (wf != null)
                 Wrap(
-                  spacing: 6,
+                  spacing: 5,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       '${wf.title}:',
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: AppColors.accent,
                       ),
@@ -47,10 +39,11 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                         child: ChoiceChip(
                           label: Text(
                             wf.steps[i].label,
-                            style: const TextStyle(fontSize: 11),
+                            style: const TextStyle(fontSize: 10.5),
                           ),
                           selected: i == ws.workflowStepIndex,
                           visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                           onSelected: (_) {
                             ws.setWorkflowStep(i);
                             onOpenToolId(wf.steps[i].toolId);
@@ -61,7 +54,7 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                       tooltip: 'Exit Guided Workflow',
                       icon: const Icon(
                         Icons.close,
-                        size: 16,
+                        size: 14,
                         color: AppColors.textSecondary,
                       ),
                       visualDensity: VisualDensity.compact,
@@ -73,12 +66,12 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                 Text(
                   'Workspace · Focus: ${ws.focusTicker} (${ws.activeTickers.length} active)',
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     color: AppColors.textSecondary,
                   ),
                 ),
               Wrap(
-                spacing: 10,
+                spacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _pillButton(
@@ -98,14 +91,14 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                     underline: const SizedBox.shrink(),
                     dropdownColor: AppColors.surfaceElevated,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
                       color: AppColors.textPrimary,
                     ),
                     items: DateWindowPreset.values
                         .map(
                           (p) => DropdownMenuItem(
                             value: p,
-                            child: Text('Window: ${p.label}'),
+                            child: Text('Window: ${p.label}', style: const TextStyle(fontSize: 11)),
                           ),
                         )
                         .toList(),
@@ -117,13 +110,13 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                     onPressed: ws.resetDefaults,
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
+                        horizontal: 6,
+                        vertical: 1,
                       ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: const Text('Reset', style: TextStyle(fontSize: 12)),
+                    child: const Text('Reset', style: TextStyle(fontSize: 11)),
                   ),
                 ],
               ),
@@ -141,17 +134,17 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
         decoration: BoxDecoration(
           color: AppColors.surfaceElevated,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: AppColors.border),
         ),
         child: Text(
           label,
-          style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
+          style: const TextStyle(fontSize: 11, color: AppColors.textPrimary, fontWeight: FontWeight.w500),
         ),
       ),
     );

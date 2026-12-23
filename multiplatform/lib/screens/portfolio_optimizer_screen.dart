@@ -10,6 +10,8 @@ import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import '../widgets/backtest_charts.dart';
+import '../widgets/composition_chart.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
@@ -40,6 +42,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
   double _globalMaxPct = 100.0;
   double _maxTurnoverPct = 100.0;
   double _costBps = 10.0;
+  int _activeTab = 0;
   final Map<String, ({double min, double max})> _perAssetBounds = {};
   final Map<String, AssetGroup> _assetGroups = {};
   final Map<AssetGroup, ({double min, double max})> _groupBoundsPct = {
@@ -333,22 +336,296 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           )
         else if (res != null) ...[
           _buildScorecards(res),
-          if (res.mandateComparison.isNotEmpty) _buildAllMandatesTable(res),
-          _buildDonutsRow(res),
-          _buildMetricsComparisonTable(res),
-          _buildTrailingReturnsTable(res),
-          _buildHistoryCharts(res),
-          if (res.walkForwardOos != null) _buildWalkForwardSection(res),
-          _buildAssetWeightsTable(res),
-          if (res.optimalFactorReg != null && res.providedFactorReg != null)
-            _buildFactorExposureTable(res),
-          if (res.frontier.length >= 2) _buildFrontierSection(res),
-          _buildCorrelationSection(res),
-          if (_showRegimePerformance && res.regimeRows.isNotEmpty)
-            _buildRegimeTable(res),
-          _buildDrawdownAndRollingSection(res),
+          Align(alignment: Alignment.centerLeft, child: _buildViewTabs()),
+          if (_activeTab == 0) ...[
+            if (res.mandateComparison.isNotEmpty) _buildAllMandatesTable(res),
+            _buildDonutsRow(res),
+            _twoCol(
+              _buildMetricsComparisonTable(res),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildTrailingReturnsTable(res),
+                  const SizedBox(height: 12),
+                  _buildAssetWeightsTable(res),
+                ],
+              ),
+            ),
+          ] else if (_activeTab == 1) ...[
+            _buildHistoryCharts(res),
+            _twoCol(
+              _buildTrailingReturnsTable(res),
+              res.walkForwardOos != null
+                  ? _buildWalkForwardSection(res)
+                  : const SizedBox.shrink(),
+            ),
+            _buildDrawdownAndRollingSection(res),
+          ] else if (_activeTab == 2) ...[
+            if (res.frontier.length >= 2) _buildFrontierSection(res),
+            if (_showRegimePerformance && res.regimeRows.isNotEmpty)
+              _twoCol(_buildCorrelationSection(res), _buildRegimeTable(res))
+            else
+              _buildCorrelationSection(res),
+            if (res.optimalFactorReg != null && res.providedFactorReg != null)
+              _buildFactorExposureTable(res),
+          ] else ...[
+            CustomizableDashboardGrid(
+              storageKey: 'portfolio_optimizer_all',
+              items: [
+                if (res.mandateComparison.isNotEmpty)
+                  DashboardItem(
+                    id: 'mandates',
+                    title: 'All-Mandate Comparison Matrix',
+                    defaultFullWidth: true,
+                    defaultRows: 6,
+                    canAutoFit: true,
+                    child: _buildAllMandatesTable(res),
+                  ),
+                DashboardItem(
+                  id: 'donut_provided',
+                  title: 'Provided Portfolio Donut',
+                  defaultSpan: 4,
+                  defaultRows: 7,
+                  preferredAspectRatio: 1.35,
+                  child: _buildProvidedDonut(res),
+                ),
+                DashboardItem(
+                  id: 'donut_optimal',
+                  title: 'Optimal Portfolio Donut',
+                  defaultSpan: 4,
+                  defaultRows: 7,
+                  preferredAspectRatio: 1.35,
+                  child: _buildOptimalDonut(res),
+                ),
+                DashboardItem(
+                  id: 'donut_risk',
+                  title: 'Optimal Risk Contribution Donut',
+                  defaultSpan: 4,
+                  defaultRows: 7,
+                  preferredAspectRatio: 1.35,
+                  child: _buildRiskDonut(res),
+                ),
+                DashboardItem(
+                  id: 'metrics',
+                  title: 'Portfolio Performance Metrics',
+                  defaultFullWidth: false,
+                  defaultRows: 11,
+                  canAutoFit: true,
+                  child: _buildMetricsComparisonTable(res),
+                ),
+                DashboardItem(
+                  id: 'trailing',
+                  title: 'Trailing Returns',
+                  defaultFullWidth: false,
+                  defaultRows: 5,
+                  canAutoFit: true,
+                  child: _buildTrailingReturnsTable(res),
+                ),
+                DashboardItem(
+                  id: 'weights',
+                  title: 'Asset Weights & Contributions',
+                  defaultFullWidth: false,
+                  defaultRows: 5,
+                  canAutoFit: true,
+                  child: _buildAssetWeightsTable(res),
+                ),
+                DashboardItem(
+                  id: 'portfolio_growth',
+                  title: 'Portfolio Growth (\$10,000 Initial)',
+                  defaultFullWidth: true,
+                  defaultRows: 10,
+                  preferredAspectRatio: 3.0,
+                  child: _buildPortfolioGrowthChart(res),
+                ),
+                if (res.annualRows.isNotEmpty)
+                  DashboardItem(
+                    id: 'annual_returns',
+                    title: 'Annual Returns (Optimal vs. Provided)',
+                    defaultFullWidth: true,
+                    defaultRows: 10,
+                    preferredAspectRatio: 3.0,
+                    child: _buildAnnualReturnsChart(res),
+                  ),
+                if (res.walkForwardOos != null)
+                  DashboardItem(
+                    id: 'walk_forward',
+                    title: 'Walk-Forward Validation',
+                    defaultFullWidth: true,
+                    defaultRows: 10,
+                    preferredAspectRatio: 3.0,
+                    child: _buildWalkForwardSection(res),
+                  ),
+                if (res.optimalFactorReg != null && res.providedFactorReg != null)
+                  DashboardItem(
+                    id: 'factor_exposure',
+                    title: 'Factor Exposure',
+                    defaultFullWidth: true,
+                    defaultRows: 10,
+                    preferredAspectRatio: 2.8,
+                    child: _buildFactorExposureTable(res),
+                  ),
+                if (res.frontier.length >= 2) ...[
+                  DashboardItem(
+                    id: 'efficient_frontier',
+                    title: 'Efficient Frontier & Portfolio Placement',
+                    defaultFullWidth: false,
+                    defaultRows: 10,
+                    preferredAspectRatio: 1.8,
+                    child: _buildEfficientFrontierChart(res),
+                  ),
+                  DashboardItem(
+                    id: 'frontier_transition',
+                    title: 'Portfolio Transition Map',
+                    defaultFullWidth: false,
+                    defaultRows: 10,
+                    preferredAspectRatio: 1.8,
+                    child: _buildFrontierTransitionChart(res),
+                  ),
+                ],
+                DashboardItem(
+                  id: 'correlation',
+                  title: 'Asset Correlation Matrix',
+                  defaultFullWidth: false,
+                  defaultRows: 6,
+                  preferredAspectRatio: 1.6,
+                  child: _buildCorrelationSection(res),
+                ),
+                if (_showRegimePerformance && res.regimeRows.isNotEmpty)
+                  DashboardItem(
+                    id: 'regimes',
+                    title: 'Market Regime Performance',
+                    defaultFullWidth: false,
+                    defaultRows: 5,
+                    canAutoFit: true,
+                    child: _buildRegimeTable(res),
+                  ),
+                DashboardItem(
+                  id: 'drawdown_chart',
+                  title: 'Historical Drawdowns (%)',
+                  defaultSpan: 12,
+                  defaultRows: 10,
+                  preferredAspectRatio: 3.0,
+                  child: _buildHistoricalDrawdownChart(res),
+                ),
+                if (res.rolling3YDates.length >= 2)
+                  DashboardItem(
+                    id: 'rolling_return',
+                    title: 'Rolling 36M Annualized Return (%)',
+                    defaultSpan: 12,
+                    defaultRows: 10,
+                    preferredAspectRatio: 3.0,
+                    child: _buildRollingReturnChart(res),
+                  ),
+                if (res.optimalTopDrawdowns.isNotEmpty)
+                  DashboardItem(
+                    id: 'top_drawdowns',
+                    title: 'Top Drawdown Periods',
+                    defaultSpan: 6,
+                    defaultRows: 6,
+                    canAutoFit: true,
+                    child: _buildTopDrawdownsTable(res),
+                  ),
+              ],
+            ),
+          ],
         ],
       ],
+    );
+  }
+
+  Widget _twoCol(Widget left, Widget right) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 920) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              left,
+              const SizedBox(height: 12),
+              right,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: left),
+            const SizedBox(width: 12),
+            Expanded(child: right),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildViewTabs() {
+    const tabs = [
+      (0, 'Overview', Icons.dashboard_outlined),
+      (1, 'Performance', Icons.show_chart_rounded),
+      (2, 'Frontier & Risk', Icons.scatter_plot_outlined),
+      (3, 'All', Icons.view_agenda_outlined),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (idx, label, icon) in tabs) ...[
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => setState(() => _activeTab = idx),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: _activeTab == idx
+                      ? AppColors.accent.withValues(alpha: 0.16)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: _activeTab == idx
+                        ? AppColors.accent.withValues(alpha: 0.45)
+                        : Colors.transparent,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 14,
+                      color: _activeTab == idx
+                          ? AppColors.accent
+                          : AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: _activeTab == idx
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: _activeTab == idx
+                            ? AppColors.accent
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -874,6 +1151,62 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           infoText: 'CVaR 95% measures annualized expected loss in the worst 5% of months. Condition number κ(Σ) measures covariance matrix stability (lower is more stable).',
         ),
       ],
+    );
+  }
+
+  Widget _buildProvidedDonut(PortfolioOptimizationResult res) {
+    final baseSlices = [
+      for (int i = 0; i < res.assetRows.length; i++)
+        DonutSlice(
+          label: res.assetRows[i].ticker,
+          valuePct: res.assetRows[i].baselineWeight * 100.0,
+          color: _palette[i % _palette.length],
+        ),
+    ];
+    return ChartCard(
+      title: 'Provided Portfolio (${res.baseline.label})',
+      child: CompositionChart(
+        storageId: 'opt_donut_provided',
+        slices: baseSlices,
+      ),
+    );
+  }
+
+  Widget _buildOptimalDonut(PortfolioOptimizationResult res) {
+    final optSlices = [
+      for (int i = 0; i < res.assetRows.length; i++)
+        DonutSlice(
+          label: res.assetRows[i].ticker,
+          valuePct: res.assetRows[i].optimalWeight * 100.0,
+          color: _palette[i % _palette.length],
+        ),
+    ];
+    return ChartCard(
+      title: 'Optimal Portfolio (${res.goal.label})',
+      infoText: 'Target capital weights solving the selected mandate under your min/max bounds.',
+      child: CompositionChart(
+        storageId: 'opt_donut_optimal',
+        slices: optSlices,
+      ),
+    );
+  }
+
+  Widget _buildRiskDonut(PortfolioOptimizationResult res) {
+    final riskSlices = [
+      for (int i = 0; i < res.assetRows.length; i++)
+        DonutSlice(
+          label: res.assetRows[i].ticker,
+          valuePct: math.max(0.0, res.assetRows[i].optimalRiskContrib * 100.0),
+          color: _palette[i % _palette.length],
+        ),
+    ];
+    return ChartCard(
+      title: 'Optimal Risk Contribution (%)',
+      infoText: 'Share of total portfolio variance contributed by each asset. Compare against capital weights to spot hidden risk concentration.',
+      child: CompositionChart(
+        storageId: 'opt_donut_risk',
+        slices: riskSlices,
+      ),
     );
   }
 
@@ -1465,7 +1798,38 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
     );
   }
 
-  Widget _buildHistoryCharts(PortfolioOptimizationResult res) {
+  Widget _buildPortfolioGrowthChart(PortfolioOptimizationResult res) {
+    return ChartCard(
+      title: 'Portfolio Growth (\$10,000 Initial)',
+      infoText:
+          'Tracks cumulative growth of Optimal vs. Provided vs. Benchmark.',
+      child: MultiSeriesLineChart(
+        unitSuffix: '',
+        series: [
+          OverlayLineSeries(
+            label: 'Optimal (${res.goal.label})',
+            color: AppColors.positive,
+            dates: res.dates,
+            values: res.optimalGrowth,
+          ),
+          OverlayLineSeries(
+            label: 'Provided (${res.baseline.label})',
+            color: AppColors.accent,
+            dates: res.dates,
+            values: res.baselineGrowth,
+          ),
+          OverlayLineSeries(
+            label: res.benchmarkTicker,
+            color: AppColors.warning,
+            dates: res.dates,
+            values: res.benchmarkGrowth,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnnualReturnsChart(PortfolioOptimizationResult res) {
     final barRows = [
       for (final a in res.annualRows)
         BacktestAnnualRow(
@@ -1474,52 +1838,39 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           benchmarkReturn: a.baselineReturn,
         ),
     ];
+    return ChartCard(
+      title: 'Annual Returns (Optimal vs. Provided)',
+      child: AnnualComparisonBarChart(
+        portfolioLabel: 'Optimal',
+        benchmarkLabel: 'Provided',
+        rows: barRows,
+      ),
+    );
+  }
+
+  Widget _buildHistoryCharts(PortfolioOptimizationResult res) {
     return Column(
       children: [
-        ChartCard(
-          title: 'Portfolio Growth (\$10,000 Initial)',
-          infoText:
-              'Tracks cumulative growth of Optimal vs. Provided vs. Benchmark.',
-          child: MultiSeriesLineChart(
-            unitSuffix: '',
-            series: [
-              OverlayLineSeries(
-                label: 'Optimal (${res.goal.label})',
-                color: AppColors.positive,
-                dates: res.dates,
-                values: res.optimalGrowth,
-              ),
-              OverlayLineSeries(
-                label: 'Provided (${res.baseline.label})',
-                color: AppColors.accent,
-                dates: res.dates,
-                values: res.baselineGrowth,
-              ),
-              OverlayLineSeries(
-                label: res.benchmarkTicker,
-                color: AppColors.warning,
-                dates: res.dates,
-                values: res.benchmarkGrowth,
-              ),
-            ],
-          ),
-        ),
-        if (barRows.isNotEmpty) ...[
+        _buildPortfolioGrowthChart(res),
+        if (res.annualRows.isNotEmpty) ...[
           const SizedBox(height: 14),
-          ChartCard(
-            title: 'Annual Returns (Optimal vs. Provided)',
-            child: AnnualComparisonBarChart(
-              portfolioLabel: 'Optimal',
-              benchmarkLabel: 'Provided',
-              rows: barRows,
-            ),
-          ),
+          _buildAnnualReturnsChart(res),
         ],
       ],
     );
   }
 
   Widget _buildFrontierSection(PortfolioOptimizationResult res) {
+    return Column(
+      children: [
+        _buildEfficientFrontierChart(res),
+        const SizedBox(height: 14),
+        _buildFrontierTransitionChart(res),
+      ],
+    );
+  }
+
+  Widget _buildEfficientFrontierChart(PortfolioOptimizationResult res) {
     final pts = <FrontierPoint>[
       for (final r in res.assetRows)
         FrontierPoint(
@@ -1548,26 +1899,24 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           ret: p.expectedReturn * 100.0,
         ),
     ];
+    return ChartCard(
+      title: 'Efficient Frontier & Portfolio Placement',
+      infoText:
+          'Shows individual holdings, Provided portfolio, and Optimal portfolio against the efficient frontier.',
+      child: SizedBox(
+        height: 260,
+        child: EfficientFrontierChart(frontierCurve: curve, assets: pts),
+      ),
+    );
+  }
 
-    return Column(
-      children: [
-        ChartCard(
-          title: 'Efficient Frontier & Portfolio Placement',
-          infoText: 'Shows individual holdings, Provided portfolio, and Optimal portfolio against the efficient frontier.',
-          child: SizedBox(
-            height: 260,
-            child: EfficientFrontierChart(frontierCurve: curve, assets: pts),
-          ),
-        ),
-        const SizedBox(height: 14),
-        ChartCard(
-          title: 'Portfolio Transition Map (Weight Shift Along Frontier)',
-          child: FrontierTransitionChart(
-            tickers: res.tickers,
-            frontier: res.frontier,
-          ),
-        ),
-      ],
+  Widget _buildFrontierTransitionChart(PortfolioOptimizationResult res) {
+    return ChartCard(
+      title: 'Portfolio Transition Map (Weight Shift Along Frontier)',
+      child: FrontierTransitionChart(
+        tickers: res.tickers,
+        frontier: res.frontier,
+      ),
     );
   }
 
@@ -1619,6 +1968,92 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           ],
         );
       }).toList(),
+    );
+  }
+
+  Widget _buildHistoricalDrawdownChart(PortfolioOptimizationResult res) {
+    return ChartCard(
+      title: 'Historical Drawdowns (%)',
+      child: MultiSeriesLineChart(
+        unitSuffix: '%',
+        series: [
+          OverlayLineSeries(
+            label: 'Optimal DD',
+            color: AppColors.positive,
+            dates: res.dates,
+            values: res.optimalDrawdownPct,
+          ),
+          OverlayLineSeries(
+            label: 'Provided DD',
+            color: AppColors.negative,
+            dates: res.dates,
+            values: res.baselineDrawdownPct,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopDrawdownsTable(PortfolioOptimizationResult res) {
+    return AnalyticsTableCard(
+      title: 'Optimal Portfolio — Top Drawdown Periods',
+      columns: const [
+        DataColumn(label: Text('Start')),
+        DataColumn(label: Text('Trough')),
+        DataColumn(label: Text('Recovery')),
+        DataColumn(label: Text('Depth'), numeric: true),
+        DataColumn(label: Text('Length (M)'), numeric: true),
+      ],
+      rows: res.optimalTopDrawdowns
+          .map(
+            (d) => DataRow(
+              cells: [
+                DataCell(Text(d.start)),
+                DataCell(Text(d.trough)),
+                DataCell(Text(d.recovery)),
+                DataCell(
+                  Text(
+                    '${d.depthPct.toStringAsFixed(2)}%',
+                    style: const TextStyle(
+                      color: AppColors.negative,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                DataCell(Text('${d.lengthMonths}')),
+              ],
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  Widget _buildRollingReturnChart(PortfolioOptimizationResult res) {
+    return ChartCard(
+      title: 'Rolling 36M Annualized Return (%)',
+      child: MultiSeriesLineChart(
+        unitSuffix: '%',
+        series: [
+          OverlayLineSeries(
+            label: 'Optimal',
+            color: AppColors.positive,
+            dates: res.rolling3YDates,
+            values: res.rolling3YOpt,
+          ),
+          OverlayLineSeries(
+            label: 'Provided',
+            color: AppColors.accent,
+            dates: res.rolling3YDates,
+            values: res.rolling3YBase,
+          ),
+          OverlayLineSeries(
+            label: res.benchmarkTicker,
+            color: AppColors.warning,
+            dates: res.rolling3YDates,
+            values: res.rolling3YBench,
+          ),
+        ],
+      ),
     );
   }
 

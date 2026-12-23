@@ -324,12 +324,14 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                                   Icon(Icons.lightbulb_outline,
                                       size: 18, color: AppColors.accent),
                                   SizedBox(width: 8),
-                                  Text(
-                                    'How to Decide: Key Concepts',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
+                                  Expanded(
+                                    child: Text(
+                                      'How to Decide: Key Concepts',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -553,12 +555,14 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                                   Icon(Icons.lightbulb_outline,
                                       size: 18, color: AppColors.accent),
                                   SizedBox(width: 8),
-                                  Text(
-                                    'How to Decide: Key Concepts',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
+                                  Expanded(
+                                    child: Text(
+                                      'How to Decide: Key Concepts',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
                                     ),
                                   ),
                                 ],

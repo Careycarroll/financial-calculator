@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/factor_engine.dart';
 import '../theme/app_theme.dart';
 import 'chart_interaction.dart';
+import 'customizable_dashboard_grid.dart';
 
 class FactorLoadingsChart extends StatelessWidget {
   final List<FactorLoadingResult> loadings;
@@ -220,7 +221,7 @@ class RollingLoadingsChart extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         InteractiveChartFrame(
-          height: 220,
+          height: 260,
           painterBuilder: (hoverPos) =>
               _RollingLoadingsPainter(points, factorMeta, hoverPos),
           hitTest: (pos, size) {
@@ -348,9 +349,12 @@ class _SimpleLegend extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        Flexible(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          ),
         ),
       ],
     );
@@ -420,7 +424,7 @@ class ResidualsTimeSeriesChart extends StatelessWidget {
   Widget build(BuildContext context) {
     if (residuals.length < 2) return const SizedBox(height: 160);
     return InteractiveChartFrame(
-      height: 190,
+      height: 220,
       painterBuilder: (hoverPos) =>
           _ResidualsPainter(dates, residuals, hoverPos),
       hitTest: (pos, size) {
@@ -553,7 +557,7 @@ class RollingAlphaR2Chart extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         InteractiveChartFrame(
-          height: 200,
+          height: 260,
           painterBuilder: (hoverPos) =>
               _RollingAlphaR2Painter(points, hoverPos),
           hitTest: (pos, size) {
@@ -702,7 +706,7 @@ class ActualVsPredictedChart extends StatelessWidget {
   Widget build(BuildContext context) {
     if (actualExcess.length < 3) return const SizedBox(height: 200);
     return InteractiveChartFrame(
-      height: 240,
+      height: 280,
       painterBuilder: (hoverPos) =>
           _ActualVsPredictedPainter(actualExcess, fitted, hoverPos),
       hitTest: (pos, size) {
@@ -925,7 +929,9 @@ class MultiSeriesLineChart extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         InteractiveChartFrame(
-          height: height,
+          height: DashboardCardSizeScope.maybeOf(context) != null
+              ? math.max(100.0, DashboardCardSizeScope.maybeOf(context)!.height - 78.0)
+              : height,
           painterBuilder: (hoverPos) => _MultiSeriesPainter(
             valid,
             allDates,

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import 'chart_interaction.dart';
+import 'customizable_dashboard_grid.dart';
 
 class FrontierPoint {
   final String label;
@@ -52,8 +53,13 @@ class EfficientFrontierChart extends StatelessWidget {
     minY = math.max(0.0, minY - 2.0);
     maxY += 2.0;
 
+    final scope = DashboardCardSizeScope.maybeOf(context);
+    final chartHeight = scope != null
+        ? math.max(110.0, scope.height - 56.0)
+        : 320.0;
+
     return InteractiveChartFrame(
-      height: 280,
+      height: chartHeight,
       painterBuilder: (_) =>
           _FrontierPainter(frontierCurve, assets, minX, maxX, minY, maxY),
       hitTest: (pos, size) {
@@ -239,7 +245,7 @@ class PercentileFanChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 240,
+      height: 280,
       width: double.infinity,
       child: CustomPaint(painter: _FanChartPainter(points)),
     );

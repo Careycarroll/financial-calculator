@@ -6,6 +6,7 @@ import '../engine/optimization_engine.dart';
 import '../engine/portfolio_backtest_engine.dart';
 import '../theme/app_theme.dart';
 import 'chart_interaction.dart';
+import 'customizable_dashboard_grid.dart';
 import 'factor_charts.dart';
 
 class DonutSlice {
@@ -41,15 +42,21 @@ class AllocationDonutChart extends StatelessWidget {
       );
     }
 
+    final scope = DashboardCardSizeScope.maybeOf(context);
+    final donutSize = scope != null
+        ? math.min(scope.width * 0.48, math.max(88.0, scope.height - 96.0))
+            .clamp(88.0, 220.0)
+        : 210.0;
+
     return Wrap(
       spacing: 24,
       runSpacing: 16,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         SizedBox(
-          width: 210,
+          width: donutSize,
           child: InteractiveChartFrame(
-            height: 210,
+            height: donutSize,
             painterBuilder: (_) => _DonutPainter(positiveSlices),
             hitTest: (pos, size) {
               final center = Offset(size.width / 2, size.height / 2);
@@ -105,11 +112,11 @@ class AllocationDonutChart extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 64,
+                  const SizedBox(width: 6),
+                  Flexible(
                     child: Text(
                       s.label,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -117,11 +124,15 @@ class AllocationDonutChart extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(
-                    '${s.valuePct.toStringAsFixed(1)}%',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      '${s.valuePct.toStringAsFixed(1)}%',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 ],
@@ -198,7 +209,9 @@ class AnnualComparisonBarChart extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         InteractiveChartFrame(
-          height: 230,
+          height: DashboardCardSizeScope.maybeOf(context) != null
+              ? math.max(100.0, DashboardCardSizeScope.maybeOf(context)!.height - 76.0)
+              : 260,
           painterBuilder: (hoverPos) => _AnnualBarPainter(rows, hoverPos),
           hitTest: (pos, size) {
             const leftPad = 50.0;
@@ -250,9 +263,12 @@ class AnnualComparisonBarChart extends StatelessWidget {
           decoration: BoxDecoration(color: c, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        Flexible(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          ),
         ),
       ],
     );
@@ -359,7 +375,7 @@ class ReturnHistogramChart extends StatelessWidget {
   Widget build(BuildContext context) {
     if (bins.isEmpty) return const SizedBox(height: 160);
     return InteractiveChartFrame(
-      height: 200,
+      height: 240,
       painterBuilder: (hoverPos) => _HistogramPainter(bins, hoverPos),
       hitTest: (pos, size) {
         const leftPad = 42.0;
@@ -493,11 +509,14 @@ class FrontierTransitionChart extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 5),
-                  Text(
-                    tickers[i],
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textSecondary,
+                  Flexible(
+                    child: Text(
+                      tickers[i],
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 ],
@@ -506,7 +525,7 @@ class FrontierTransitionChart extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         InteractiveChartFrame(
-          height: 240,
+          height: 280,
           painterBuilder: (hoverPos) =>
               _FrontierTransitionPainter(tickers, frontier, hoverPos),
           hitTest: (pos, size) {
