@@ -36,6 +36,10 @@ class StudioScaffold extends StatefulWidget {
 class _StudioScaffoldState extends State<StudioScaffold> {
   bool _showSidebar = true;
 
+  Widget _buildSidebarWithHideControl() {
+    return widget.sidebar!;
+  }
+
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[
@@ -125,36 +129,73 @@ class _StudioScaffoldState extends State<StudioScaffold> {
       }
     });
 
+    final isCollapsed = widget.sidebar != null && !_showSidebar;
     final bodyContent = SizedBox(
       width: double.infinity,
-      child: (widget.sidebar == null || !_showSidebar)
+      child: widget.sidebar == null
           ? _buildSectionsColumn()
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                if (constraints.maxWidth >= 1040) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: 270, child: widget.sidebar!),
-                      const SizedBox(width: 10),
-                      Expanded(child: _buildSectionsColumn()),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+          : !_showSidebar
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    widget.sidebar!,
-                    const SizedBox(height: 6),
-                    _buildSectionsColumn(),
+                    _EdgeCollapseHandle(
+                      isCollapsed: true,
+                      onTap: () => setState(() => _showSidebar = true),
+                    ),
+                    Expanded(child: _buildSectionsColumn()),
                   ],
-                );
-              },
-            ),
+                )
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isWide = constraints.maxWidth >= 1040;
+                    final content = isWide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 270,
+                                child: _buildSidebarWithHideControl(),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(child: _buildSectionsColumn()),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildSidebarWithHideControl(),
+                              const SizedBox(height: 6),
+                              _buildSectionsColumn(),
+                            ],
+                          );
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        content,
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          left: isWide ? 244 : null,
+                          right: isWide ? null : 2,
+                          child: _EdgeCollapseHandle(
+                            isCollapsed: false,
+                            onTap: () => setState(() => _showSidebar = false),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
     );
 
+    final horizontalLeft = isCollapsed ? 0.0 : 8.0;
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: EdgeInsets.only(
+        left: horizontalLeft,
+        right: 8,
+        top: 8,
+        bottom: 8,
+      ),
       child: widget.captureKey == null
           ? bodyContent
           : RepaintBoundary(
@@ -162,7 +203,12 @@ class _StudioScaffoldState extends State<StudioScaffold> {
               child: ColoredBox(
                 color: AppColors.bg,
                 child: Padding(
-                  padding: const EdgeInsets.all(8),
+                  padding: EdgeInsets.only(
+                    left: horizontalLeft,
+                    right: 8,
+                    top: 8,
+                    bottom: 8,
+                  ),
                   child: bodyContent,
                 ),
               ),
@@ -1133,6 +1179,91 @@ class _EditableMetricValueState extends State<_EditableMetricValue> {
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: widget.color,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Edge hover zone that reveals a compact chevron pill to collapse or expand
+/// the studio control panel without permanently consuming layout space.
+class _EdgeCollapseHandle extends StatefulWidget {
+  final bool isCollapsed;
+  final VoidCallback onTap;
+
+  const _EdgeCollapseHandle({
+    required this.isCollapsed,
+    required this.onTap,
+  });
+
+  @override
+  State<_EdgeCollapseHandle> createState() => _EdgeCollapseHandleState();
+}
+
+class _EdgeCollapseHandleState extends State<_EdgeCollapseHandle> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tooltip = widget.isCollapsed ? 'Show controls' : 'Hide controls';
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: widget.onTap,
+        child: SizedBox(
+          width: widget.isCollapsed ? 16 : 24,
+          child: Align(
+            alignment: widget.isCollapsed
+                ? Alignment.topLeft
+                : Alignment.topRight,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 9),
+              child: Tooltip(
+                message: tooltip,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 140),
+                  opacity: _hovered
+                      ? 1.0
+                      : (widget.isCollapsed ? 0.55 : 0.0),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    width: _hovered
+                        ? 20
+                        : (widget.isCollapsed ? 14 : 14),
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceElevated,
+                      borderRadius: widget.isCollapsed
+                          ? const BorderRadius.horizontal(
+                              right: Radius.circular(6),
+                            )
+                          : const BorderRadius.horizontal(
+                              left: Radius.circular(6),
+                            ),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x33000000),
+                          blurRadius: 6,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      widget.isCollapsed
+                          ? Icons.chevron_right
+                          : Icons.chevron_left,
+                      size: 16,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
