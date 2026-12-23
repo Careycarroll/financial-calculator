@@ -4,6 +4,40 @@ import 'package:material_ui/material_ui.dart';
 import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
 
+/// Compact reusable button for studio `headerActions` that opens the
+/// [ToolIoEnvelope] import/export dialog.
+class ToolJsonIoButton extends StatelessWidget {
+  final String toolId;
+  final ToolIoEnvelope Function() buildExportEnvelope;
+  final void Function(ToolIoEnvelope envelope) onImportEnvelope;
+
+  const ToolJsonIoButton({
+    super.key,
+    required this.toolId,
+    required this.buildExportEnvelope,
+    required this.onImportEnvelope,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        minimumSize: const Size(0, 28),
+      ),
+      onPressed: () => showToolJsonIoDialog(
+        context,
+        toolId: toolId,
+        buildExportEnvelope: buildExportEnvelope,
+        onImportEnvelope: onImportEnvelope,
+      ),
+      icon: const Icon(Icons.data_object, size: 14),
+      label: const Text('JSON I/O', style: TextStyle(fontSize: 11)),
+    );
+  }
+}
+
 /// Opens a reusable dialog to import a [ToolIoEnvelope] JSON payload into the
 /// current tool or copy its exported output JSON.
 Future<void> showToolJsonIoDialog(

@@ -8,7 +8,9 @@ import '../theme/app_theme.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class DcaComparatorScreen extends StatefulWidget {
   const DcaComparatorScreen({super.key});
@@ -152,6 +154,46 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
           ? 'Select at least 1 active ticker'
           : '\$${(_totalCapital / 1000).toStringAsFixed(0)}k deployed over ${_dcaMonths}M vs. Lump Sum · ${res.dates.length}M window',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'dca',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'dca',
+            inputs: {
+              'totalCapital': _totalCapital,
+              'dcaMonths': _dcaMonths,
+              'cashEarnsRf': _cashEarnsRf,
+            },
+            outputs: res == null
+                ? null
+                : {
+                    'tickers': res.tickers,
+                    'months': res.dates.length,
+                    'lumpSumEnd': res.lumpSumEnd,
+                    'dcaEnd': res.dcaEnd,
+                    'lsAdvantageDollars': res.lsAdvantageDollars,
+                    'lsAdvantagePct': res.lsAdvantagePct,
+                    'lumpSumCagr': res.lumpSumCagr,
+                    'dcaIrr': res.dcaIrr,
+                    'lumpSumMaxDd': res.lumpSumMaxDd,
+                    'dcaMaxDd': res.dcaMaxDd,
+                    'cashInterestEarned': res.cashInterestEarned,
+                  },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              if (inp['totalCapital'] is num) {
+                _totalCapital = (inp['totalCapital'] as num).toDouble();
+              }
+              if (inp['dcaMonths'] is num) {
+                _dcaMonths = (inp['dcaMonths'] as num).toInt();
+              }
+              if (inp['cashEarnsRf'] is bool) {
+                _cashEarnsRf = inp['cashEarnsRf'] as bool;
+              }
+            });
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: res == null

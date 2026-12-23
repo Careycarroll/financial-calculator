@@ -14,7 +14,9 @@ import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class PortfolioBacktestScreen extends StatefulWidget {
   const PortfolioBacktestScreen({super.key});
@@ -276,6 +278,62 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       subtitle:
           '${activeHoldings.length} holdings vs. ${benchFund.ticker} · Rebalance: ${_rebalance.label} · Window: ${_ws.dateWindow.label}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'portfolio_backtest',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'portfolio_backtest',
+            inputs: {
+              'initialBalance': _initialBalance,
+              'rebalance': _rebalance.name,
+              'reinvestDividends': _reinvestDividends,
+              'expenseRatioAnnual': _expenseRatioPct / 100.0,
+              'rebalanceCostBps': _rebalanceCostBps,
+              'includeYtd': _includeYtd,
+              'benchmarkTicker': benchFund.ticker,
+            },
+            outputs: result == null
+                ? null
+                : {
+                    'months': result.months,
+                    'cagr': result.portfolioStats.cagr,
+                    'finalBalance': result.portfolioStats.finalBalance,
+                    'annualVolatility': result.portfolioStats.annualVolatility,
+                    'sharpeRatio': result.portfolioStats.sharpeRatio,
+                    'sortinoRatio': result.portfolioStats.sortinoRatio,
+                    'maxDrawdown': result.portfolioStats.maxDrawdown,
+                    'benchmarkCagr': result.benchmarkStats.cagr,
+                  },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              if (inp['initialBalance'] is num) {
+                _initialBalance = (inp['initialBalance'] as num).toDouble();
+              }
+              if (inp['rebalance'] is String) {
+                final name = inp['rebalance'] as String;
+                _rebalance = RebalanceFrequency.values.firstWhere(
+                  (r) => r.name == name,
+                  orElse: () => _rebalance,
+                );
+              }
+              if (inp['reinvestDividends'] is bool) {
+                _reinvestDividends = inp['reinvestDividends'] as bool;
+              }
+              if (inp['expenseRatioAnnual'] is num) {
+                _expenseRatioPct =
+                    (inp['expenseRatioAnnual'] as num).toDouble() * 100.0;
+              }
+              if (inp['rebalanceCostBps'] is num) {
+                _rebalanceCostBps =
+                    (inp['rebalanceCostBps'] as num).toDouble();
+              }
+              if (inp['includeYtd'] is bool) {
+                _includeYtd = inp['includeYtd'] as bool;
+              }
+            });
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: result == null
