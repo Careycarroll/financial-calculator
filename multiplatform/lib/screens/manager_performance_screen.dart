@@ -14,7 +14,9 @@ import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 enum _ManagerMode { performance, factorMatching }
 
@@ -230,6 +232,21 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       subtitle:
           'Active Manager: ${focusFund.ticker} vs. ${benchFund.ticker} · Window: ${_ws.dateWindow.label}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'manager_performance',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'manager_performance',
+            inputs: {'tickers': _ws.activeTickers},
+          ),
+          onImportEnvelope: (env) {
+            final raw = env.inputs['tickers'];
+            if (raw is List) {
+              _ws.setActiveTickers(
+                raw.map((e) => e.toString().toUpperCase()).toList(),
+              );
+            }
+          },
+        ),
         SegmentedButton<_ManagerMode>(
           segments: const [
             ButtonSegment(

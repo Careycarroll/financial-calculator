@@ -9,7 +9,9 @@ import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/template_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class AssetCorrelationScreen extends StatefulWidget {
   const AssetCorrelationScreen({super.key});
@@ -162,6 +164,21 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
           ? 'Select at least 2 active tickers'
           : '${corrRes.tickers.length} assets · ${corrRes.sampleMonths}/${corrRes.fullSampleMonths}M (${_regime.label}) · ENB: ${corrRes.effectiveBets.toStringAsFixed(1)}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'asset_correlation',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'asset_correlation',
+            inputs: {'tickers': _ws.activeTickers},
+          ),
+          onImportEnvelope: (env) {
+            final raw = env.inputs['tickers'];
+            if (raw is List) {
+              _ws.setActiveTickers(
+                raw.map((e) => e.toString().toUpperCase()).toList(),
+              );
+            }
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: corrRes == null

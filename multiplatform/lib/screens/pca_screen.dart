@@ -13,7 +13,9 @@ import '../widgets/pca_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class PcaScreen extends StatefulWidget {
   const PcaScreen({super.key});
@@ -154,6 +156,21 @@ class _PcaScreenState extends State<PcaScreen> {
       subtitle:
           'Jacobi eigendecomposition · Matrix: ${_mode == PcaMatrixMode.correlation ? 'Correlation' : 'Covariance'} · Window: ${_ws.dateWindow.label}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'pca',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'pca',
+            inputs: {'tickers': _ws.activeTickers},
+          ),
+          onImportEnvelope: (env) {
+            final raw = env.inputs['tickers'];
+            if (raw is List) {
+              _ws.setActiveTickers(
+                raw.map((e) => e.toString().toUpperCase()).toList(),
+              );
+            }
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: pca == null

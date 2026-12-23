@@ -12,7 +12,9 @@ import '../widgets/backtest_charts.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class AssetAnalyticsScreen extends StatefulWidget {
   const AssetAnalyticsScreen({super.key});
@@ -151,6 +153,21 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
           ? 'Select at least 1 active ticker'
           : '${res.tickers.length} assets · ${res.dates.length}M aligned · Rolling ${res.rollingWindowMonths}M',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'asset_analytics',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'asset_analytics',
+            inputs: {'tickers': _ws.activeTickers},
+          ),
+          onImportEnvelope: (env) {
+            final raw = env.inputs['tickers'];
+            if (raw is List) {
+              _ws.setActiveTickers(
+                raw.map((e) => e.toString().toUpperCase()).toList(),
+              );
+            }
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: res == null

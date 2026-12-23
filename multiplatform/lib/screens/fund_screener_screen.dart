@@ -7,7 +7,9 @@ import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class FundScreenerScreen extends StatefulWidget {
   const FundScreenerScreen({super.key});
@@ -168,6 +170,21 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
       subtitle:
           '${rows.length} of ${allFunds.length} loaded funds passing filters · Benchmark: ${benchFund.ticker} · Sorted by: ${_sortBy.label} (${_sortAscending ? 'Asc' : 'Desc'})',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'fund_screener',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'fund_screener',
+            inputs: {'tickers': _ws.activeTickers},
+          ),
+          onImportEnvelope: (env) {
+            final raw = env.inputs['tickers'];
+            if (raw is List) {
+              _ws.setActiveTickers(
+                raw.map((e) => e.toString().toUpperCase()).toList(),
+              );
+            }
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: rows.isEmpty

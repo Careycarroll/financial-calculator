@@ -12,7 +12,9 @@ import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 enum _OptGoal { tangency, gmv, riskParity }
 
@@ -268,6 +270,21 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
       subtitle:
           '${_robustOptimization ? 'Robust (Resampled)' : 'Mean-Variance'} ${_excessReturnFrontier ? 'Excess Return ' : ''}Frontier · Bounds: ${_assetConstraints ? '${_minWeightPct.toInt()}%–${_maxWeightPct.toInt()}%' : 'Unconstrained'} · Rf: ${(_ws.riskFreeRateAnnual * 100).toStringAsFixed(1)}%',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'efficient_frontier',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'efficient_frontier',
+            inputs: {'tickers': _ws.activeTickers},
+          ),
+          onImportEnvelope: (env) {
+            final raw = env.inputs['tickers'];
+            if (raw is List) {
+              _ws.setActiveTickers(
+                raw.map((e) => e.toString().toUpperCase()).toList(),
+              );
+            }
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: (res == null || selectedOpt == null)

@@ -8,7 +8,9 @@ import '../theme/app_theme.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class TacticalAllocationScreen extends StatefulWidget {
   const TacticalAllocationScreen({super.key});
@@ -173,6 +175,21 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
           ? 'Select at least 1 active ticker'
           : '${res.tickers.length} risk assets · ${_model.label} (${_lookbackMonths}M) · Safe Haven: ${res.safeHavenLabel}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'tactical_allocation',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'tactical_allocation',
+            inputs: {'tickers': _ws.activeTickers},
+          ),
+          onImportEnvelope: (env) {
+            final raw = env.inputs['tickers'];
+            if (raw is List) {
+              _ws.setActiveTickers(
+                raw.map((e) => e.toString().toUpperCase()).toList(),
+              );
+            }
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: res == null
