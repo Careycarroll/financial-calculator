@@ -17,7 +17,9 @@ import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class PortfolioOptimizerScreen extends StatefulWidget {
   const PortfolioOptimizerScreen({super.key});
@@ -245,6 +247,54 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           ? 'Select at least 2 active tickers'
           : '${res.tickers.length} assets · ${res.goal.label} · ${res.covEstimator.label} (κ = ${res.usedConditionNumber.toStringAsFixed(1)}) · ${res.startDate} → ${res.endDate}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'portfolio_optimizer',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'portfolio_optimizer',
+            inputs: {
+              'goal': _goal.name,
+              'covEstimator': _covEstimator.name,
+              'riskAversion': _riskAversion,
+              'targetValue': _targetPct / 100.0,
+            },
+            outputs: res == null
+                ? null
+                : {
+                    'goal': res.goal.name,
+                    'covEstimator': res.covEstimator.name,
+                    'benchmarkTicker': res.benchmarkTicker,
+                    'tickers': res.tickers,
+                    'sampleMonths': res.sampleMonths,
+                    'shrinkageIntensity': res.shrinkageIntensity,
+                    'usedConditionNumber': res.usedConditionNumber,
+                  },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              if (inp['goal'] is String) {
+                final name = inp['goal'] as String;
+                _goal = OptimizationGoal.values.firstWhere(
+                  (g) => g.name == name,
+                  orElse: () => _goal,
+                );
+              }
+              if (inp['covEstimator'] is String) {
+                final name = inp['covEstimator'] as String;
+                _covEstimator = CovarianceEstimator.values.firstWhere(
+                  (c) => c.name == name,
+                  orElse: () => _covEstimator,
+                );
+              }
+              if (inp['riskAversion'] is num) {
+                _riskAversion = (inp['riskAversion'] as num).toDouble();
+              }
+              if (inp['targetValue'] is num) {
+                _targetPct = (inp['targetValue'] as num).toDouble() * 100.0;
+              }
+            });
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: res == null

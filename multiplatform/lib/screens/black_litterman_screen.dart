@@ -11,7 +11,9 @@ import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class BlackLittermanScreen extends StatefulWidget {
   const BlackLittermanScreen({super.key});
@@ -306,6 +308,53 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
       subtitle:
           '${activeFunds.length} assets · δ: ${(res?.effectiveRiskAversion ?? _riskAversion).toStringAsFixed(2)} · τ: ${_tau.toStringAsFixed(2)} · ${_views.length + _factorViews.length} active view(s)',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'black_litterman',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'black_litterman',
+            inputs: {
+              'riskAversion': _riskAversion,
+              'tau': _tau,
+              'minWeight': _minWeightPct / 100.0,
+              'maxWeight': _maxWeightPct / 100.0,
+            },
+            outputs: res == null
+                ? null
+                : {
+                    'sampleMonths': res.sampleMonths,
+                    'effectiveRiskAversion': res.effectiveRiskAversion,
+                    'trackingErrorVsPrior': res.trackingErrorVsPrior,
+                    'informationRatioVsPrior': res.informationRatioVsPrior,
+                    'assets': [
+                      for (final a in res.assets)
+                        {
+                          'ticker': a.ticker,
+                          'priorWeight': a.priorWeight,
+                          'blWeight': a.blWeight,
+                          'impliedReturn': a.impliedReturn,
+                          'posteriorReturn': a.posteriorReturn,
+                        },
+                    ],
+                  },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              if (inp['riskAversion'] is num) {
+                _riskAversion = (inp['riskAversion'] as num).toDouble();
+              }
+              if (inp['tau'] is num) {
+                _tau = (inp['tau'] as num).toDouble();
+              }
+              if (inp['minWeight'] is num) {
+                _minWeightPct = (inp['minWeight'] as num).toDouble() * 100.0;
+              }
+              if (inp['maxWeight'] is num) {
+                _maxWeightPct = (inp['maxWeight'] as num).toDouble() * 100.0;
+              }
+            });
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: res == null
