@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
+import 'ticker_picker_dialog.dart';
 
 /// Standard responsive shell for every analytics studio.
 /// On wide viewports (>= 1040px), [sidebar] sits alongside [sections] in a two-column layout;
@@ -733,7 +734,30 @@ class TickerUniverseBar extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+              ),
+              onPressed: () => showTickerPickerDialog(
+                context,
+                activeTickers: items
+                    .where((e) => e.isActive)
+                    .map((e) => e.ticker)
+                    .toList(),
+                availableTickers: items
+                    .map((e) => (ticker: e.ticker, name: e.name))
+                    .toList(),
+                onLoadTickers: onLoadBulk,
+              ),
+              child: const Tooltip(
+                message: 'Browse tickers & saved portfolios',
+                child: Icon(Icons.manage_search, size: 15),
+              ),
+            ),
+            const SizedBox(width: 4),
             FilledButton(
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,

@@ -24,7 +24,10 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
   FactorDataset? _dataset;
   String? _loadError;
 
-  int _sidebarTab = 0; // 0 = Settings, 1 = Goals & ALM
+  int _sidebarTab = 0; // 0 = Settings, 1 = Goals & ALM, 2 = Holdings
+  final TextEditingController _bulkController = TextEditingController();
+  String _bulkStatus = '';
+  List<String> _suggestions = const [];
   double _initialBalance = 100000.0;
   int _horizonYears = 30;
   int _numSims = 10000;
@@ -260,7 +263,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           },
         ),
       ],
-      sidebar: _buildSidebar(),
+      sidebar: _buildSidebar(allFunds),
       sections: [
         _buildScorecards(res),
         if (activeFunds.isNotEmpty)
@@ -304,7 +307,48 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
     );
   }
 
-  Widget _buildSidebar() {
+  Future<void> _applyBulkTickers(String raw) async {
+    final tokens = raw
+        .toUpperCase()
+        .split(RegExp(r'[,\s]+'))
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toSet()
+        .toList();
+    if (tokens.isEmpty) return;
+    final ds = _dataset;
+    if (ds == null) return;
+    setState(() => _bulkStatus = 'Loading ${tokens.join(', ')}...');
+    final resolved = await TickerUniverseStore.instance.resolveTickers(
+      tokens,
+      ds.preloadedFunds,
+    );
+    if (!mounted) return;
+    if (resolved.found.isNotEmpty) {
+      final merged = <String>{
+        ..._ws.activeTickers,
+        ...resolved.found.map((f) => f.ticker),
+      }.toList();
+      _ws.setActiveTickers(merged);
+    }
+    setState(() {
+      _bulkStatus = resolved.missing.isEmpty
+          ? 'Loaded ${resolved.found.length} ticker(s).'
+          : 'Loaded ${resolved.found.length}; missing: ${resolved.missing.join(', ')}';
+    });
+  }
+
+  void _onBulkInputChanged(String raw) {
+    final tokens = raw.trim().split(RegExp(r'[,\s]+'));
+    final lastToken = tokens.isNotEmpty ? tokens.last : '';
+    setState(() {
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
+    });
+  }
+
+  Widget _buildSidebar(List<FactorFund> allFunds) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -337,13 +381,54 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                     onTap: () => setState(() => _sidebarTab = 1),
                   ),
                 ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _McTabBtn(
+                    label: 'Holdings',
+                    selected: _sidebarTab == 2,
+                    onTap: () => setState(() => _sidebarTab = 2),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 14),
-            if (_sidebarTab == 0) _buildSettingsTab() else _buildGoalsTab(),
+            if (_sidebarTab == 0)
+              _buildSettingsTab()
+            else if (_sidebarTab == 1)
+              _buildGoalsTab()
+            else
+              _buildHoldingsTab(allFunds),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildHoldingsTab(List<FactorFund> allFunds) {
+    final indexed = TickerUniverseStore.instance.indexedCount;
+    return TickerUniverseBar(
+      label: 'Holdings Universe',
+      items: allFunds
+          .map(
+            (f) => UniverseTickerItem(
+              ticker: f.ticker,
+              name: f.name,
+              isActive: _ws.activeTickers.contains(f.ticker),
+              isFocused: f.ticker == _ws.focusTicker,
+            ),
+          )
+          .toList(),
+      onSelectTicker: _ws.setFocusTicker,
+      onRemoveTicker:
+          _ws.activeTickers.length > 1 ? _ws.removeActiveTicker : null,
+      bulkController: _bulkController,
+      onLoadBulk: _applyBulkTickers,
+      onBulkInputChanged: _onBulkInputChanged,
+      suggestions: _suggestions,
+      indexBadge: indexed > 0
+          ? '$indexed local tickers indexed — type any ticker to search & load'
+          : null,
+      bulkStatus: _bulkStatus,
     );
   }
 
