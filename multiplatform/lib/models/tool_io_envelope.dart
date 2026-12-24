@@ -49,12 +49,15 @@ class ToolWarning {
 /// and exporting reproducible execution outputs.
 class ToolIoEnvelope {
   static const int currentSchemaVersion = 1;
+  static const String defaultEngineVersion = '1.0.0';
 
   final int schemaVersion;
+  final String engineVersion;
   final String tool;
   final String timestamp;
   final String? dataSnapshotId;
   final int? seed;
+  final String? runId;
   final Map<String, dynamic> inputs;
   final Map<String, dynamic>? outputs;
   final List<ToolWarning> warnings;
@@ -62,32 +65,94 @@ class ToolIoEnvelope {
 
   const ToolIoEnvelope({
     this.schemaVersion = currentSchemaVersion,
+    this.engineVersion = defaultEngineVersion,
     required this.tool,
     required this.timestamp,
     this.dataSnapshotId,
     this.seed,
+    this.runId,
     required this.inputs,
     this.outputs,
     this.warnings = const [],
     this.errors = const [],
   });
 
-  /// Creates a new envelope stamped with the current UTC ISO-8601 time.
+  /// Canonical JSON encoding with recursively sorted object keys so
+  /// identical logical payloads always produce the same byte sequence.
+  static String canonicalJsonEncode(Object? value) {
+    Object? normalize(Object? v) {
+      if (v is Map) {
+        final keys = v.keys.map((k) => k.toString()).toList()..sort();
+        return {for (final k in keys) k: normalize(v[k])};
+      }
+      if (v is List) {
+        return [for (final e in v) normalize(e)];
+      }
+      return v;
+    }
+
+    return jsonEncode(normalize(value));
+  }
+
+  /// Computes a deterministic content-hashed `runId` (64-bit FNV-1a hex)
+  /// from `(schemaVersion, engineVersion, tool, canonical inputs,
+  /// dataSnapshotId, seed)` for caching, deduplication, and run diffing.
+  static String computeRunId({
+    int schemaVersion = currentSchemaVersion,
+    String engineVersion = defaultEngineVersion,
+    required String tool,
+    required Map<String, dynamic> inputs,
+    String? dataSnapshotId,
+    int? seed,
+  }) {
+    final payload = canonicalJsonEncode({
+      'schemaVersion': schemaVersion,
+      'engineVersion': engineVersion,
+      'tool': tool,
+      'inputs': inputs,
+      'dataSnapshotId': ?dataSnapshotId,
+      'seed': ?seed,
+    });
+    // Pure-Dart 64-bit FNV-1a hash (no external crypto dependency).
+    var hash = BigInt.parse('cbf29ce484222325', radix: 16);
+    final prime = BigInt.parse('100000001b3', radix: 16);
+    final mask = (BigInt.one << 64) - BigInt.one;
+    for (final byte in utf8.encode(payload)) {
+      hash = ((hash ^ BigInt.from(byte)) * prime) & mask;
+    }
+    return hash.toRadixString(16).padLeft(16, '0');
+  }
+
+  /// Creates a new envelope stamped with the current UTC ISO-8601 time
+  /// and a deterministic content-hashed [runId].
   factory ToolIoEnvelope.now({
     required String tool,
     required Map<String, dynamic> inputs,
     Map<String, dynamic>? outputs,
+    String engineVersion = defaultEngineVersion,
     String? dataSnapshotId,
     int? seed,
+    String? runId,
     List<ToolWarning> warnings = const [],
     List<String> errors = const [],
   }) {
+    final resolvedRunId = runId ??
+        computeRunId(
+          schemaVersion: currentSchemaVersion,
+          engineVersion: engineVersion,
+          tool: tool,
+          inputs: inputs,
+          dataSnapshotId: dataSnapshotId,
+          seed: seed,
+        );
     return ToolIoEnvelope(
       schemaVersion: currentSchemaVersion,
+      engineVersion: engineVersion,
       tool: tool,
       timestamp: DateTime.now().toUtc().toIso8601String(),
       dataSnapshotId: dataSnapshotId,
       seed: seed,
+      runId: resolvedRunId,
       inputs: inputs,
       outputs: outputs,
       warnings: warnings,
@@ -97,8 +162,10 @@ class ToolIoEnvelope {
 
   Map<String, dynamic> toJson() => {
         'schemaVersion': schemaVersion,
+        'engineVersion': engineVersion,
         'tool': tool,
         'timestamp': timestamp,
+        if (runId != null) 'runId': runId,
         if (dataSnapshotId != null) 'dataSnapshotId': dataSnapshotId,
         if (seed != null) 'seed': seed,
         'inputs': inputs,
@@ -148,11 +215,13 @@ class ToolIoEnvelope {
 
     return ToolIoEnvelope(
       schemaVersion: version,
+      engineVersion: (json['engineVersion'] as String?) ?? defaultEngineVersion,
       tool: tool.trim(),
       timestamp: (json['timestamp'] as String?) ??
           DateTime.now().toUtc().toIso8601String(),
       dataSnapshotId: json['dataSnapshotId'] as String?,
       seed: json['seed'] as int?,
+      runId: json['runId'] as String?,
       inputs: Map<String, dynamic>.from(inputs),
       outputs: outputsRaw == null
           ? null

@@ -468,6 +468,7 @@ EfficientFrontierResult computeEfficientFrontierAnalysis(
   String? endYm,
   int? maxMonths,
   int numPoints = 25,
+  int seed = 42,
 }) {
   final rawStats = computeAssetOptimizationStats(
     funds,
@@ -556,7 +557,7 @@ EfficientFrontierResult computeEfficientFrontierAnalysis(
     }
   } else {
     // Michaud-style Resampled Efficient Frontier (16 deterministic perturbations)
-    final rng = math.Random(42);
+    final rng = math.Random(seed);
     const resamples = 16;
     final avgWeights = List.generate(
       numPoints,
