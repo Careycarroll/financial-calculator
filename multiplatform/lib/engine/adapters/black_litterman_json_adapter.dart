@@ -1,4 +1,5 @@
 import '../../models/tool_io_envelope.dart';
+import '../../models/tool_validation.dart';
 import '../black_litterman_engine.dart';
 import '../factor_engine.dart';
 
@@ -37,6 +38,26 @@ ToolIoEnvelope runBlackLittermanFromEnvelope(
   final priorWeights = hasValidPrior
       ? rawPrior.map((e) => (e as num).toDouble()).toList()
       : List<double>.filled(funds.length, 1.0 / funds.length);
+  if (hasValidPrior) {
+    ToolValidation.validateWeightsSum(
+      priorWeights,
+      field: 'inputs.priorWeights',
+    );
+  }
+  final minWeight = (inp['minWeight'] as num?)?.toDouble() ?? 0.0;
+  final maxWeight = (inp['maxWeight'] as num?)?.toDouble() ?? 1.0;
+  if (minWeight > maxWeight) {
+    throw const ToolValidationException(
+      code: ToolErrorCodes.invalidBounds,
+      field: 'inputs.minWeight',
+      message: 'minWeight must be <= maxWeight.',
+    );
+  }
+  final annualRf = ToolValidation.normalizeRate(
+    (inp['annualRf'] as num?) ?? 0.03,
+    field: 'inputs.annualRf',
+    unit: inp['rateUnit'] as String?,
+  );
 
   final requestedMaxMonths = (inp['maxMonths'] as num?)?.toInt();
   final res = runBlackLitterman(
@@ -46,9 +67,9 @@ ToolIoEnvelope runBlackLittermanFromEnvelope(
     riskAversion: (inp['riskAversion'] as num?)?.toDouble() ?? 2.5,
     targetBenchmarkReturn: (inp['targetBenchmarkReturn'] as num?)?.toDouble(),
     tau: (inp['tau'] as num?)?.toDouble() ?? 0.05,
-    minWeight: (inp['minWeight'] as num?)?.toDouble() ?? 0.0,
-    maxWeight: (inp['maxWeight'] as num?)?.toDouble() ?? 1.0,
-    annualRf: (inp['annualRf'] as num?)?.toDouble() ?? 0.03,
+    minWeight: minWeight,
+    maxWeight: maxWeight,
+    annualRf: annualRf,
     rollingLookbackMonths: (inp['rollingLookbackMonths'] as num?)?.toInt() ?? 36,
     maxMonths: requestedMaxMonths,
   );

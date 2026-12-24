@@ -1,4 +1,5 @@
 import '../../models/tool_io_envelope.dart';
+import '../../models/tool_validation.dart';
 import '../dca_engine.dart';
 import '../factor_engine.dart';
 
@@ -18,14 +19,24 @@ ToolIoEnvelope runDcaFromEnvelope(
   }
 
   final inp = envelope.inputs;
-  final totalCapital = (inp['totalCapital'] as num?)?.toDouble() ?? 100000.0;
-  if (totalCapital <= 0) {
-    throw const FormatException('inputs.totalCapital must be > 0.');
-  }
+  final totalCapital = ToolValidation.requirePositive(
+    (inp['totalCapital'] as num?) ?? 100000.0,
+    field: 'inputs.totalCapital',
+    code: ToolErrorCodes.nonPositiveCapital,
+  );
   final dcaMonths = (inp['dcaMonths'] as num?)?.toInt() ?? 12;
   if (dcaMonths < 1) {
-    throw const FormatException('inputs.dcaMonths must be >= 1.');
+    throw const ToolValidationException(
+      code: ToolErrorCodes.invalidHorizon,
+      field: 'inputs.dcaMonths',
+      message: 'inputs.dcaMonths must be >= 1.',
+    );
   }
+  final annualRf = ToolValidation.normalizeRate(
+    (inp['annualRf'] as num?) ?? 0.03,
+    field: 'inputs.annualRf',
+    unit: inp['rateUnit'] as String?,
+  );
 
   final warnings = <ToolWarning>[];
   final rawWeights = inp['weightsPct'];
@@ -50,7 +61,7 @@ ToolIoEnvelope runDcaFromEnvelope(
     weightsPct: weightsPct,
     totalCapital: totalCapital,
     dcaMonths: dcaMonths,
-    annualRf: (inp['annualRf'] as num?)?.toDouble() ?? 0.03,
+    annualRf: annualRf,
     cashEarnsRf: (inp['cashEarnsRf'] as bool?) ?? true,
     maxMonths: requestedMaxMonths,
   );
