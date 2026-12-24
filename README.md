@@ -224,6 +224,23 @@ The price elasticity tab supports arbitrary linear demand/supply equations:
 
 ---
 
+## Multiplatform Flutter App (`multiplatform/`)
+
+The repo also includes a Flutter/Dart multiplatform workbench (macOS & Web) featuring 14 analytics studios built around pure Dart engines in `multiplatform/lib/engine/`:
+
+- **Hover-reveal studio controls toggle:** `StudioScaffold` (`multiplatform/lib/widgets/studio_templates.dart`) provides a hover-reveal `<` / `>` edge caret handle to collapse/expand the control panel without consuming permanent layout space (and flush to the left navigation rail when collapsed).
+- **Standardized ticker picker:** All 14 studios use `TickerUniverseBar` (including Monte Carlo's **Holdings** tab) with a centered dual-panel **Ticker Search & Saved Portfolios** dialog (`multiplatform/lib/widgets/ticker_picker_dialog.dart`) backed by the Market DB and `PortfolioStore`.
+- **JSON Import / Export (`ToolIoEnvelope`):** Versioned, reproducible JSON schema (`multiplatform/lib/models/tool_io_envelope.dart`) supporting optional `seed` and `dataSnapshotId`, structured `warnings`, and canonical example inputs via the `⋮ → JSON I/O` button (**Load Example** tab) across all 14 studios. Deterministic engine adapters (`multiplatform/lib/engine/adapters/`) cover `monte_carlo`, `dca`, `portfolio_backtest`, `black_litterman`, `portfolio_optimizer`, `capm`, and `factor_regression`.
+
+### Testing (from `multiplatform/`)
+
+```bash
+flutter analyze lib/models/ lib/engine/adapters/ lib/widgets/ lib/screens/
+flutter test test/tool_io_envelope_test.dart test/monte_carlo_json_adapter_test.dart
+```
+
+---
+
 ## Future / Planned
 
 - **Cloudflare Worker proxy** — replace `proxy.js` with a hosted edge function so the 10-K Analyzer works on the live GitHub Pages site without any local setup required
