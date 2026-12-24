@@ -28,16 +28,28 @@ ToolIoEnvelope runFactorRegressionFromEnvelope(
     );
   }
 
+  final warnings = <ToolWarning>[];
   final res = runMultivariateRegression(
     alignedData,
     factorKeys,
     definitions: definitions,
   );
 
+  if (res.sampleSize < 24) {
+    warnings.add(
+      ToolWarning(
+        code: ToolWarningCodes.shortSample,
+        message:
+            'Regression has only ${res.sampleSize} observations (< 24); factor loadings may be unstable.',
+      ),
+    );
+  }
+
   return ToolIoEnvelope.now(
     tool: 'factor_regression',
     dataSnapshotId: envelope.dataSnapshotId,
     inputs: inp,
+    warnings: warnings,
     outputs: {
       'sampleSize': res.sampleSize,
       'degreesOfFreedom': res.degreesOfFreedom,

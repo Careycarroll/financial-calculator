@@ -12,6 +12,7 @@ class SyncProgress {
   final String current;
   final int rowsUpserted;
   final int errors;
+  final int skipped;
   final int yahooDone;
   final int yahooTotal;
   final String yahooCurrent;
@@ -26,6 +27,7 @@ class SyncProgress {
     required this.current,
     required this.rowsUpserted,
     required this.errors,
+    this.skipped = 0,
     this.yahooDone = 0,
     this.yahooTotal = 0,
     this.yahooCurrent = '',
@@ -40,12 +42,14 @@ class SyncService {
     required sqflite.Database db,
     String fredApiKey = '',
     int concurrency = 20,
+    bool skipRecent = false,
+    Duration recentThreshold = const Duration(hours: 18),
     bool Function()? isCancelled,
     required void Function(SyncProgress) onProgress,
   }) async {
     final nowIso = DateTime.now().toUtc().toIso8601String();
     final tickerRows = await db.rawQuery('''
-      SELECT symbol FROM tickers
+      SELECT symbol, last_synced_at FROM tickers
       WHERE active = 1
          OR NOT EXISTS (
            SELECT 1 FROM daily_prices dp WHERE dp.symbol = tickers.symbol
@@ -53,6 +57,11 @@ class SyncService {
       ORDER BY symbol
     ''');
     final symbols = tickerRows.map((r) => r['symbol'] as String).toList();
+    final lastSyncedAt = <String, String>{};
+    for (final r in tickerRows) {
+      final ts = r['last_synced_at'] as String?;
+      if (ts != null) lastSyncedAt[r['symbol'] as String] = ts;
+    }
 
     final lastDateRows = await db.rawQuery(
       'SELECT symbol, MAX(date) AS max_date FROM daily_prices GROUP BY symbol',
@@ -65,6 +74,7 @@ class SyncService {
 
     int rowsUpserted = 0;
     int errors = 0;
+    int skipped = 0;
     int yahooDone = 0;
     int fredDone = 0;
     int fredTotal = 0;
@@ -79,6 +89,7 @@ class SyncService {
         current: yahooCurrent,
         rowsUpserted: rowsUpserted,
         errors: errors,
+        skipped: skipped,
         yahooDone: yahooDone,
         yahooTotal: symbols.length,
         yahooCurrent: yahooCurrent,
@@ -122,6 +133,20 @@ class SyncService {
             if (i >= symbols.length) break;
             nextIdx++;
             final sym = symbols[i];
+            if (skipRecent) {
+              final prevIso = lastSyncedAt[sym];
+              if (prevIso != null && lastDates.containsKey(sym)) {
+                final prevDt = DateTime.tryParse(prevIso);
+                if (prevDt != null &&
+                    nowUtc.difference(prevDt.toUtc()) < recentThreshold) {
+                  skipped++;
+                  yahooDone++;
+                  yahooCurrent = sym;
+                  emit('Syncing');
+                  continue;
+                }
+              }
+            }
             try {
               final lastDateStr = lastDates[sym];
               final isBackfill = lastDateStr == null ||
@@ -274,6 +299,7 @@ class SyncService {
 
         Future<void> fredWorker() async {
           while (true) {
+            if (isCancelled?.call() == true) break;
             final i = fredIdx;
             if (i >= fredIds.length) break;
             fredIdx++;

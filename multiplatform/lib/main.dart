@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'navigation/studio_registry.dart';
+import 'features/investment_db/data/auto_import_service.dart';
 import 'screens/home_studios_screen.dart';
 import 'services/diagnostics_log.dart';
 import 'services/display_settings.dart';
@@ -72,6 +73,7 @@ class _AppShellState extends State<AppShell> {
     WorkspaceContext.instance.ensureLoaded();
     DisplaySettings.instance.load();
     RetirementPlanStore.instance.ensureLoaded();
+    AutoImportService.instance.loadAndMaybeRun();
     WorkspaceContext.instance.addListener(_onWorkspaceNav);
   }
 
@@ -474,7 +476,11 @@ class _AppShellState extends State<AppShell> {
     showDialog<void>(
       context: context,
       builder: (ctx) => ListenableBuilder(
-        listenable: Listenable.merge([ds, DiagnosticsLog.instance]),
+        listenable: Listenable.merge([
+          ds,
+          DiagnosticsLog.instance,
+          AutoImportService.instance,
+        ]),
         builder: (ctx, _) {
           final pct = (ds.textScale * 100).round();
           final currentPreset = ds.preset;
@@ -758,6 +764,90 @@ class _AppShellState extends State<AppShell> {
                       divisions: 12,
                       label: '${ds.gridRowHeight.round()} px',
                       onChanged: (v) => ds.setGridRowHeight(v),
+                    ),
+                    const Divider(height: 20, color: AppColors.border),
+                    const Text(
+                      'Data & Auto-Import',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        'Auto-import ticker & Fed data on startup',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: const Text(
+                        'Fast-skips recently synced data and runs in the background.',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                      value: AutoImportService.instance.enabled,
+                      onChanged: (v) =>
+                          AutoImportService.instance.setEnabled(v),
+                    ),
+                    Builder(
+                      builder: (_) {
+                        final svc = AutoImportService.instance;
+                        final lastAt = svc.lastUpdatedAt;
+                        final tsLabel = lastAt == null
+                            ? 'Never synced'
+                            : 'Last updated: ${lastAt.replaceFirst('T', ' ').split('.').first} UTC';
+                        final statusLine = svc.progress != null && svc.isSyncing
+                            ? 'Syncing ${svc.progress!.yahooDone}/${svc.progress!.yahooTotal} (${svc.progress!.skipped} skipped)'
+                            : (svc.lastStatus.isNotEmpty
+                                ? svc.lastStatus
+                                : tsLabel);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              statusLine,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: svc.lastError != null
+                                    ? AppColors.negative
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                            if (svc.lastStatus.isNotEmpty)
+                              Text(
+                                tsLabel,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                OutlinedButton.icon(
+                                  icon: Icon(
+                                    svc.isSyncing
+                                        ? Icons.stop_circle_outlined
+                                        : Icons.sync,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    svc.isSyncing ? 'Stop Sync' : 'Refresh Now',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  onPressed: svc.isSyncing
+                                      ? svc.cancel
+                                      : () => svc.runNow(skipRecent: false),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
                     ),
                     if (kDebugMode) ...[
                       const Divider(height: 20, color: AppColors.border),

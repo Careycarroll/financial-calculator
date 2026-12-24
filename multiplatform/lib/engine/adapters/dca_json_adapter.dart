@@ -27,13 +27,24 @@ ToolIoEnvelope runDcaFromEnvelope(
     throw const FormatException('inputs.dcaMonths must be >= 1.');
   }
 
+  final warnings = <ToolWarning>[];
   final rawWeights = inp['weightsPct'];
   final weightsPct = rawWeights is Map
       ? rawWeights.map(
           (k, v) => MapEntry(k.toString().toUpperCase(), (v as num).toDouble()),
         )
       : null;
+  if (weightsPct == null) {
+    warnings.add(
+      const ToolWarning(
+        code: ToolWarningCodes.defaultWeightsApplied,
+        message: 'weightsPct omitted; used equal weights across resolved funds.',
+        field: 'inputs.weightsPct',
+      ),
+    );
+  }
 
+  final requestedMaxMonths = (inp['maxMonths'] as num?)?.toInt();
   final res = runDcaComparison(
     funds: funds,
     weightsPct: weightsPct,
@@ -41,13 +52,35 @@ ToolIoEnvelope runDcaFromEnvelope(
     dcaMonths: dcaMonths,
     annualRf: (inp['annualRf'] as num?)?.toDouble() ?? 0.03,
     cashEarnsRf: (inp['cashEarnsRf'] as bool?) ?? true,
-    maxMonths: (inp['maxMonths'] as num?)?.toInt(),
+    maxMonths: requestedMaxMonths,
   );
+
+  if (requestedMaxMonths != null && res.dates.length < requestedMaxMonths) {
+    warnings.add(
+      ToolWarning(
+        code: ToolWarningCodes.truncatedLookback,
+        message:
+            'Requested $requestedMaxMonths months but only ${res.dates.length} aligned months were available.',
+        field: 'inputs.maxMonths',
+      ),
+    );
+  }
+  if (res.dates.length < dcaMonths) {
+    warnings.add(
+      ToolWarning(
+        code: ToolWarningCodes.shortSample,
+        message:
+            'Aligned sample (${res.dates.length} months) is shorter than dcaMonths ($dcaMonths).',
+        field: 'inputs.dcaMonths',
+      ),
+    );
+  }
 
   return ToolIoEnvelope.now(
     tool: 'dca',
     dataSnapshotId: envelope.dataSnapshotId,
     inputs: inp,
+    warnings: warnings,
     outputs: {
       'tickers': res.tickers,
       'months': res.dates.length,

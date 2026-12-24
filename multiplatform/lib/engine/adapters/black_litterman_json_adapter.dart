@@ -22,11 +22,23 @@ ToolIoEnvelope runBlackLittermanFromEnvelope(
   }
 
   final inp = envelope.inputs;
+  final warnings = <ToolWarning>[];
   final rawPrior = inp['priorWeights'];
-  final priorWeights = rawPrior is List && rawPrior.length == funds.length
+  final hasValidPrior = rawPrior is List && rawPrior.length == funds.length;
+  if (!hasValidPrior) {
+    warnings.add(
+      const ToolWarning(
+        code: ToolWarningCodes.defaultWeightsApplied,
+        message: 'Prior weights omitted or mismatched; used equal weights.',
+        field: 'inputs.priorWeights',
+      ),
+    );
+  }
+  final priorWeights = hasValidPrior
       ? rawPrior.map((e) => (e as num).toDouble()).toList()
       : List<double>.filled(funds.length, 1.0 / funds.length);
 
+  final requestedMaxMonths = (inp['maxMonths'] as num?)?.toInt();
   final res = runBlackLitterman(
     funds: funds,
     priorWeights: priorWeights,
@@ -38,13 +50,34 @@ ToolIoEnvelope runBlackLittermanFromEnvelope(
     maxWeight: (inp['maxWeight'] as num?)?.toDouble() ?? 1.0,
     annualRf: (inp['annualRf'] as num?)?.toDouble() ?? 0.03,
     rollingLookbackMonths: (inp['rollingLookbackMonths'] as num?)?.toInt() ?? 36,
-    maxMonths: (inp['maxMonths'] as num?)?.toInt(),
+    maxMonths: requestedMaxMonths,
   );
+
+  if (requestedMaxMonths != null && res.sampleMonths < requestedMaxMonths) {
+    warnings.add(
+      ToolWarning(
+        code: ToolWarningCodes.truncatedLookback,
+        message:
+            'Requested $requestedMaxMonths months but only ${res.sampleMonths} aligned months were available.',
+        field: 'inputs.maxMonths',
+      ),
+    );
+  }
+  if (res.sampleMonths < 24) {
+    warnings.add(
+      ToolWarning(
+        code: ToolWarningCodes.shortSample,
+        message:
+            'Sample has only ${res.sampleMonths} monthly observations (< 24); covariance estimates may be noisy.',
+      ),
+    );
+  }
 
   return ToolIoEnvelope.now(
     tool: 'black_litterman',
     dataSnapshotId: envelope.dataSnapshotId,
     inputs: inp,
+    warnings: warnings,
     outputs: {
       'sampleMonths': res.sampleMonths,
       'effectiveRiskAversion': res.effectiveRiskAversion,

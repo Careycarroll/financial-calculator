@@ -1,5 +1,14 @@
 import 'dart:convert';
 
+/// Canonical machine-readable warning codes emitted by engine adapters.
+abstract final class ToolWarningCodes {
+  static const String missingTickersDropped = 'missing_tickers_dropped';
+  static const String truncatedLookback = 'truncated_lookback';
+  static const String shortSample = 'short_sample';
+  static const String covarianceRegularized = 'covariance_regularized';
+  static const String defaultWeightsApplied = 'default_weights_applied';
+}
+
 /// Machine-readable warning emitted alongside tool outputs so automated
 /// workflows and AI consumers never mistake a degraded run for a clean one.
 class ToolWarning {
