@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/adapters/monte_carlo_json_adapter.dart';
 import '../models/sandbox_analytics.dart';
 import '../models/tool_io_envelope.dart';
 import '../models/what_if_sandbox.dart';
@@ -26,10 +27,10 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
 
   static const List<ScenarioPolicy> _policies = [
     ScenarioPolicy(
-      id: 'max_dd',
-      label: 'Drawdown >= -25%',
-      metric: 'maxDrawdown',
-      minValue: -0.25,
+      id: 'success_rate',
+      label: 'Success >= 80%',
+      metric: 'successRatePct',
+      minValue: 80.0,
     ),
     ScenarioPolicy(
       id: 'automation_safe',
@@ -41,35 +42,42 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
   @override
   void initState() {
     super.initState();
-    final base = ToolIoEnvelope.now(
+    final baseInput = ToolIoEnvelope.now(
       tool: 'monte_carlo',
       seed: 42,
       dataSnapshotId: 'snap_baseline',
       inputs: const {
+        'initialBalance': 100000.0,
         'horizonYears': 30,
-        'expectedReturn': 0.07,
+        'numSimulations': 500,
+        'model': 'parameterized',
+        'expectedAnnualReturn': 0.07,
         'annualVolatility': 0.15,
         'fixedInflationRate': 0.025,
       },
-      outputs: const {
-        'medianEndingBalance': 842500.0,
-        'maxDrawdown': -0.22,
-      },
     );
-    _sandbox = WhatIfSandbox.fromBase(base, baseName: 'Base Case');
+    final baseRun = runMonteCarloFromEnvelope(baseInput);
+    _sandbox = WhatIfSandbox.fromBase(baseRun, baseName: 'Base Case');
     _weights[_sandbox.baseBranch.id] = 1.0;
   }
 
+  ToolIoEnvelope _runMonteCarlo(Map<String, dynamic> inputs, {int? seed}) {
+    return runMonteCarloFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'monte_carlo',
+        seed: seed ?? 42,
+        dataSnapshotId: _sandbox.baseBranch.envelope.dataSnapshotId,
+        inputs: inputs,
+      ),
+    );
+  }
+
   void _forkPreset(RegimeShockPreset preset) {
-    final baseRet =
-        (_sandbox.baseBranch.envelope.inputs['expectedReturn'] as num?)
-                ?.toDouble() ??
-            0.07;
-    final newRet =
-        (preset.inputOverrides['expectedReturn'] as num?)?.toDouble() ?? baseRet;
-    final scale = (newRet / baseRet).clamp(0.25, 1.8);
-    final estBalance = (842500.0 * scale).roundToDouble();
-    final estDd = (-0.22 - (0.07 - newRet) * 2.2).clamp(-0.65, -0.05);
+    final mappedOverrides = <String, dynamic>{
+      ...preset.inputOverrides,
+      if (preset.inputOverrides.containsKey('expectedReturn'))
+        'expectedAnnualReturn': preset.inputOverrides['expectedReturn'],
+    }..remove('expectedReturn');
 
     final count = _sandbox.branches
         .where((b) => b.name == preset.name || b.name.startsWith('${preset.name} ('))
@@ -78,16 +86,17 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
 
     final branch = _sandbox.fork(
       name: branchName,
-      inputOverrides: preset.inputOverrides,
+      inputOverrides: mappedOverrides,
       note: preset.description,
     );
-    _sandbox.updateBranchOutputs(branch.id, {
-      'medianEndingBalance': estBalance,
-      'maxDrawdown': estDd,
-    });
+    final executed = _runMonteCarlo(
+      branch.envelope.inputs,
+      seed: branch.envelope.seed,
+    );
+    _sandbox.updateBranchOutputs(branch.id, executed.outputs ?? const {});
     _weights[branch.id] = 0.0;
     _setWeight(branch.id, 0.2);
-    setState(() => _statusMessage = 'Forked "$branchName".');
+    setState(() => _statusMessage = 'Simulated "$branchName" (500 paths).');
   }
 
   void _resetAll() {
@@ -108,7 +117,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
       text: existing?.name ?? 'Custom Scenario',
     );
     final retCtrl = TextEditingController(
-      text: ((curInputs?['expectedReturn'] as num?)?.toDouble() ?? 0.055)
+      text: ((curInputs?['expectedAnnualReturn'] as num?)?.toDouble() ?? 0.055)
           .toString(),
     );
     final volCtrl = TextEditingController(
@@ -189,37 +198,24 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
         : nameCtrl.text.trim();
 
     if (existing != null) {
-      final baseRet =
-          (_sandbox.baseBranch.envelope.inputs['expectedReturn'] as num?)
-                  ?.toDouble() ??
-              0.07;
-      final scale = (ret / baseRet).clamp(0.25, 1.8);
-      final estBalance = (842500.0 * scale).roundToDouble();
-      final estDd = (-0.22 - (0.07 - ret) * 2.2).clamp(-0.65, -0.05);
+      final updatedInputs = <String, dynamic>{
+        ...existing.envelope.inputs,
+        'expectedAnnualReturn': ret,
+        'annualVolatility': vol,
+        'fixedInflationRate': inf,
+      };
+      final executed = _runMonteCarlo(
+        updatedInputs,
+        seed: existing.envelope.seed,
+      );
       final idx = _sandbox.branches.indexWhere((b) => b.id == existing.id);
       if (idx != -1) {
         setState(() {
-          final updatedEnv = ToolIoEnvelope.now(
-            tool: existing.envelope.tool,
-            engineVersion: existing.envelope.engineVersion,
-            seed: existing.envelope.seed,
-            dataSnapshotId: existing.envelope.dataSnapshotId,
-            inputs: {
-              ...existing.envelope.inputs,
-              'expectedReturn': ret,
-              'annualVolatility': vol,
-              'fixedInflationRate': inf,
-            },
-            outputs: {
-              'medianEndingBalance': estBalance,
-              'maxDrawdown': estDd,
-            },
-          );
           _sandbox.branches[idx] = existing.copyWith(
             name: name,
-            envelope: updatedEnv,
+            envelope: executed,
           );
-          _statusMessage = 'Updated "$name".';
+          _statusMessage = 'Re-simulated "$name" (500 paths).';
         });
       }
       return;
@@ -231,7 +227,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
         name: name,
         description: 'Custom user override scenario.',
         inputOverrides: {
-          'expectedReturn': ret,
+          'expectedAnnualReturn': ret,
           'annualVolatility': vol,
           'fixedInflationRate': inf,
         },
@@ -327,7 +323,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
     try {
       weighted = WeightedScenarioReport.compute(
         _sandbox,
-        metric: 'medianEndingBalance',
+        metric: 'medianFinalReal',
         branchWeights: _weights,
       );
     } catch (_) {
@@ -450,11 +446,12 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
     SandboxBranch branch,
     WeightedScenarioReport? weighted,
   ) {
-    final bal = (branch.envelope.outputs?['medianEndingBalance'] as num?)
+    final bal = (branch.envelope.outputs?['medianFinalReal'] as num?)
         ?.toDouble();
-    final dd = (branch.envelope.outputs?['maxDrawdown'] as num?)?.toDouble();
+    final succ = (branch.envelope.outputs?['successRatePct'] as num?)
+        ?.toDouble();
     final ret =
-        (branch.envelope.inputs['expectedReturn'] as num?)?.toDouble();
+        (branch.envelope.inputs['expectedAnnualReturn'] as num?)?.toDouble();
     final vol =
         (branch.envelope.inputs['annualVolatility'] as num?)?.toDouble();
     final inf =
@@ -511,8 +508,8 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Balance${branch.isBase ? '' : ' (est.)'}: ${bal != null ? '\$${bal.toStringAsFixed(0)}' : '—'} · '
-              'Max DD${branch.isBase ? '' : ' (est.)'}: ${dd != null ? '${(dd * 100).toStringAsFixed(1)}%' : '—'} · '
+              'Median (Real): ${bal != null ? '\$${bal.toStringAsFixed(0)}' : '—'} · '
+              'Success: ${succ != null ? '${succ.toStringAsFixed(1)}%' : '—'} · '
               'Weight: $normPct%',
               style: const TextStyle(
                 fontSize: 12,
