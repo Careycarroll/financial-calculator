@@ -1,12 +1,38 @@
+/// A single step in a "Show Your Work" calculation trace.
+class CalculationStep {
+  final String label;
+  final String expression;
+  final String result;
+  final bool isMajor;
+  final String? note;
+
+  const CalculationStep({
+    required this.label,
+    required this.expression,
+    required this.result,
+    this.isMajor = false,
+    this.note,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'label': label,
+        'expression': expression,
+        'result': result,
+        if (isMajor) 'isMajor': true,
+        if (note != null) 'note': note,
+      };
+}
+
 /// Machine-readable "Show Your Work" breakdown for any computed output metric
-/// (#249). Captures the exact formula, intermediate terms, and data window
-/// used to produce [value].
+/// (#249). Captures the exact formula, intermediate terms, optional
+/// step-by-step calculation [steps], and data window used to produce [value].
 class FormulaTrace {
   final String metric;
   final String label;
   final String value;
   final String formula;
   final Map<String, String> terms;
+  final List<CalculationStep> steps;
   final String? dataWindow;
   final String? note;
 
@@ -16,6 +42,7 @@ class FormulaTrace {
     required this.value,
     required this.formula,
     required this.terms,
+    this.steps = const [],
     this.dataWindow,
     this.note,
   });
@@ -26,6 +53,7 @@ class FormulaTrace {
         'value': value,
         'formula': formula,
         'terms': terms,
+        if (steps.isNotEmpty) 'steps': steps.map((s) => s.toJson()).toList(),
         if (dataWindow != null) 'dataWindow': dataWindow,
         if (note != null) 'note': note,
       };
@@ -42,6 +70,17 @@ class FormulaTrace {
       buf.writeln('- **Terms:**');
       for (final entry in terms.entries) {
         buf.writeln('  - `${entry.key}` = `${entry.value}`');
+      }
+    }
+    if (steps.isNotEmpty) {
+      buf.writeln('- **Steps:**');
+      for (var i = 0; i < steps.length; i++) {
+        final s = steps[i];
+        final marker = s.isMajor ? '**[KEY]** ' : '';
+        buf.writeln('  ${i + 1}. $marker${s.label}: `${s.expression}` = `${s.result}`');
+        if (s.note != null) {
+          buf.writeln('     - *${s.note}*');
+        }
       }
     }
     if (note != null) {
@@ -102,6 +141,7 @@ abstract final class FormulaCatalog {
     required String metric,
     required String value,
     required Map<String, String> terms,
+    List<CalculationStep> steps = const [],
     String? dataWindow,
   }) {
     final def = definitions[metric];
@@ -112,6 +152,7 @@ abstract final class FormulaCatalog {
       value: value,
       formula: def.formula,
       terms: terms,
+      steps: steps,
       dataWindow: dataWindow,
       note: def.note,
     );

@@ -118,6 +118,25 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
                     'R_f': '2.0%',
                     'sigma_p': '14.14%',
                   },
+                  steps: const [
+                    CalculationStep(
+                      label: 'Excess Return',
+                      expression: '10.0% - 2.0%',
+                      result: '8.0%',
+                    ),
+                    CalculationStep(
+                      label: 'Two-Asset Volatility (rho = 0)',
+                      expression: '0.20 / sqrt(2)',
+                      result: '14.1421%',
+                      note: 'Equal 50/50 weights with 0.0 correlation.',
+                    ),
+                    CalculationStep(
+                      label: 'Annualized Sharpe Ratio',
+                      expression: '8.0% / 14.1421%',
+                      result: '0.5657 (≈ 0.57)',
+                      isMajor: true,
+                    ),
+                  ],
                 )!,
               ),
             ],

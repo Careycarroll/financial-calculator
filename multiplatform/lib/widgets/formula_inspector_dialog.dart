@@ -72,7 +72,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
         side: const BorderSide(color: AppColors.border),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
+        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 560),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -106,94 +106,117 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
                 ],
               ),
               const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.bg,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.value,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.accent,
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.bg,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t.value,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            SelectableText(
+                              t.formula,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontFamily: 'monospace',
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    SelectableText(
-                      t.formula,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontFamily: 'monospace',
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (t.dataWindow != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  'Data window: ${t.dataWindow}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-              if (t.terms.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                const Text(
-                  'Intermediate Values',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                for (final entry in t.terms.entries)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
+                      if (t.dataWindow != null) ...[
+                        const SizedBox(height: 10),
                         Text(
-                          entry.key,
+                          'Data window: ${t.dataWindow}',
                           style: const TextStyle(
-                            fontSize: 12,
-                            fontFamily: 'monospace',
+                            fontSize: 11.5,
                             color: AppColors.textMuted,
                           ),
                         ),
-                        Text(
-                          entry.value,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            fontFamily: 'monospace',
+                      ],
+                      if (t.terms.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Intermediate Values',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        for (final entry in t.terms.entries)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  entry.key,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontFamily: 'monospace',
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                                Text(
+                                  entry.value,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    fontFamily: 'monospace',
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                       ],
-                    ),
-                  ),
-              ],
-              if (t.note != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  t.note!,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.textMuted,
+                      if (t.steps.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Step-by-Step Calculation',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        for (var i = 0; i < t.steps.length; i++)
+                          _buildStepTile(i + 1, t.steps[i]),
+                      ],
+                      if (t.note != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          t.note!,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ],
+              ),
               const SizedBox(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -213,6 +236,84 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildStepTile(int number, CalculationStep step) {
+    final bg = step.isMajor
+        ? AppColors.accent.withValues(alpha: 0.10)
+        : AppColors.bg;
+    final border = step.isMajor
+        ? AppColors.accent.withValues(alpha: 0.45)
+        : AppColors.border;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                '$number. ${step.label}',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: step.isMajor ? FontWeight.w700 : FontWeight.w600,
+                  color: step.isMajor
+                      ? AppColors.accent
+                      : AppColors.textPrimary,
+                ),
+              ),
+              if (step.isMajor) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Text(
+                    'KEY',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 3),
+          SelectableText(
+            '${step.expression}  =  ${step.result}',
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontFamily: 'monospace',
+              color: AppColors.textPrimary,
+            ),
+          ),
+          if (step.note != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              step.note!,
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontStyle: FontStyle.italic,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
