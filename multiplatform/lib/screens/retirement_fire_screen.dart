@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/retirement_fire_engine.dart';
+import '../models/sensitivity_grid.dart';
+import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/studio_templates.dart';
 
 class RetirementFireScreen extends StatefulWidget {
@@ -23,6 +26,8 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
   double _currentSavings = 180000;
   double _monthlyContribution = 2800;
   double _nominalReturnPct = 8.0;
+  SensitivityGrid? _cachedFireGrid;
+  String? _cachedFireGridKey;
   double _annualVolPct = 14.0;
   double _inflationPct = 2.5;
   double _taxDragPct = 10.0;
@@ -172,6 +177,60 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
                 ),
               ],
             ),
+          ),
+          SensitivityHeatmapCard(
+            grid: () {
+              final key =
+                  '$_currentAge|$_retirementAge|$_annualIncome|$_annualExpenses|'
+                  '$_currentSavings|$_monthlyContribution|$_nominalReturnPct|'
+                  '$_inflationPct|$_swrPct|$_annualVolPct|$_fatTails';
+              if (_cachedFireGrid == null || _cachedFireGridKey != key) {
+                _cachedFireGridKey = key;
+                _cachedFireGrid = PerfTimer.measure(
+                  'FIRE.Heatmap (5x5)',
+                  () => SensitivityGrid.compute(
+                    xLabel: 'Nominal Return',
+                    yLabel: 'Inflation',
+                    metricLabel:
+                        'Prob. Reaching FI by Age $_retirementAge (target ${_fmtK(fire.regularFireTarget)})',
+                    xValues: SensitivityGrid.axisRange(
+                      center: _nominalReturnPct,
+                      stepSize: 1.5,
+                      steps: 5,
+                      min: 1.0,
+                      max: 16.0,
+                    ),
+                    yValues: SensitivityGrid.axisRange(
+                      center: _inflationPct,
+                      stepSize: 0.75,
+                      steps: 5,
+                      min: 0.5,
+                      max: 8.0,
+                    ),
+                    baselineX: _nominalReturnPct,
+                    baselineY: _inflationPct,
+                    threshold: 80.0,
+                    evaluate: (retPct, infPct) => computeFirePlan(
+                      currentAge: _currentAge,
+                      retirementAge: _retirementAge,
+                      annualIncome: _annualIncome,
+                      annualExpenses: _annualExpenses,
+                      currentSavings: _currentSavings,
+                      monthlyContribution: _monthlyContribution,
+                      expectedNominalReturnPct: retPct,
+                      inflationPct: infPct,
+                      swrPct: _swrPct,
+                      annualVolPct: _annualVolPct,
+                      fatTails: _fatTails,
+                    ).probReachFiByTargetAgePct,
+                  ),
+                );
+              }
+              return _cachedFireGrid!;
+            }(),
+            formatX: (x) => '${x.toStringAsFixed(1)}%',
+            formatY: (y) => '${y.toStringAsFixed(2)}%',
+            formatValue: (v) => '${v.toStringAsFixed(0)}%',
           ),
         ] else if (_tab == 1) ...[
           ScorecardGrid(

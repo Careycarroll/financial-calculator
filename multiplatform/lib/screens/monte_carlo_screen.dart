@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/factor_engine.dart';
 import '../engine/monte_carlo_engine.dart';
 import '../models/saved_portfolio.dart';
+import '../models/sensitivity_grid.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/perf_timer.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
@@ -11,6 +13,7 @@ import '../widgets/backtest_charts.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
+import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/ticker_import_dialog.dart';
 import '../widgets/tool_json_io_dialog.dart';
@@ -55,6 +58,9 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
   double _inflationPct = 2.5;
   double _taxDragPct = 0.0;
   bool _showRealDollars = true;
+  bool _showHeatmap = false;
+  SensitivityGrid? _cachedHeatmap;
+  String? _cachedHeatmapKey;
 
   final List<FinancialGoal> _goals = [];
   final List<AlmLiability> _liabilities = [];
@@ -81,7 +87,10 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
 
   Future<void> _loadData() async {
     try {
-      final ds = await FactorDataset.loadFromAssets();
+      final ds = await PerfTimer.measureAsync(
+        'MonteCarlo.FactorDataset.loadFromAssets',
+        FactorDataset.loadFromAssets,
+      );
       if (!mounted) return;
       setState(() => _dataset = ds);
     } catch (e) {
@@ -390,6 +399,93 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           _buildExpectedReturnHorizonTable(res),
         if (res.survivalByYear.isNotEmpty) _buildSurvivalTable(res),
         _buildMilestoneTable(res),
+        if (!_showHeatmap)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.grid_on, size: 18, color: AppColors.accent),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Sensitivity Heatmap (5×5 Return × Inflation) — deferred on load for faster startup',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => setState(() => _showHeatmap = true),
+                    icon: const Icon(Icons.play_arrow, size: 15),
+                    label: const Text('Compute Grid'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          () {
+            final key =
+                '$_initialBalance|$_horizonYears|$_paramReturnPct|$_paramVolPct|'
+                '$_inflationPct|$_useGlidePath|$_yearsToRetire|$_glidePathYears|'
+                '$_endReturnPct|$_endVolPct|${histAnnuals.length}';
+            if (_cachedHeatmap == null || _cachedHeatmapKey != key) {
+              _cachedHeatmapKey = key;
+              _cachedHeatmap = PerfTimer.measure(
+                'MonteCarlo.SensitivityHeatmap (5x5, 60 sims/cell)',
+                () => SensitivityGrid.compute(
+                  xLabel: 'Expected Return',
+                  yLabel: 'Inflation',
+                  metricLabel:
+                      'Median Final Real ($_horizonYears-yr sensitivity)',
+                  xValues: SensitivityGrid.axisRange(
+                    center: _paramReturnPct / 100.0,
+                    stepSize: 0.015,
+                    steps: 5,
+                    min: 0.01,
+                    max: 0.25,
+                  ),
+                  yValues: SensitivityGrid.axisRange(
+                    center: _inflationPct / 100.0,
+                    stepSize: 0.01,
+                    steps: 5,
+                    min: 0.0,
+                    max: 0.12,
+                  ),
+                  baselineX: _paramReturnPct / 100.0,
+                  baselineY: _inflationPct / 100.0,
+                  threshold: _initialBalance,
+                  evaluate: (ret, inf) => runMonteCarloSimulation(
+                    initialBalance: _initialBalance,
+                    horizonYears: _horizonYears,
+                    numSimulations: 60,
+                    model: MonteCarloModel.parameterized,
+                    historicalAnnualReturns: histAnnuals,
+                    expectedAnnualReturn: ret,
+                    annualVolatility: _paramVolPct / 100.0,
+                    useGlidePath: _useGlidePath,
+                    yearsToRetire: _yearsToRetire,
+                    glidePathYears: _glidePathYears,
+                    endStageReturn: _endReturnPct / 100.0,
+                    endStageVol: _endVolPct / 100.0,
+                    useHistoricalInflation: false,
+                    fixedInflationRate: inf,
+                    seed: 42,
+                  ).medianFinalReal,
+                ),
+              );
+            }
+            return SensitivityHeatmapCard(
+              grid: _cachedHeatmap!,
+              formatX: (x) => '${(x * 100).toStringAsFixed(1)}%',
+              formatY: (y) => '${(y * 100).toStringAsFixed(1)}%',
+              formatValue: (v) => v.abs() >= 1000000
+                  ? '\$${(v / 1000000).toStringAsFixed(2)}M'
+                  : '\$${(v / 1000).toStringAsFixed(0)}k',
+            );
+          }(),
       ],
     );
   }

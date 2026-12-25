@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/adapters/monte_carlo_json_adapter.dart';
 import '../models/assumption_auditor.dart';
 import '../models/formula_trace.dart';
 import '../models/golden_benchmarks.dart';
@@ -520,6 +521,50 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Monte Carlo LRU Cache (RAM-bounded)',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Entries: ${monteCarloEnvelopeCache.size} / ${monteCarloEnvelopeCache.maxEntries} · '
+                        'Hits: ${monteCarloEnvelopeCache.hits} · '
+                        'Misses: ${monteCarloEnvelopeCache.misses} · '
+                        'Hit Rate: ${monteCarloEnvelopeCache.hitRatePct.toStringAsFixed(1)}%',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontFamily: 'monospace',
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    monteCarloEnvelopeCache.clear();
+                    setState(() {});
+                  },
+                  child: const Text('Clear'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(14),

@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 
 enum DiagnosticTag { info, warn, error, perf }
 
@@ -65,6 +67,23 @@ class DiagnosticsLog extends ChangeNotifier {
     }
     if (kDebugMode) {
       debugPrint(entry.formattedLine);
+    }
+    _notifySafely();
+  }
+
+  bool _notifyScheduled = false;
+
+  void _notifySafely() {
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.persistentCallbacks ||
+        phase == SchedulerPhase.midFrameMicrotasks) {
+      if (_notifyScheduled) return;
+      _notifyScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _notifyScheduled = false;
+        notifyListeners();
+      });
+      return;
     }
     notifyListeners();
   }
