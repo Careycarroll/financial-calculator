@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/fixed_income_engine.dart';
+import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class FixedIncomeScreen extends StatefulWidget {
   const FixedIncomeScreen({super.key});
@@ -62,6 +64,41 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
       subtitle:
           '${_maturityYears.toInt()}Y Bond · ${_couponPct.toStringAsFixed(2)}% Coupon · ${_ytmPct.toStringAsFixed(2)}% YTM · ${_frequency.label}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'fixed_income',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'fixed_income',
+            inputs: {
+              'faceValue': _faceValue,
+              'couponPct': _couponPct,
+              'ytmPct': _ytmPct,
+              'maturityYears': _maturityYears,
+              'inflationPct': _inflationPct,
+              'fedTaxPct': _fedTaxPct,
+              'stateTaxPct': _stateTaxPct,
+              'holdingYears': _holdingYears,
+              'reinvestPct': _reinvestPct,
+              'exitYieldPct': _exitYieldPct,
+              'immunizationYears': _immunizationYears,
+            },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              _faceValue = (inp['faceValue'] as num?)?.toDouble() ?? _faceValue;
+              _couponPct = (inp['couponPct'] as num?)?.toDouble() ?? _couponPct;
+              _ytmPct = (inp['ytmPct'] as num?)?.toDouble() ?? _ytmPct;
+              _maturityYears = (inp['maturityYears'] as num?)?.toDouble() ?? _maturityYears;
+              _inflationPct = (inp['inflationPct'] as num?)?.toDouble() ?? _inflationPct;
+              _fedTaxPct = (inp['fedTaxPct'] as num?)?.toDouble() ?? _fedTaxPct;
+              _stateTaxPct = (inp['stateTaxPct'] as num?)?.toDouble() ?? _stateTaxPct;
+              _holdingYears = (inp['holdingYears'] as num?)?.toDouble() ?? _holdingYears;
+              _reinvestPct = (inp['reinvestPct'] as num?)?.toDouble() ?? _reinvestPct;
+              _exitYieldPct = (inp['exitYieldPct'] as num?)?.toDouble() ?? _exitYieldPct;
+              _immunizationYears = (inp['immunizationYears'] as num?)?.toDouble() ?? _immunizationYears;
+            });
+          },
+        ),
         ExportMenuButton(
           buildPayload: () => ExportPayload(
             baseFileName: 'fixed_income_${_maturityYears.toInt()}y',

@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/retirement_fire_engine.dart';
 import '../models/sensitivity_grid.dart';
+import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class RetirementFireScreen extends StatefulWidget {
   const RetirementFireScreen({super.key});
@@ -91,6 +93,49 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
       title: 'Retirement, FIRE & Wealth Projections',
       subtitle: 'Stochastic FIRE Fan Cones · Compounding Crossover · Guardrails & SWR Matrix',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'retirement_fire',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'retirement_fire',
+            inputs: {
+              'currentAge': _currentAge,
+              'retirementAge': _retirementAge,
+              'annualIncome': _annualIncome,
+              'annualExpenses': _annualExpenses,
+              'currentSavings': _currentSavings,
+              'monthlyContribution': _monthlyContribution,
+              'nominalReturnPct': _nominalReturnPct,
+              'annualVolPct': _annualVolPct,
+              'inflationPct': _inflationPct,
+              'taxDragPct': _taxDragPct,
+              'swrPct': _swrPct,
+              'projYears': _projYears,
+              'fatTails': _fatTails,
+            },
+            outputs: {
+              'regularFireTarget': fire.regularFireTarget,
+              'probReachFiByTargetAgePct': fire.probReachFiByTargetAgePct,
+            },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              _currentAge = (inp['currentAge'] as num?)?.toInt() ?? _currentAge;
+              _retirementAge = (inp['retirementAge'] as num?)?.toInt() ?? _retirementAge;
+              _annualIncome = (inp['annualIncome'] as num?)?.toDouble() ?? _annualIncome;
+              _annualExpenses = (inp['annualExpenses'] as num?)?.toDouble() ?? _annualExpenses;
+              _currentSavings = (inp['currentSavings'] as num?)?.toDouble() ?? _currentSavings;
+              _monthlyContribution = (inp['monthlyContribution'] as num?)?.toDouble() ?? _monthlyContribution;
+              _nominalReturnPct = (inp['nominalReturnPct'] as num?)?.toDouble() ?? _nominalReturnPct;
+              _annualVolPct = (inp['annualVolPct'] as num?)?.toDouble() ?? _annualVolPct;
+              _inflationPct = (inp['inflationPct'] as num?)?.toDouble() ?? _inflationPct;
+              _taxDragPct = (inp['taxDragPct'] as num?)?.toDouble() ?? _taxDragPct;
+              _swrPct = (inp['swrPct'] as num?)?.toDouble() ?? _swrPct;
+              _projYears = (inp['projYears'] as num?)?.toInt() ?? _projYears;
+              _fatTails = (inp['fatTails'] as bool?) ?? _fatTails;
+            });
+          },
+        ),
         SegmentedButton<int>(
           segments: const [
             ButtonSegment(value: 0, label: Text('FIRE')),

@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/valuation_engine.dart';
 import '../models/sensitivity_grid.dart';
+import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class ValuationScreen extends StatefulWidget {
   const ValuationScreen({super.key});
@@ -67,6 +69,38 @@ class _ValuationScreenState extends State<ValuationScreen> {
       title: 'Equity Valuation & 10-K Analyzer',
       subtitle: 'Multi-Stage DCF · Graham Number · DuPont ROE · Altman Z-Score',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'valuation',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'valuation',
+            inputs: {
+              'sharePrice': _sharePrice,
+              'fcfPerShare': _fcfPerShare,
+              'stage1GrowthPct': _stage1Growth,
+              'terminalGrowthPct': _terminalGrowth,
+              'waccPct': _wacc,
+              'marginOfSafetyPct': _mos,
+              'eps': _eps,
+              'bookValuePerShare': _bvps,
+            },
+            outputs: {
+              'intrinsicValuePerShare': dcf.intrinsicValuePerShare,
+            },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              _sharePrice = (inp['sharePrice'] as num?)?.toDouble() ?? _sharePrice;
+              _fcfPerShare = (inp['fcfPerShare'] as num?)?.toDouble() ?? _fcfPerShare;
+              _stage1Growth = (inp['stage1GrowthPct'] as num?)?.toDouble() ?? _stage1Growth;
+              _terminalGrowth = (inp['terminalGrowthPct'] as num?)?.toDouble() ?? _terminalGrowth;
+              _wacc = (inp['waccPct'] as num?)?.toDouble() ?? _wacc;
+              _mos = (inp['marginOfSafetyPct'] as num?)?.toDouble() ?? _mos;
+              _eps = (inp['eps'] as num?)?.toDouble() ?? _eps;
+              _bvps = (inp['bookValuePerShare'] as num?)?.toDouble() ?? _bvps;
+            });
+          },
+        ),
         SegmentedButton<int>(
           segments: const [
             ButtonSegment(value: 0, label: Text('Stock DCF')),

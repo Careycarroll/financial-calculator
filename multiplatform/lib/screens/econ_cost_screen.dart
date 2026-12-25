@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/econ_cost_engine.dart';
+import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class EconCostScreen extends StatefulWidget {
   const EconCostScreen({super.key});
@@ -61,6 +63,45 @@ class _EconCostScreenState extends State<EconCostScreen> {
       subtitle:
           'Contribution Margin & Break-Even · Supply/Demand · Consumer Utility',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'econ_cost',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'econ_cost',
+            inputs: {
+              'unitPrice': _unitPrice,
+              'varCost': _varCost,
+              'fixedCosts': _fixedCosts,
+              'unitsSold': _unitsSold,
+              'demInt': _demInt,
+              'demSlope': _demSlope,
+              'supInt': _supInt,
+              'supSlope': _supSlope,
+              'unitTax': _unitTax,
+              'income': _income,
+              'priceX': _priceX,
+              'priceY': _priceY,
+              'alpha': _alpha,
+            },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              _unitPrice = (inp['unitPrice'] as num?)?.toDouble() ?? _unitPrice;
+              _varCost = (inp['varCost'] as num?)?.toDouble() ?? _varCost;
+              _fixedCosts = (inp['fixedCosts'] as num?)?.toDouble() ?? _fixedCosts;
+              _unitsSold = (inp['unitsSold'] as num?)?.toDouble() ?? _unitsSold;
+              _demInt = (inp['demInt'] as num?)?.toDouble() ?? _demInt;
+              _demSlope = (inp['demSlope'] as num?)?.toDouble() ?? _demSlope;
+              _supInt = (inp['supInt'] as num?)?.toDouble() ?? _supInt;
+              _supSlope = (inp['supSlope'] as num?)?.toDouble() ?? _supSlope;
+              _unitTax = (inp['unitTax'] as num?)?.toDouble() ?? _unitTax;
+              _income = (inp['income'] as num?)?.toDouble() ?? _income;
+              _priceX = (inp['priceX'] as num?)?.toDouble() ?? _priceX;
+              _priceY = (inp['priceY'] as num?)?.toDouble() ?? _priceY;
+              _alpha = (inp['alpha'] as num?)?.toDouble() ?? _alpha;
+            });
+          },
+        ),
         SegmentedButton<int>(
           segments: const [
             ButtonSegment(value: 0, label: Text('Break-Even')),

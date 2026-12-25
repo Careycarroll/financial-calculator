@@ -6,6 +6,8 @@ import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
+import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 enum _HeatAxis {
   expectedReturn('Expected Return', 'expectedAnnualReturn', 0.015, 0.0, 0.25),
@@ -164,7 +166,7 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
         _selRow = null;
         _selCol = null;
         _selSummary = null;
-        _statusMessage = 'Loaded Monte Carlo base (${_model}).';
+        _statusMessage = 'Loaded Monte Carlo base ($_model).';
       });
     } catch (e) {
       setState(() => _statusMessage = 'Import failed: $e');
@@ -245,32 +247,70 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
   Widget build(BuildContext context) {
     final grid = _buildGrid();
 
-    return Scaffold(
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.grid_on, color: AppColors.accent),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Sensitivity Heatmaps · Interactive Monte Carlo Grid',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              ActionChip(
-                avatar: const Icon(Icons.input, size: 15),
-                label: const Text('Import Base'),
-                tooltip: 'Paste a Monte Carlo Token or JSON as the center point',
-                onPressed: _importBaseDialog,
-              ),
-            ],
+    return StudioScaffold(
+      title: 'Sensitivity Heatmaps',
+      subtitle: 'Interactive 2D Monte Carlo grids with live center assumption sliders',
+      headerActions: [
+        ToolJsonIoButton(
+          toolId: 'monte_carlo',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'monte_carlo',
+            seed: _seed,
+            inputs: {
+              'initialBalance': _initialBalance,
+              'horizonYears': _committedHorizon,
+              'numSimulations': 60,
+              'model': _model,
+              'expectedAnnualReturn': _committedReturn,
+              'annualVolatility': _committedVol,
+              'fixedInflationRate': _committedInflation,
+              if (_histReturns.isNotEmpty)
+                'historicalAnnualReturns': _histReturns,
+            },
           ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              _initialBalance =
+                  (inp['initialBalance'] as num?)?.toDouble() ?? _initialBalance;
+              _baseReturn =
+                  (inp['expectedAnnualReturn'] as num?)?.toDouble() ?? _baseReturn;
+              _baseVol =
+                  (inp['annualVolatility'] as num?)?.toDouble() ?? _baseVol;
+              _baseInflation =
+                  (inp['fixedInflationRate'] as num?)?.toDouble() ?? _baseInflation;
+              _baseHorizon =
+                  (inp['horizonYears'] as num?)?.toInt() ?? _baseHorizon;
+              _committedReturn = _baseReturn;
+              _committedVol = _baseVol;
+              _committedInflation = _baseInflation;
+              _committedHorizon = _baseHorizon;
+              _seed = env.seed ?? _seed;
+              _model = (inp['model'] as String?) ?? _model;
+              _histReturns = (inp['historicalAnnualReturns'] as List?)
+                      ?.map((e) => (e as num).toDouble())
+                      .toList() ??
+                  const [];
+              _cachedGrid = null;
+              _statusMessage = 'Loaded base from JSON I/O ($_model).';
+            });
+          },
+        ),
+      ],
+      sections: [
+        Row(
+          children: [
+            const Expanded(
+              child: SizedBox.shrink(),
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.input, size: 15),
+              label: const Text('Import Base'),
+              tooltip: 'Paste a Monte Carlo Token or JSON as the center point',
+              onPressed: _importBaseDialog,
+            ),
+          ],
+        ),
           if (_statusMessage != null) ...[
             const SizedBox(height: 6),
             Text(
@@ -386,8 +426,7 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
               ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 

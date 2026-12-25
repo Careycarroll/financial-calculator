@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/options_stress_engine.dart';
 import '../models/sensitivity_grid.dart';
+import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class OptionsStressScreen extends StatefulWidget {
   const OptionsStressScreen({super.key});
@@ -55,6 +57,40 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
       title: 'Options & Market Stress Lab',
       subtitle: 'Black-Scholes Greeks & Payoffs · Historical Crash & Recovery Stress Testing',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'options_stress',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'options_stress',
+            inputs: {
+              'spot': _spot,
+              'strike': _strike,
+              'spreadWidth': _spreadWidth,
+              'dte': _dte,
+              'ivPct': _ivPct,
+              'rfPct': _rfPct,
+              'portfolioValue': _portVal,
+              'equityWeightPct': _eqWeightPct,
+              'recoveryReturnPct': _recReturnPct,
+            },
+            outputs: {
+              'recoveryYears': stress.recoveryYears,
+            },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              _spot = (inp['spot'] as num?)?.toDouble() ?? _spot;
+              _strike = (inp['strike'] as num?)?.toDouble() ?? _strike;
+              _spreadWidth = (inp['spreadWidth'] as num?)?.toDouble() ?? _spreadWidth;
+              _dte = (inp['dte'] as num?)?.toDouble() ?? _dte;
+              _ivPct = (inp['ivPct'] as num?)?.toDouble() ?? _ivPct;
+              _rfPct = (inp['rfPct'] as num?)?.toDouble() ?? _rfPct;
+              _portVal = (inp['portfolioValue'] as num?)?.toDouble() ?? _portVal;
+              _eqWeightPct = (inp['equityWeightPct'] as num?)?.toDouble() ?? _eqWeightPct;
+              _recReturnPct = (inp['recoveryReturnPct'] as num?)?.toDouble() ?? _recReturnPct;
+            });
+          },
+        ),
         SegmentedButton<int>(
           segments: const [
             ButtonSegment(value: 0, label: Text('Options Lab')),

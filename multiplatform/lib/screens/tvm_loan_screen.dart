@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/tvm_loan_engine.dart';
+import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class TvmLoanScreen extends StatefulWidget {
   const TvmLoanScreen({super.key});
@@ -73,6 +75,39 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
       subtitle:
           'Present Value · NPV / IRR / Payback · Amortization & Refinance',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'tvm_loan',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'tvm_loan',
+            inputs: {
+              'fvTarget': _fvTarget,
+              'annualPmt': _annualPmt,
+              'tvmRatePct': _tvmRatePct,
+              'tvmYears': _tvmYears,
+              'waccPct': _waccPct,
+              'loanPrincipal': _loanPrincipal,
+              'loanRatePct': _loanRatePct,
+              'loanYears': _loanYears,
+              'extraMonthly': _extraMonthly,
+              'refiRatePct': _refiRatePct,
+            },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              _fvTarget = (inp['fvTarget'] as num?)?.toDouble() ?? _fvTarget;
+              _annualPmt = (inp['annualPmt'] as num?)?.toDouble() ?? _annualPmt;
+              _tvmRatePct = (inp['tvmRatePct'] as num?)?.toDouble() ?? _tvmRatePct;
+              _tvmYears = (inp['tvmYears'] as num?)?.toInt() ?? _tvmYears;
+              _waccPct = (inp['waccPct'] as num?)?.toDouble() ?? _waccPct;
+              _loanPrincipal = (inp['loanPrincipal'] as num?)?.toDouble() ?? _loanPrincipal;
+              _loanRatePct = (inp['loanRatePct'] as num?)?.toDouble() ?? _loanRatePct;
+              _loanYears = (inp['loanYears'] as num?)?.toInt() ?? _loanYears;
+              _extraMonthly = (inp['extraMonthly'] as num?)?.toDouble() ?? _extraMonthly;
+              _refiRatePct = (inp['refiRatePct'] as num?)?.toDouble() ?? _refiRatePct;
+            });
+          },
+        ),
         SegmentedButton<int>(
           segments: const [
             ButtonSegment(value: 0, label: Text('TVM / PV')),

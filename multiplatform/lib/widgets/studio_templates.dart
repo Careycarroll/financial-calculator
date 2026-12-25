@@ -38,6 +38,20 @@ class StudioScaffold extends StatefulWidget {
 
 class _StudioScaffoldState extends State<StudioScaffold> {
   bool _showSidebar = true;
+  void Function(BuildContext)? _registeredTrigger;
+
+  @override
+  void dispose() {
+    final trigger = _registeredTrigger;
+    if (trigger != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (StudioScaffold.activeActionsTrigger.value == trigger) {
+          StudioScaffold.activeActionsTrigger.value = null;
+        }
+      });
+    }
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -144,6 +158,7 @@ class _StudioScaffoldState extends State<StudioScaffold> {
               ],
             );
           };
+    _registeredTrigger = triggerFn;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         StudioScaffold.activeActionsTrigger.value = triggerFn;

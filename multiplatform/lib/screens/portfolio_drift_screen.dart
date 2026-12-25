@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/portfolio_drift_monitor.dart';
 import '../models/saved_portfolio.dart';
+import '../models/tool_io_envelope.dart';
 import '../services/portfolio_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 /// Interactive Portfolio Drift & Regime Alerting studio (#247).
 class PortfolioDriftScreen extends StatefulWidget {
@@ -141,6 +143,69 @@ class _PortfolioDriftScreenState extends State<PortfolioDriftScreen> {
       subtitle:
           'Compare current weights & regime metrics against saved target allocations with rebalance trade tickets',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'portfolio_drift',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'portfolio_drift',
+            inputs: {
+              'portfolioValue': _portfolioValue,
+              'maxDriftPct': _maxDriftPct,
+              'maxDrawdownPct': _maxDrawdownPct,
+              'maxCorr': _maxCorr,
+              'currentDrawdownPct': _currentDrawdownPct,
+              'currentCorr': _currentCorr,
+              'targetBeta': _targetBeta,
+              'currentBeta': _currentBeta,
+              'maxBetaDrift': _maxBetaDrift,
+              'buyOnlyMode': _buyOnlyMode,
+              'newCash': _newCash,
+              'accountType': _accountType.name,
+              'fedCapGainsPct': _fedCapGainsPct,
+              'stateTaxPct': _stateTaxPct,
+              'avgGainPct': _avgGainPct,
+              'currentWeights': _currentWeights,
+            },
+            outputs: {
+              'alertCount': report.alerts.length,
+              'totalEstimatedTaxDrag': report.totalEstimatedTaxDrag,
+            },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              _portfolioValue = (inp['portfolioValue'] as num?)?.toDouble() ?? _portfolioValue;
+              _maxDriftPct = (inp['maxDriftPct'] as num?)?.toDouble() ?? _maxDriftPct;
+              _maxDrawdownPct = (inp['maxDrawdownPct'] as num?)?.toDouble() ?? _maxDrawdownPct;
+              _maxCorr = (inp['maxCorr'] as num?)?.toDouble() ?? _maxCorr;
+              _currentDrawdownPct = (inp['currentDrawdownPct'] as num?)?.toDouble() ?? _currentDrawdownPct;
+              _currentCorr = (inp['currentCorr'] as num?)?.toDouble() ?? _currentCorr;
+              _targetBeta = (inp['targetBeta'] as num?)?.toDouble() ?? _targetBeta;
+              _currentBeta = (inp['currentBeta'] as num?)?.toDouble() ?? _currentBeta;
+              _maxBetaDrift = (inp['maxBetaDrift'] as num?)?.toDouble() ?? _maxBetaDrift;
+              _buyOnlyMode = (inp['buyOnlyMode'] as bool?) ?? _buyOnlyMode;
+              _newCash = (inp['newCash'] as num?)?.toDouble() ?? _newCash;
+              _fedCapGainsPct = (inp['fedCapGainsPct'] as num?)?.toDouble() ?? _fedCapGainsPct;
+              _stateTaxPct = (inp['stateTaxPct'] as num?)?.toDouble() ?? _stateTaxPct;
+              _avgGainPct = (inp['avgGainPct'] as num?)?.toDouble() ?? _avgGainPct;
+              final rawAcct = inp['accountType'];
+              if (rawAcct is String) {
+                for (final t in RebalanceAccountType.values) {
+                  if (t.name == rawAcct) _accountType = t;
+                }
+              }
+              final rawW = inp['currentWeights'];
+              if (rawW is Map) {
+                _currentWeights
+                  ..clear()
+                  ..addEntries(
+                    rawW.entries.map(
+                      (e) => MapEntry(e.key.toString(), (e.value as num).toDouble()),
+                    ),
+                  );
+              }
+            });
+          },
+        ),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
             visualDensity: VisualDensity.compact,

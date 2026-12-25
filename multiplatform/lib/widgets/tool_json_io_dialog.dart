@@ -106,6 +106,7 @@ Future<void> showToolJsonIoDialog(
   required ToolIoEnvelope Function() buildExportEnvelope,
   required void Function(ToolIoEnvelope envelope) onImportEnvelope,
 }) {
+  if (!context.mounted) return Future<void>.value();
   return showDialog<void>(
     context: context,
     builder: (ctx) => _ToolJsonIoDialog(

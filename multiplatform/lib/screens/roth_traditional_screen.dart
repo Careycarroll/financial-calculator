@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/roth_traditional_engine.dart';
 import '../engine/tax_location_engine.dart';
 import '../engine/tax_phase2_engine.dart';
+import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class RothTraditionalScreen extends StatefulWidget {
   const RothTraditionalScreen({super.key});
@@ -487,29 +489,83 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
             ? AppColors.positive
             : AppColors.warning;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1180),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Roth vs. Traditional Tax Analyzer',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Compare workplace Roth vs. Traditional 401(k)/IRA contributions in real after-tax spendable dollars.',
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 12),
-              SegmentedButton<int>(
+    final ioButton = ToolJsonIoButton(
+      toolId: 'roth_traditional',
+      buildExportEnvelope: () => ToolIoEnvelope.now(
+        tool: 'roth_traditional',
+        inputs: {
+          'activeTab': _tab,
+          'grossSalary': _grossSalary,
+          'stateTaxPct': _stateTaxPct,
+          'yearsToRetirement': _yearsToRetirement,
+          'annualContribution': _annualContribution,
+          'retirementTaxPct': _retirementTaxPct,
+          'nominalReturnPct': _nominalReturnPct,
+          'inflationPct': _inflationPct,
+          'locRothDollars': _locRothDollars,
+          'locTradDollars': _locTradDollars,
+          'locTaxableDollars': _locTaxableDollars,
+          'locFedOrdPct': _locFedOrdPct,
+          'locFedLtcgPct': _locFedLtcgPct,
+          'locStatePct': _locStatePct,
+          'locRetOrdPct': _locRetOrdPct,
+          'locIncludeNiit': _locIncludeNiit,
+          'locHorizonYears': _locHorizonYears,
+          'ladTradBalance': _ladTradBalance,
+          'ladRothBalance': _ladRothBalance,
+          'ladAnnualConvert': _ladAnnualConvert,
+          'ladGapYears': _ladGapYears,
+          'ladConvFedPct': _ladConvFedPct,
+          'ladRmdFedPct': _ladRmdFedPct,
+          'tlhBalance': _tlhBalance,
+          'tlhHarvestPct': _tlhHarvestPct,
+          'tlhRealizedGains': _tlhRealizedGains,
+          'tlhHorizonYears': _tlhHorizonYears,
+        },
+      ),
+      onImportEnvelope: (env) {
+        final inp = env.inputs;
+        setState(() {
+          _tab = (inp['activeTab'] as num?)?.toInt() ?? _tab;
+          _grossSalary = (inp['grossSalary'] as num?)?.toDouble() ?? _grossSalary;
+          _stateTaxPct = (inp['stateTaxPct'] as num?)?.toDouble() ?? _stateTaxPct;
+          _yearsToRetirement = (inp['yearsToRetirement'] as num?)?.toInt() ?? _yearsToRetirement;
+          _annualContribution = (inp['annualContribution'] as num?)?.toDouble() ?? _annualContribution;
+          _retirementTaxPct = (inp['retirementTaxPct'] as num?)?.toDouble() ?? _retirementTaxPct;
+          _nominalReturnPct = (inp['nominalReturnPct'] as num?)?.toDouble() ?? _nominalReturnPct;
+          _inflationPct = (inp['inflationPct'] as num?)?.toDouble() ?? _inflationPct;
+          _locRothDollars = (inp['locRothDollars'] as num?)?.toDouble() ?? _locRothDollars;
+          _locTradDollars = (inp['locTradDollars'] as num?)?.toDouble() ?? _locTradDollars;
+          _locTaxableDollars = (inp['locTaxableDollars'] as num?)?.toDouble() ?? _locTaxableDollars;
+          _locFedOrdPct = (inp['locFedOrdPct'] as num?)?.toDouble() ?? _locFedOrdPct;
+          _locFedLtcgPct = (inp['locFedLtcgPct'] as num?)?.toDouble() ?? _locFedLtcgPct;
+          _locStatePct = (inp['locStatePct'] as num?)?.toDouble() ?? _locStatePct;
+          _locRetOrdPct = (inp['locRetOrdPct'] as num?)?.toDouble() ?? _locRetOrdPct;
+          _locIncludeNiit = (inp['locIncludeNiit'] as bool?) ?? _locIncludeNiit;
+          _locHorizonYears = (inp['locHorizonYears'] as num?)?.toInt() ?? _locHorizonYears;
+          _ladTradBalance = (inp['ladTradBalance'] as num?)?.toDouble() ?? _ladTradBalance;
+          _ladRothBalance = (inp['ladRothBalance'] as num?)?.toDouble() ?? _ladRothBalance;
+          _ladAnnualConvert = (inp['ladAnnualConvert'] as num?)?.toDouble() ?? _ladAnnualConvert;
+          _ladGapYears = (inp['ladGapYears'] as num?)?.toInt() ?? _ladGapYears;
+          _ladConvFedPct = (inp['ladConvFedPct'] as num?)?.toDouble() ?? _ladConvFedPct;
+          _ladRmdFedPct = (inp['ladRmdFedPct'] as num?)?.toDouble() ?? _ladRmdFedPct;
+          _tlhBalance = (inp['tlhBalance'] as num?)?.toDouble() ?? _tlhBalance;
+          _tlhHarvestPct = (inp['tlhHarvestPct'] as num?)?.toDouble() ?? _tlhHarvestPct;
+          _tlhRealizedGains = (inp['tlhRealizedGains'] as num?)?.toDouble() ?? _tlhRealizedGains;
+          _tlhHorizonYears = (inp['tlhHorizonYears'] as num?)?.toInt() ?? _tlhHorizonYears;
+        });
+      },
+    );
+    return StudioScaffold(
+      title: 'Roth vs. Traditional Tax Analyzer',
+      subtitle:
+          'Compare Roth vs. Traditional, optimize Asset Location, plan Roth Conversion Ladders & simulate TLH.',
+      headerActions: [ioButton],
+      sections: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SegmentedButton<int>(
                 segments: const [
                   ButtonSegment(
                     value: 0,
@@ -1080,8 +1136,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
               ),
             ],
           ),
-        ),
-      ),
+      ],
     );
   }
 }

@@ -6,6 +6,8 @@ import '../models/sandbox_analytics.dart';
 import '../models/tool_io_envelope.dart';
 import '../models/what_if_sandbox.dart';
 import '../theme/app_theme.dart';
+import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 /// Interactive institutional What-If Sandbox studio (#248).
 ///
@@ -384,33 +386,34 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
       weighted = null;
     }
 
-    return Scaffold(
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.alt_route, color: AppColors.accent),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'What-If Sandbox · Scenario Branches & IC Scorecard',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              if (_statusMessage != null)
-                Text(
-                  _statusMessage!,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.accent,
-                  ),
-                ),
-            ],
+    return StudioScaffold(
+      title: 'What-If Sandbox',
+      subtitle: 'Scenario branches, macro shock presets, probability-weighted outcomes & IC scorecard',
+      headerActions: [
+        ToolJsonIoButton(
+          toolId: 'monte_carlo',
+          buildExportEnvelope: () => _sandbox.baseBranch.envelope,
+          onImportEnvelope: (env) {
+            final baseRun = _runMonteCarlo(env.inputs, seed: env.seed);
+            setState(() {
+              _sandbox = WhatIfSandbox.fromBase(baseRun, baseName: 'Base Case');
+              _weights
+                ..clear()
+                ..[_sandbox.baseBranch.id] = 1.0;
+              _pinnedIds.clear();
+              _statusMessage = 'Loaded Base Case from JSON I/O.';
+            });
+          },
+        ),
+      ],
+      sections: [
+        if (_statusMessage != null)
+          Text(
+            _statusMessage!,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: AppColors.accent,
+            ),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -449,8 +452,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
           if (weighted != null) _buildWeightedSummary(weighted),
           const SizedBox(height: 16),
           for (final branch in _sandbox.branches) _buildBranchCard(branch, weighted),
-        ],
-      ),
+      ],
     );
   }
 
