@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/assumption_auditor.dart';
+import '../models/run_memo_exporter.dart';
 import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
 
@@ -134,12 +136,19 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
   int _tab = 0; // 0 = Import, 1 = Export
   String? _error;
   bool _copied = false;
+  bool _copiedMin = false;
+  bool _copiedMemo = false;
+  bool _copiedToken = false;
+  late final ToolIoEnvelope _exportEnvelope;
   late final String _exportJson;
+  late final AuditReport _auditReport;
 
   @override
   void initState() {
     super.initState();
-    _exportJson = widget.buildExportEnvelope().toPrettyJson();
+    _exportEnvelope = widget.buildExportEnvelope();
+    _exportJson = _exportEnvelope.toPrettyJson();
+    _auditReport = AssumptionAuditor.audit(_exportEnvelope);
   }
 
   @override
@@ -150,7 +159,10 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
 
   void _applyImport() {
     try {
-      final env = ToolIoEnvelope.parse(_importCtrl.text);
+      final raw = _importCtrl.text.trim();
+      final env = (raw.startsWith('z1:') || raw.startsWith('j1:'))
+          ? ToolIoEnvelope.decodeCompactToken(raw)
+          : ToolIoEnvelope.parse(raw);
       if (env.tool != widget.toolId) {
         setState(() {
           _error =
@@ -171,6 +183,41 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
     setState(() => _copied = true);
     Future<void>.delayed(const Duration(seconds: 2), () {
       if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  Future<void> _copyMinified() async {
+    final minJson = ToolIoEnvelope.canonicalJsonEncode(
+      _exportEnvelope.toJson(),
+    );
+    await Clipboard.setData(ClipboardData(text: minJson));
+    if (!mounted) return;
+    setState(() => _copiedMin = true);
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copiedMin = false);
+    });
+  }
+
+  Future<void> _copyMemo() async {
+    final md = RunMemoExporter.toMarkdown(
+      _exportEnvelope,
+      auditReport: _auditReport,
+    );
+    await Clipboard.setData(ClipboardData(text: md));
+    if (!mounted) return;
+    setState(() => _copiedMemo = true);
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copiedMemo = false);
+    });
+  }
+
+  Future<void> _copyToken() async {
+    final token = _exportEnvelope.encodeCompactToken();
+    await Clipboard.setData(ClipboardData(text: token));
+    if (!mounted) return;
+    setState(() => _copiedToken = true);
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copiedToken = false);
     });
   }
 
@@ -255,17 +302,57 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
                   if (_tab == 0)
                     FilledButton(
                       onPressed: _applyImport,
-                      child: const Text('Apply JSON'),
+                      child: const Text('Apply JSON / Token'),
                     )
-                  else
-                    FilledButton.icon(
-                      onPressed: _copyExport,
-                      icon: Icon(
-                        _copied ? Icons.check : Icons.copy,
-                        size: 15,
+                  else ...[
+                    Tooltip(
+                      message: 'Compressed z1:/j1: token — smallest bytes for URLs, DB storage & replay',
+                      child: OutlinedButton.icon(
+                        onPressed: _copyToken,
+                        icon: Icon(
+                          _copiedToken ? Icons.check : Icons.link,
+                          size: 14,
+                        ),
+                        label: Text(_copiedToken ? 'Copied' : 'Token'),
                       ),
-                      label: Text(_copied ? 'Copied' : 'Copy JSON'),
                     ),
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: 'Minified canonical JSON — fewest LLM tokens for AI prompts',
+                      child: OutlinedButton.icon(
+                        onPressed: _copyMinified,
+                        icon: Icon(
+                          _copiedMin ? Icons.check : Icons.compress,
+                          size: 14,
+                        ),
+                        label: Text(_copiedMin ? 'Copied' : 'Min'),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: 'Markdown memo with safety audit flags — best for sharing & reading',
+                      child: OutlinedButton.icon(
+                        onPressed: _copyMemo,
+                        icon: Icon(
+                          _copiedMemo ? Icons.check : Icons.description_outlined,
+                          size: 14,
+                        ),
+                        label: Text(_copiedMemo ? 'Copied' : 'Memo'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: 'Pretty-printed JSON — easiest for manual inspection & debugging',
+                      child: FilledButton.icon(
+                        onPressed: _copyExport,
+                        icon: Icon(
+                          _copied ? Icons.check : Icons.copy,
+                          size: 15,
+                        ),
+                        label: Text(_copied ? 'Copied' : 'JSON'),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -336,20 +423,77 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
   }
 
   Widget _buildExportTab() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.bg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: SingleChildScrollView(
-        child: SelectableText(
-          _exportJson,
-          style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+    final flagCount = _auditReport.flags.length;
+    final bannerColor = _auditReport.hasCritical
+        ? AppColors.negative
+        : _auditReport.hasWarnings
+            ? AppColors.warning
+            : AppColors.positive;
+    final bannerText = _auditReport.hasCritical
+        ? 'Audit: BLOCKED ($flagCount flag${flagCount == 1 ? '' : 's'})'
+        : flagCount == 0
+            ? 'Audit: Clean (safe for automation)'
+            : 'Audit: $flagCount advisory flag${flagCount == 1 ? '' : 's'} (no critical)';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: bannerColor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: bannerColor.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                _auditReport.hasCritical
+                    ? Icons.error_outline
+                    : _auditReport.hasWarnings
+                        ? Icons.warning_amber_rounded
+                        : Icons.verified_user_outlined,
+                size: 15,
+                color: bannerColor,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  bannerText,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: bannerColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+        const SizedBox(height: 6),
+        const Text(
+          'Token: URLs/DB/replay (smallest bytes) · Min: AI prompts (fewest tokens) · Memo: Markdown + audit · JSON: pretty debug',
+          style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.bg,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: SingleChildScrollView(
+              child: SelectableText(
+                _exportJson,
+                style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

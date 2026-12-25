@@ -7,6 +7,7 @@ import '../features/investment_db/ui/screens/markets_screen.dart';
 import '../features/investment_db/ui/screens/spike_attribution_screen.dart';
 import '../features/investment_db/ui/screens/stress_lab_screen.dart';
 import '../screens/asset_analytics_screen.dart';
+import '../screens/dev_inspector_screen.dart';
 import '../screens/asset_correlation_screen.dart';
 import '../screens/black_litterman_screen.dart';
 import '../screens/capm_regression_screen.dart';
@@ -453,4 +454,16 @@ List<StudioTool> buildStudioTools() => [
     isReady: true,
     builder: (_) => const MarketDbSetupHost(),
   ),
+  if (kShowDevInspector)
+    StudioTool(
+      id: 'dev-inspector',
+      title: 'Dev Inspector',
+      shortTitle: 'Dev Inspector',
+      description:
+          'Debug-only inspector for compact tokens, safety audit flags, Markdown memos, and golden benchmarks.',
+      domain: StudioDomain.markets,
+      milestone: 'DEV',
+      isReady: true,
+      builder: (_) => const DevInspectorScreen(),
+    ),
 ];
