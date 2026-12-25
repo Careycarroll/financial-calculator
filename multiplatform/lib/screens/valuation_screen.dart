@@ -7,6 +7,7 @@ import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -68,8 +69,7 @@ class _ValuationScreenState extends State<ValuationScreen> {
     return StudioScaffold(
       title: 'Equity Valuation & 10-K Analyzer',
       subtitle: 'Multi-Stage DCF · Graham Number · DuPont ROE · Altman Z-Score',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'valuation',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'valuation',
@@ -101,17 +101,43 @@ class _ValuationScreenState extends State<ValuationScreen> {
             });
           },
         ),
-        SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 0, label: Text('Stock DCF')),
-            ButtonSegment(value: 1, label: Text('10-K Analyzer')),
+      exportButton: ExportMenuButton(
+        buildPayload: () => ExportPayload(
+          baseFileName: 'equity_valuation_dcf',
+          csvHeaders: const ['Metric', 'Value'],
+          csvRows: [
+            ['Share Price', _sharePrice.toStringAsFixed(2)],
+            ['DCF Intrinsic Value', dcf.intrinsicValuePerShare.toStringAsFixed(2)],
+            ['Upside Pct', dcf.upsidePct.toStringAsFixed(2)],
+            ['MoS Price', dcf.marginOfSafetyPrice.toStringAsFixed(2)],
+            ['WACC Pct', _wacc.toStringAsFixed(2)],
+            ['Terminal Growth Pct', _terminalGrowth.toStringAsFixed(2)],
           ],
-          selected: {_tab},
-          onSelectionChanged: (s) => setState(() => _tab = s.first),
+          jsonPayload: {
+            'sharePrice': _sharePrice,
+            'fcfPerShare': _fcfPerShare,
+            'intrinsicValuePerShare': dcf.intrinsicValuePerShare,
+            'upsidePct': dcf.upsidePct,
+            'marginOfSafetyPrice': dcf.marginOfSafetyPrice,
+            'waccPct': _wacc,
+            'stage1GrowthPct': _stage1Growth,
+            'terminalGrowthPct': _terminalGrowth,
+          },
         ),
-      ],
+      ),
       sidebar: _buildSidebar(),
       sections: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Stock DCF')),
+              ButtonSegment(value: 1, label: Text('10-K Analyzer')),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+        ),
         if (_tab == 0) ...[
           ScorecardGrid(
             metrics: [

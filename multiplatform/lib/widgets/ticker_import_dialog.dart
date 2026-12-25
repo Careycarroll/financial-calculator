@@ -20,6 +20,11 @@ class TickerImportButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        minimumSize: const Size(0, 28),
+      ),
       onPressed: () async {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -28,8 +33,8 @@ class TickerImportButton extends StatelessWidget {
         );
         onImported?.call();
       },
-      icon: const Icon(Icons.storage_outlined, size: 18),
-      label: const Text('Market DB'),
+      icon: const Icon(Icons.storage_outlined, size: 14),
+      label: const Text('Market DB', style: TextStyle(fontSize: 11)),
     );
   }
 }

@@ -269,8 +269,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
       title: 'Portfolio Optimization & Efficient Frontier',
       subtitle:
           '${_robustOptimization ? 'Robust (Resampled)' : 'Mean-Variance'} ${_excessReturnFrontier ? 'Excess Return ' : ''}Frontier · Bounds: ${_assetConstraints ? '${_minWeightPct.toInt()}%–${_maxWeightPct.toInt()}%' : 'Unconstrained'} · Rf: ${(_ws.riskFreeRateAnnual * 100).toStringAsFixed(1)}%',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'efficient_frontier',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'efficient_frontier',
@@ -285,8 +284,8 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
             }
           },
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        exportButton: ExportMenuButton(
           buildPayload: (res == null || selectedOpt == null)
               ? null
               : () => ExportPayload(
@@ -321,7 +320,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                   },
                 ),
         ),
-        PortfolioPickerButton(
+        portfoliosButton: PortfolioPickerButton(
           label: 'Save / Load Optimal',
           currentHoldings: () {
             if (res == null || selectedOpt == null) return const [];
@@ -346,7 +345,6 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
             }
           },
         ),
-      ],
       sidebar: _buildSidebar(
         allFunds,
         activeFunds,

@@ -7,6 +7,7 @@ import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -56,8 +57,7 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
     return StudioScaffold(
       title: 'Options & Market Stress Lab',
       subtitle: 'Black-Scholes Greeks & Payoffs · Historical Crash & Recovery Stress Testing',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'options_stress',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'options_stress',
@@ -91,17 +91,44 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
             });
           },
         ),
-        SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 0, label: Text('Options Lab')),
-            ButtonSegment(value: 1, label: Text('Market Stress')),
+      exportButton: ExportMenuButton(
+        buildPayload: () => ExportPayload(
+          baseFileName: 'options_stress_lab',
+          csvHeaders: const ['Metric', 'Value'],
+          csvRows: [
+            ['Spot', _spot.toStringAsFixed(2)],
+            ['Strike', _strike.toStringAsFixed(2)],
+            ['Call Price', opt.quote.callPrice.toStringAsFixed(4)],
+            ['Put Price', opt.quote.putPrice.toStringAsFixed(4)],
+            ['Call Delta', opt.quote.callDelta.toStringAsFixed(4)],
+            ['Gamma', opt.quote.gamma.toStringAsFixed(4)],
+            ['Recovery Years', stress.recoveryYears.toStringAsFixed(2)],
           ],
-          selected: {_tab},
-          onSelectionChanged: (s) => setState(() => _tab = s.first),
+          jsonPayload: {
+            'spot': _spot,
+            'strike': _strike,
+            'dte': _dte,
+            'ivPct': _ivPct,
+            'callPrice': opt.quote.callPrice,
+            'putPrice': opt.quote.putPrice,
+            'probOfProfitPct': opt.probOfProfitPct,
+            'recoveryYears': stress.recoveryYears,
+          },
         ),
-      ],
+      ),
       sidebar: _buildSidebar(),
       sections: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Options Lab')),
+              ButtonSegment(value: 1, label: Text('Market Stress')),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+        ),
         if (_tab == 0) ...[
           ScorecardGrid(
             metrics: [

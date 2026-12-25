@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
+import 'portfolio_saver_dialog.dart';
+import 'ticker_import_dialog.dart';
 import 'ticker_picker_dialog.dart';
 
 /// Standard responsive shell for every analytics studio.
@@ -17,6 +19,10 @@ class StudioScaffold extends StatefulWidget {
 
   final String title;
   final String subtitle;
+  final Widget? jsonIoButton;
+  final Widget? exportButton;
+  final Widget? marketDbButton;
+  final Widget? portfoliosButton;
   final List<Widget> headerActions;
   final Widget? sidebar;
   final List<Widget> sections;
@@ -26,6 +32,10 @@ class StudioScaffold extends StatefulWidget {
     super.key,
     required this.title,
     required this.subtitle,
+    this.jsonIoButton,
+    this.exportButton,
+    this.marketDbButton,
+    this.portfoliosButton,
     this.headerActions = const [],
     this.sidebar,
     required this.sections,
@@ -72,35 +82,53 @@ class _StudioScaffoldState extends State<StudioScaffold> {
     return widget.sidebar!;
   }
 
+  Widget _disabledMenuButton(IconData icon, String label) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        minimumSize: const Size(0, 28),
+      ),
+      onPressed: null,
+      icon: Icon(icon, size: 14),
+      label: Text(label, style: const TextStyle(fontSize: 11)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[
-      if (widget.sidebar != null)
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            minimumSize: const Size(0, 28),
-          ),
-          onPressed: () {
-            if (!mounted) return;
-            setState(() => _showSidebar = !_showSidebar);
-          },
-          icon: Icon(
-            _showSidebar ? Icons.view_sidebar_outlined : Icons.view_sidebar,
-            size: 14,
-          ),
-          label: Text(
-            _showSidebar ? 'Hide Controls' : 'Show Controls',
-            style: const TextStyle(fontSize: 11),
-          ),
+      OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          minimumSize: const Size(0, 28),
         ),
+        onPressed: widget.sidebar == null
+            ? null
+            : () {
+                if (!mounted) return;
+                setState(() => _showSidebar = !_showSidebar);
+              },
+        icon: Icon(
+          _showSidebar ? Icons.view_sidebar_outlined : Icons.view_sidebar,
+          size: 14,
+        ),
+        label: Text(
+          _showSidebar ? 'Hide Controls' : 'Show Controls',
+          style: const TextStyle(fontSize: 11),
+        ),
+      ),
+      widget.jsonIoButton ?? _disabledMenuButton(Icons.data_object, 'JSON I/O'),
+      widget.exportButton ??
+          _disabledMenuButton(Icons.download_outlined, 'Export'),
+      widget.marketDbButton ?? const TickerImportButton(),
+      widget.portfoliosButton ??
+          PortfolioPickerButton(currentHoldings: () => const []),
       ...widget.headerActions,
     ];
 
-    final triggerFn = actions.isEmpty
-        ? null
-        : (BuildContext anchorContext) {
+    void triggerFn(BuildContext anchorContext) {
             final box = anchorContext.findRenderObject() as RenderBox?;
             final overlay = Overlay.of(anchorContext)
                 .context
@@ -157,7 +185,7 @@ class _StudioScaffoldState extends State<StudioScaffold> {
                 ),
               ],
             );
-          };
+          }
     _registeredTrigger = triggerFn;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {

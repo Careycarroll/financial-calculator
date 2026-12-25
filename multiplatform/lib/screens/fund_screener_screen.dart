@@ -169,8 +169,7 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
       title: 'Fund Screener & Rankings',
       subtitle:
           '${rows.length} of ${allFunds.length} loaded funds passing filters · Benchmark: ${benchFund.ticker} · Sorted by: ${_sortBy.label} (${_sortAscending ? 'Asc' : 'Desc'})',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'fund_screener',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'fund_screener',
@@ -185,8 +184,8 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
             }
           },
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        exportButton: ExportMenuButton(
           buildPayload: rows.isEmpty
               ? null
               : () => ExportPayload(
@@ -250,7 +249,6 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
                   },
                 ),
         ),
-      ],
       sidebar: _buildSidebar(allFunds, benchPool, benchFund),
       sections: [
         if (rows.isNotEmpty) _buildLeaderScorecards(rows),

@@ -311,8 +311,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
       title: 'Black-Litterman & Rolling Optimization',
       subtitle:
           '${activeFunds.length} assets · δ: ${(res?.effectiveRiskAversion ?? _riskAversion).toStringAsFixed(2)} · τ: ${_tau.toStringAsFixed(2)} · ${_views.length + _factorViews.length} active view(s)',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'black_litterman',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'black_litterman',
@@ -359,8 +358,8 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             });
           },
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        exportButton: ExportMenuButton(
           buildPayload: res == null
               ? null
               : () => ExportPayload(
@@ -397,7 +396,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                   },
                 ),
         ),
-        PortfolioPickerButton(
+        portfoliosButton: PortfolioPickerButton(
           label: 'Save / Load Optimal',
           currentHoldings: () {
             if (res == null) return const [];
@@ -422,7 +421,6 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             }
           },
         ),
-      ],
       sidebar: _buildSidebar(allFunds, activeFunds),
       sections: [
         if (blError != null)

@@ -6,6 +6,7 @@ import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -250,8 +251,7 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
     return StudioScaffold(
       title: 'Sensitivity Heatmaps',
       subtitle: 'Interactive 2D Monte Carlo grids with live center assumption sliders',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'monte_carlo',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'monte_carlo',
@@ -296,7 +296,29 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
             });
           },
         ),
-      ],
+      exportButton: ExportMenuButton(
+        buildPayload: () => ExportPayload(
+          baseFileName: 'sensitivity_heatmap',
+          csvHeaders: const ['Parameter', 'Value'],
+          csvRows: [
+            ['Initial Balance', _initialBalance.toStringAsFixed(0)],
+            ['Return', _committedReturn.toStringAsFixed(4)],
+            ['Volatility', _committedVol.toStringAsFixed(4)],
+            ['Inflation', _committedInflation.toStringAsFixed(4)],
+            ['Horizon Years', '$_committedHorizon'],
+            ['Model', _model],
+          ],
+          jsonPayload: {
+            'model': _model,
+            'seed': _seed,
+            'initialBalance': _initialBalance,
+            'expectedAnnualReturn': _committedReturn,
+            'annualVolatility': _committedVol,
+            'fixedInflationRate': _committedInflation,
+            'horizonYears': _committedHorizon,
+          },
+        ),
+      ),
       sections: [
         Row(
           children: [

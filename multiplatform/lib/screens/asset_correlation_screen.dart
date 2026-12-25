@@ -163,24 +163,23 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
       subtitle: corrRes == null
           ? 'Select at least 2 active tickers'
           : '${corrRes.tickers.length} assets · ${corrRes.sampleMonths}/${corrRes.fullSampleMonths}M (${_regime.label}) · ENB: ${corrRes.effectiveBets.toStringAsFixed(1)}',
-      headerActions: [
-        ToolJsonIoButton(
-          toolId: 'asset_correlation',
-          buildExportEnvelope: () => ToolIoEnvelope.now(
-            tool: 'asset_correlation',
-            inputs: {'tickers': _ws.activeTickers},
-          ),
-          onImportEnvelope: (env) {
-            final raw = env.inputs['tickers'];
-            if (raw is List) {
-              _ws.setActiveTickers(
-                raw.map((e) => e.toString().toUpperCase()).toList(),
-              );
-            }
-          },
+      jsonIoButton: ToolJsonIoButton(
+        toolId: 'asset_correlation',
+        buildExportEnvelope: () => ToolIoEnvelope.now(
+          tool: 'asset_correlation',
+          inputs: {'tickers': _ws.activeTickers},
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        onImportEnvelope: (env) {
+          final raw = env.inputs['tickers'];
+          if (raw is List) {
+            _ws.setActiveTickers(
+              raw.map((e) => e.toString().toUpperCase()).toList(),
+            );
+          }
+        },
+      ),
+      marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+      exportButton: ExportMenuButton(
           buildPayload: corrRes == null
               ? null
               : () => ExportPayload(
@@ -205,7 +204,6 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
                   },
                 ),
         ),
-      ],
       sidebar: _buildSidebar(allFunds),
       sections: [
         if (corrErr != null)

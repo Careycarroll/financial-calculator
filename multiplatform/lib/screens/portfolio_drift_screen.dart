@@ -6,6 +6,7 @@ import '../models/saved_portfolio.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/portfolio_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -142,8 +143,7 @@ class _PortfolioDriftScreenState extends State<PortfolioDriftScreen> {
       title: 'Portfolio Drift & Regime Alerts',
       subtitle:
           'Compare current weights & regime metrics against saved target allocations with rebalance trade tickets',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'portfolio_drift',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'portfolio_drift',
@@ -206,23 +206,39 @@ class _PortfolioDriftScreenState extends State<PortfolioDriftScreen> {
             });
           },
         ),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            minimumSize: const Size(0, 28),
-          ),
-          onPressed: () => _copyMemo(report),
-          icon: const Icon(Icons.description_outlined, size: 14),
-          label: const Text('Copy Memo', style: TextStyle(fontSize: 11)),
+      exportButton: ExportMenuButton(
+        buildPayload: () => ExportPayload(
+          baseFileName: 'portfolio_drift_alerts',
+          csvHeaders: const ['Category', 'Ticker', 'Severity', 'Detail'],
+          csvRows: [
+            for (final a in report.alerts)
+              [a.category, a.ticker ?? '', a.severity.name, a.message],
+          ],
+          jsonPayload: {
+            'portfolioValue': _portfolioValue,
+            'alertCount': report.alerts.length,
+            'totalEstimatedTaxDrag': report.totalEstimatedTaxDrag,
+            'currentWeights': _currentWeights,
+          },
         ),
-      ],
+      ),
       sidebar: Card(
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: const Size(0, 28),
+                ),
+                onPressed: () => _copyMemo(report),
+                icon: const Icon(Icons.description_outlined, size: 14),
+                label: const Text('Copy Memo', style: TextStyle(fontSize: 11)),
+              ),
+              const SizedBox(height: 10),
               const Text(
                 'Target Portfolio',
                 style: TextStyle(

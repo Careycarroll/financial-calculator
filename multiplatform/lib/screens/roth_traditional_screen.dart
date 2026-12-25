@@ -5,6 +5,7 @@ import '../engine/tax_phase2_engine.dart';
 import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -560,7 +561,29 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
       title: 'Roth vs. Traditional Tax Analyzer',
       subtitle:
           'Compare Roth vs. Traditional, optimize Asset Location, plan Roth Conversion Ladders & simulate TLH.',
-      headerActions: [ioButton],
+      jsonIoButton: ioButton,
+      exportButton: ExportMenuButton(
+        buildPayload: () => ExportPayload(
+          baseFileName: 'roth_vs_traditional_tax',
+          csvHeaders: const ['Metric', 'Value'],
+          csvRows: [
+            ['Active Tab', '$_tab'],
+            ['Trad Ladder Start', _ladTradBalance.toStringAsFixed(0)],
+            ['Roth Ladder Start', _ladRothBalance.toStringAsFixed(0)],
+            ['Annual Convert', _ladAnnualConvert.toStringAsFixed(0)],
+            ['TLH Balance', _tlhBalance.toStringAsFixed(0)],
+          ],
+          jsonPayload: {
+            'activeTab': _tab,
+            'ladTradBalance': _ladTradBalance,
+            'ladRothBalance': _ladRothBalance,
+            'ladAnnualConvert': _ladAnnualConvert,
+            'ladGapYears': _ladGapYears,
+            'tlhBalance': _tlhBalance,
+            'tlhHarvestPct': _tlhHarvestPct,
+          },
+        ),
+      ),
       sections: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,

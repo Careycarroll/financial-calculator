@@ -10,20 +10,25 @@ import '../theme/app_theme.dart';
 class PortfolioPickerButton extends StatelessWidget {
   final List<PortfolioHolding> Function() currentHoldings;
   final String Function()? currentBenchmark;
-  final ValueChanged<SavedPortfolio> onLoadPortfolio;
+  final ValueChanged<SavedPortfolio>? onLoadPortfolio;
   final String label;
 
   const PortfolioPickerButton({
     super.key,
     required this.currentHoldings,
     this.currentBenchmark,
-    required this.onLoadPortfolio,
+    this.onLoadPortfolio,
     this.label = 'Portfolios',
   });
 
   @override
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        minimumSize: const Size(0, 28),
+      ),
       onPressed: () async {
         try {
           await PortfolioStore.instance.ensureLoaded();
@@ -38,8 +43,8 @@ class PortfolioPickerButton extends StatelessWidget {
           ),
         );
       },
-      icon: const Icon(Icons.bookmarks_outlined, size: 18),
-      label: Text(label),
+      icon: const Icon(Icons.bookmarks_outlined, size: 14),
+      label: Text(label, style: const TextStyle(fontSize: 11)),
     );
   }
 }
@@ -65,12 +70,12 @@ class _EditableHoldingRow {
 class _PortfolioManagerDialog extends StatefulWidget {
   final List<PortfolioHolding> currentHoldings;
   final String currentBenchmark;
-  final ValueChanged<SavedPortfolio> onLoadPortfolio;
+  final ValueChanged<SavedPortfolio>? onLoadPortfolio;
 
   const _PortfolioManagerDialog({
     required this.currentHoldings,
     required this.currentBenchmark,
-    required this.onLoadPortfolio,
+    this.onLoadPortfolio,
   });
 
   @override
@@ -620,15 +625,17 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                       ),
                       onPressed: () {
                         WorkspaceContext.instance.setBasePortfolioId(p.id);
-                        widget.onLoadPortfolio(p);
+                        widget.onLoadPortfolio?.call(p);
                         Navigator.of(context).pop();
                       },
                     ),
                     FilledButton.tonal(
-                      onPressed: () {
-                        widget.onLoadPortfolio(p);
-                        Navigator.of(context).pop();
-                      },
+                      onPressed: widget.onLoadPortfolio == null
+                          ? null
+                          : () {
+                              widget.onLoadPortfolio!(p);
+                              Navigator.of(context).pop();
+                            },
                       child: const Text('Load'),
                     ),
                     const SizedBox(width: 4),

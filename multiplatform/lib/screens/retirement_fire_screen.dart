@@ -7,6 +7,7 @@ import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -92,8 +93,7 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
     return StudioScaffold(
       title: 'Retirement, FIRE & Wealth Projections',
       subtitle: 'Stochastic FIRE Fan Cones · Compounding Crossover · Guardrails & SWR Matrix',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'retirement_fire',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'retirement_fire',
@@ -136,18 +136,44 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
             });
           },
         ),
-        SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 0, label: Text('FIRE')),
-            ButtonSegment(value: 1, label: Text('Projections')),
-            ButtonSegment(value: 2, label: Text('Drawdown')),
+      exportButton: ExportMenuButton(
+        buildPayload: () => ExportPayload(
+          baseFileName: 'retirement_fire_plan',
+          csvHeaders: const ['Metric', 'Value'],
+          csvRows: [
+            ['Regular FIRE Target', fire.regularFireTarget.toStringAsFixed(0)],
+            ['Lean FIRE Target', fire.leanFireTarget.toStringAsFixed(0)],
+            ['Fat FIRE Target', fire.fatFireTarget.toStringAsFixed(0)],
+            ['Prob Reach FI Pct', fire.probReachFiByTargetAgePct.toStringAsFixed(1)],
+            ['Years to FI', fire.yearsToFi.toStringAsFixed(1)],
+            ['Savings Rate Pct', fire.savingsRatePct.toStringAsFixed(1)],
           ],
-          selected: {_tab},
-          onSelectionChanged: (s) => setState(() => _tab = s.first),
+          jsonPayload: {
+            'currentAge': _currentAge,
+            'retirementAge': _retirementAge,
+            'annualIncome': _annualIncome,
+            'annualExpenses': _annualExpenses,
+            'currentSavings': _currentSavings,
+            'regularFireTarget': fire.regularFireTarget,
+            'probReachFiByTargetAgePct': fire.probReachFiByTargetAgePct,
+            'yearsToFi': fire.yearsToFi,
+          },
         ),
-      ],
+      ),
       sidebar: _buildSidebar(),
       sections: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('FIRE')),
+              ButtonSegment(value: 1, label: Text('Projections')),
+              ButtonSegment(value: 2, label: Text('Drawdown')),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+        ),
         if (_tab == 0) ...[
           ScorecardGrid(
             metrics: [

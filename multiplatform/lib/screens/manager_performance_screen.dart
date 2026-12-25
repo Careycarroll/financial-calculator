@@ -231,8 +231,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       title: 'Manager Performance & Factor Matching',
       subtitle:
           'Active Manager: ${focusFund.ticker} vs. ${benchFund.ticker} · Window: ${_ws.dateWindow.label}',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'manager_performance',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'manager_performance',
@@ -247,22 +246,8 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
             }
           },
         ),
-        SegmentedButton<_ManagerMode>(
-          segments: const [
-            ButtonSegment(
-              value: _ManagerMode.performance,
-              label: Text('Manager Perf'),
-            ),
-            ButtonSegment(
-              value: _ManagerMode.factorMatching,
-              label: Text('Factor Matching'),
-            ),
-          ],
-          selected: {_mode},
-          onSelectionChanged: (s) => setState(() => _mode = s.first),
-        ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        exportButton: ExportMenuButton(
           buildPayload: managerRes.trailing.isEmpty
               ? null
               : () => ExportPayload(
@@ -310,7 +295,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                   },
                 ),
         ),
-        PortfolioPickerButton(
+        portfoliosButton: PortfolioPickerButton(
           currentHoldings: () {
             if (_mode == _ManagerMode.factorMatching &&
                 matchRes != null &&
@@ -348,19 +333,37 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
             }
           },
         ),
-      ],
       sidebar: _buildSidebar(allFunds, benchFund, ds, focusFund),
-      sections: _mode == _ManagerMode.performance
-          ? _buildPerformanceSections(
-              focusFund,
-              benchFund,
-              managerRes,
-              fundCapm,
-              benchCapm,
-              fundTail,
-              benchTail,
-            )
-          : _buildMatchingSections(candidateNames, matchRes),
+      sections: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<_ManagerMode>(
+            segments: const [
+              ButtonSegment(
+                value: _ManagerMode.performance,
+                label: Text('Manager Perf'),
+              ),
+              ButtonSegment(
+                value: _ManagerMode.factorMatching,
+                label: Text('Factor Matching'),
+              ),
+            ],
+            selected: {_mode},
+            onSelectionChanged: (s) => setState(() => _mode = s.first),
+          ),
+        ),
+        ...(_mode == _ManagerMode.performance
+            ? _buildPerformanceSections(
+                focusFund,
+                benchFund,
+                managerRes,
+                fundCapm,
+                benchCapm,
+                fundTail,
+                benchTail,
+              )
+            : _buildMatchingSections(candidateNames, matchRes)),
+      ],
     );
   }
 

@@ -63,8 +63,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
       title: 'Fixed Income & Bond Analytics',
       subtitle:
           '${_maturityYears.toInt()}Y Bond · ${_couponPct.toStringAsFixed(2)}% Coupon · ${_ytmPct.toStringAsFixed(2)}% YTM · ${_frequency.label}',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'fixed_income',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'fixed_income',
@@ -99,7 +98,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             });
           },
         ),
-        ExportMenuButton(
+        exportButton: ExportMenuButton(
           buildPayload: () => ExportPayload(
             baseFileName: 'fixed_income_${_maturityYears.toInt()}y',
             pngBoundaryKey: _pageCaptureKey,
@@ -132,7 +131,6 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             },
           ),
         ),
-      ],
       sidebar: _buildSidebar(),
       sections: [
         _buildScorecards(res, pctOfPar),

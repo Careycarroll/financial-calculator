@@ -277,8 +277,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       title: 'Portfolio Backtest Studio',
       subtitle:
           '${activeHoldings.length} holdings vs. ${benchFund.ticker} · Rebalance: ${_rebalance.label} · Window: ${_ws.dateWindow.label}',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'portfolio_backtest',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'portfolio_backtest',
@@ -334,8 +333,8 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
             });
           },
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        exportButton: ExportMenuButton(
           buildPayload: result == null
               ? null
               : () => ExportPayload(
@@ -376,7 +375,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                   },
                 ),
         ),
-        PortfolioPickerButton(
+        portfoliosButton: PortfolioPickerButton(
           currentHoldings: () => [
             for (final h in activeHoldings)
               PortfolioHolding(
@@ -411,7 +410,6 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
             }
           },
         ),
-      ],
       sidebar: _buildSidebar(
         allFunds,
         benchFund,

@@ -4,6 +4,7 @@ import '../engine/tvm_loan_engine.dart';
 import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -74,8 +75,7 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
       title: 'TVM, Cash Flow & Loan Studio',
       subtitle:
           'Present Value · NPV / IRR / Payback · Amortization & Refinance',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'tvm_loan',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'tvm_loan',
@@ -108,18 +108,44 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
             });
           },
         ),
-        SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 0, label: Text('TVM / PV')),
-            ButtonSegment(value: 1, label: Text('NPV & IRR')),
-            ButtonSegment(value: 2, label: Text('Loan & Refi')),
+      exportButton: ExportMenuButton(
+        buildPayload: () => ExportPayload(
+          baseFileName: 'tvm_loan_studio',
+          csvHeaders: const ['Metric', 'Value'],
+          csvRows: [
+            ['Present Value', tvm.presentValue.toStringAsFixed(2)],
+            ['PV of Lump Sum', tvm.pvOfLumpSum.toStringAsFixed(2)],
+            ['PV of Annuity', tvm.pvOfAnnuity.toStringAsFixed(2)],
+            ['Loan Principal', _loanPrincipal.toStringAsFixed(2)],
+            ['Loan Rate Pct', _loanRatePct.toStringAsFixed(2)],
+            ['Loan Years', '$_loanYears'],
           ],
-          selected: {_tab},
-          onSelectionChanged: (s) => setState(() => _tab = s.first),
+          jsonPayload: {
+            'fvTarget': _fvTarget,
+            'annualPmt': _annualPmt,
+            'tvmRatePct': _tvmRatePct,
+            'tvmYears': _tvmYears,
+            'presentValue': tvm.presentValue,
+            'loanPrincipal': _loanPrincipal,
+            'loanRatePct': _loanRatePct,
+            'loanYears': _loanYears,
+          },
         ),
-      ],
+      ),
       sidebar: _buildSidebar(),
       sections: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('TVM / PV')),
+              ButtonSegment(value: 1, label: Text('NPV & IRR')),
+              ButtonSegment(value: 2, label: Text('Loan & Refi')),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+        ),
         if (_tab == 0) ...[
           ScorecardGrid(
             metrics: [

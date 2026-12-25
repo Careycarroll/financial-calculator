@@ -155,8 +155,7 @@ class _PcaScreenState extends State<PcaScreen> {
       title: 'PCA & Eigen-Portfolio Studio',
       subtitle:
           'Jacobi eigendecomposition · Matrix: ${_mode == PcaMatrixMode.correlation ? 'Correlation' : 'Covariance'} · Window: ${_ws.dateWindow.label}',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'pca',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'pca',
@@ -171,8 +170,8 @@ class _PcaScreenState extends State<PcaScreen> {
             }
           },
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        exportButton: ExportMenuButton(
           buildPayload: pca == null
               ? null
               : () => ExportPayload(
@@ -203,7 +202,7 @@ class _PcaScreenState extends State<PcaScreen> {
                   },
                 ),
         ),
-        PortfolioPickerButton(
+        portfoliosButton: PortfolioPickerButton(
           currentHoldings: () {
             final eq = _ws.activeTickers.isEmpty
                 ? 100.0
@@ -225,7 +224,6 @@ class _PcaScreenState extends State<PcaScreen> {
             }
           },
         ),
-      ],
       sidebar: _buildSidebar(allFunds),
       sections: [
         if (pcaError != null)

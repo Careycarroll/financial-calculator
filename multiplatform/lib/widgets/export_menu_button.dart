@@ -123,9 +123,14 @@ class ExportMenuButton extends StatelessWidget {
       ],
       child: IgnorePointer(
         child: OutlinedButton.icon(
-          onPressed: () {},
-          icon: const Icon(Icons.download_outlined, size: 18),
-          label: const Text('Export'),
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: const Size(0, 28),
+          ),
+          onPressed: buildPayload == null ? null : () {},
+          icon: const Icon(Icons.download_outlined, size: 14),
+          label: const Text('Export', style: TextStyle(fontSize: 11)),
         ),
       ),
     );

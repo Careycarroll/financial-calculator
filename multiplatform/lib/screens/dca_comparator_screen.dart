@@ -153,8 +153,7 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
       subtitle: res == null
           ? 'Select at least 1 active ticker'
           : '\$${(_totalCapital / 1000).toStringAsFixed(0)}k deployed over ${_dcaMonths}M vs. Lump Sum · ${res.dates.length}M window',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'dca',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'dca',
@@ -194,8 +193,8 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
             });
           },
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        exportButton: ExportMenuButton(
           buildPayload: res == null
               ? null
               : () => ExportPayload(
@@ -223,7 +222,6 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
                   },
                 ),
         ),
-      ],
       sidebar: _buildSidebar(allFunds),
       sections: [
         if (err != null)

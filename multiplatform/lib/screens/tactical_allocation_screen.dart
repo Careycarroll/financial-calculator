@@ -174,8 +174,7 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
       subtitle: res == null
           ? 'Select at least 1 active ticker'
           : '${res.tickers.length} risk assets · ${_model.label} (${_lookbackMonths}M) · Safe Haven: ${res.safeHavenLabel}',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'tactical_allocation',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'tactical_allocation',
@@ -190,8 +189,8 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
             }
           },
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        exportButton: ExportMenuButton(
           buildPayload: res == null
               ? null
               : () => ExportPayload(
@@ -220,7 +219,6 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
                   },
                 ),
         ),
-      ],
       sidebar: _buildSidebar(allFunds),
       sections: [
         if (err != null)
