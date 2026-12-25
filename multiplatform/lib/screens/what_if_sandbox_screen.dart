@@ -71,8 +71,13 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
     final estBalance = (842500.0 * scale).roundToDouble();
     final estDd = (-0.22 - (0.07 - newRet) * 2.2).clamp(-0.65, -0.05);
 
+    final count = _sandbox.branches
+        .where((b) => b.name == preset.name || b.name.startsWith('${preset.name} ('))
+        .length;
+    final branchName = count == 0 ? preset.name : '${preset.name} (${count + 1})';
+
     final branch = _sandbox.fork(
-      name: preset.name,
+      name: branchName,
       inputOverrides: preset.inputOverrides,
       note: preset.description,
     );
@@ -82,7 +87,156 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
     });
     _weights[branch.id] = 0.0;
     _setWeight(branch.id, 0.2);
-    setState(() => _statusMessage = 'Forked "${preset.name}".');
+    setState(() => _statusMessage = 'Forked "$branchName".');
+  }
+
+  void _resetAll() {
+    setState(() {
+      final baseId = _sandbox.baseBranch.id;
+      _sandbox.branches.removeWhere((b) => !b.isBase);
+      _weights
+        ..clear()
+        ..[baseId] = 1.0;
+      _pinnedIds.clear();
+      _statusMessage = 'Reset to Base Case.';
+    });
+  }
+
+  Future<void> _forkCustomDialog({SandboxBranch? existing}) async {
+    final curInputs = existing?.envelope.inputs;
+    final nameCtrl = TextEditingController(
+      text: existing?.name ?? 'Custom Scenario',
+    );
+    final retCtrl = TextEditingController(
+      text: ((curInputs?['expectedReturn'] as num?)?.toDouble() ?? 0.055)
+          .toString(),
+    );
+    final volCtrl = TextEditingController(
+      text: ((curInputs?['annualVolatility'] as num?)?.toDouble() ?? 0.18)
+          .toString(),
+    );
+    final infCtrl = TextEditingController(
+      text: ((curInputs?['fixedInflationRate'] as num?)?.toDouble() ?? 0.03)
+          .toString(),
+    );
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          existing == null ? 'Fork Custom Scenario' : 'Edit Scenario',
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 4),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Scenario Name'),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: retCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Expected Return (decimal, e.g. 0.055)',
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: volCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Annual Volatility (decimal, e.g. 0.18)',
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: infCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Inflation Rate (decimal, e.g. 0.03)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(existing == null ? 'Fork' : 'Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    final ret = double.tryParse(retCtrl.text.trim()) ?? 0.055;
+    final vol = double.tryParse(volCtrl.text.trim()) ?? 0.18;
+    final inf = double.tryParse(infCtrl.text.trim()) ?? 0.03;
+    final name = nameCtrl.text.trim().isEmpty
+        ? 'Custom Scenario'
+        : nameCtrl.text.trim();
+
+    if (existing != null) {
+      final baseRet =
+          (_sandbox.baseBranch.envelope.inputs['expectedReturn'] as num?)
+                  ?.toDouble() ??
+              0.07;
+      final scale = (ret / baseRet).clamp(0.25, 1.8);
+      final estBalance = (842500.0 * scale).roundToDouble();
+      final estDd = (-0.22 - (0.07 - ret) * 2.2).clamp(-0.65, -0.05);
+      final idx = _sandbox.branches.indexWhere((b) => b.id == existing.id);
+      if (idx != -1) {
+        setState(() {
+          final updatedEnv = ToolIoEnvelope.now(
+            tool: existing.envelope.tool,
+            engineVersion: existing.envelope.engineVersion,
+            seed: existing.envelope.seed,
+            dataSnapshotId: existing.envelope.dataSnapshotId,
+            inputs: {
+              ...existing.envelope.inputs,
+              'expectedReturn': ret,
+              'annualVolatility': vol,
+              'fixedInflationRate': inf,
+            },
+            outputs: {
+              'medianEndingBalance': estBalance,
+              'maxDrawdown': estDd,
+            },
+          );
+          _sandbox.branches[idx] = existing.copyWith(
+            name: name,
+            envelope: updatedEnv,
+          );
+          _statusMessage = 'Updated "$name".';
+        });
+      }
+      return;
+    }
+
+    _forkPreset(
+      RegimeShockPreset(
+        id: 'custom',
+        name: name,
+        description: 'Custom user override scenario.',
+        inputOverrides: {
+          'expectedReturn': ret,
+          'annualVolatility': vol,
+          'fixedInflationRate': inf,
+        },
+      ),
+    );
   }
 
   void _togglePin(String branchId) {
@@ -220,6 +374,19 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
                   tooltip: preset.description,
                   onPressed: () => _forkPreset(preset),
                 ),
+              ActionChip(
+                avatar: const Icon(Icons.tune, size: 15),
+                label: const Text('Custom'),
+                tooltip: 'Fork a custom return/volatility/inflation scenario',
+                onPressed: _forkCustomDialog,
+              ),
+              if (_sandbox.branches.length > 1)
+                ActionChip(
+                  avatar: const Icon(Icons.restart_alt, size: 15),
+                  label: const Text('Reset All'),
+                  tooltip: 'Remove all forked branches and reset Base Case to 100%',
+                  onPressed: _resetAll,
+                ),
             ],
           ),
           const SizedBox(height: 16),
@@ -286,6 +453,12 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
     final bal = (branch.envelope.outputs?['medianEndingBalance'] as num?)
         ?.toDouble();
     final dd = (branch.envelope.outputs?['maxDrawdown'] as num?)?.toDouble();
+    final ret =
+        (branch.envelope.inputs['expectedReturn'] as num?)?.toDouble();
+    final vol =
+        (branch.envelope.inputs['annualVolatility'] as num?)?.toDouble();
+    final inf =
+        (branch.envelope.inputs['fixedInflationRate'] as num?)?.toDouble();
     final weight = _weights[branch.id] ?? 0.0;
     final isPinned = _pinnedIds.contains(branch.id);
     final normPct =
@@ -316,6 +489,12 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
                   ),
                 const Spacer(),
                 if (!branch.isBase) ...[
+                  IconButton(
+                    tooltip: 'Edit scenario assumptions',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _forkCustomDialog(existing: branch),
+                    icon: const Icon(Icons.edit_outlined, size: 17),
+                  ),
                   TextButton.icon(
                     onPressed: () => _copyComparisonMemo(branch),
                     icon: const Icon(Icons.description_outlined, size: 14),
@@ -332,11 +511,22 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Balance: ${bal != null ? '\$${bal.toStringAsFixed(0)}' : '—'} · '
-              'Max DD: ${dd != null ? '${(dd * 100).toStringAsFixed(1)}%' : '—'} · '
-              'Normalized Weight: $normPct%',
+              'Balance${branch.isBase ? '' : ' (est.)'}: ${bal != null ? '\$${bal.toStringAsFixed(0)}' : '—'} · '
+              'Max DD${branch.isBase ? '' : ' (est.)'}: ${dd != null ? '${(dd * 100).toStringAsFixed(1)}%' : '—'} · '
+              'Weight: $normPct%',
               style: const TextStyle(
                 fontSize: 12,
+                fontFamily: 'monospace',
+                color: AppColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Return: ${ret != null ? '${(ret * 100).toStringAsFixed(1)}%' : '—'} · '
+              'Vol: ${vol != null ? '${(vol * 100).toStringAsFixed(1)}%' : '—'} · '
+              'Inflation: ${inf != null ? '${(inf * 100).toStringAsFixed(1)}%' : '—'}',
+              style: const TextStyle(
+                fontSize: 11.5,
                 fontFamily: 'monospace',
                 color: AppColors.textMuted,
               ),
