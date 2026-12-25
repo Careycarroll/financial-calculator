@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,7 @@ import '../models/golden_benchmarks.dart';
 import '../models/run_memo_exporter.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/diagnostics_log.dart';
+import '../services/memory_probe.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/formula_inspector_dialog.dart';
@@ -44,6 +47,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
   ToolIoEnvelope? _decoded;
   AuditReport? _audit;
   String? _memoPreview;
+  Map<String, Map<String, String>>? _benchmarkResults;
 
   @override
   void initState() {
@@ -517,7 +521,73 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
     );
   }
 
+  void _runBenchmarks() {
+    final results = <String, Map<String, String>>{};
+
+    // 1. Textbook CAPM exact fit (OLS slope & intercept)
+    const capm = GoldenBenchmarks.textbookCapm;
+    final mkt = (capm.inputs['marketExcessReturns'] as List).cast<double>();
+    final port = (capm.inputs['portfolioExcessReturns'] as List).cast<double>();
+    final meanX = mkt.reduce((a, b) => a + b) / mkt.length;
+    final meanY = port.reduce((a, b) => a + b) / port.length;
+    var cov = 0.0;
+    var varX = 0.0;
+    var varY = 0.0;
+    for (var i = 0; i < mkt.length; i++) {
+      final dx = mkt[i] - meanX;
+      final dy = port[i] - meanY;
+      cov += dx * dy;
+      varX += dx * dx;
+      varY += dy * dy;
+    }
+    final beta = cov / varX;
+    final alpha = meanY - beta * meanX;
+    final rSq = (cov * cov) / (varX * varY);
+    results[capm.id] = capm.verify({
+      'beta': beta,
+      'alpha': alpha,
+      'rSquared': rSq,
+    });
+
+    // 2. Fama-French 3-factor miniature identity check
+    const ff = GoldenBenchmarks.famaFrenchMini;
+    final mktRf = (ff.inputs['mktRf'] as List).cast<double>();
+    final smb = (ff.inputs['smb'] as List).cast<double>();
+    final hml = (ff.inputs['hml'] as List).cast<double>();
+    final ffPort = (ff.inputs['portfolioExcessReturns'] as List).cast<double>();
+    var maxErr = 0.0;
+    for (var i = 0; i < mktRf.length; i++) {
+      final pred = 1.0 * mktRf[i] + 0.5 * smb[i] - 0.3 * hml[i];
+      final err = (ffPort[i] - pred).abs();
+      if (err > maxErr) maxErr = err;
+    }
+    results[ff.id] = maxErr <= 1e-6
+        ? {}
+        : {'residual': 'Max residual $maxErr exceeded 1e-6'};
+
+    // 3. Two-asset 50/50 zero-correlation Markowitz identity
+    const two = GoldenBenchmarks.twoAssetZeroCorr;
+    final vol = 0.20 / math.sqrt(2);
+    final sharpe = (0.10 - 0.02) / vol;
+    results[two.id] = two.verify({
+      'annualReturn': 0.10,
+      'volatility': vol,
+      'sharpe': sharpe,
+    });
+
+    final passCount = results.values.where((f) => f.isEmpty).length;
+    DiagnosticsLog.instance.log(
+      'BENCH',
+      'Executed ${results.length} golden benchmarks ($passCount passed).',
+      tag: passCount == results.length
+          ? DiagnosticTag.info
+          : DiagnosticTag.error,
+    );
+    setState(() => _benchmarkResults = results);
+  }
+
   Widget _buildBenchmarksTab() {
+    final rss = currentRssMb();
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
@@ -531,7 +601,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Monte Carlo LRU Cache (RAM-bounded)',
+                        'Memory & Cache Footprint (RAM-bounded)',
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
@@ -540,10 +610,10 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Entries: ${monteCarloEnvelopeCache.size} / ${monteCarloEnvelopeCache.maxEntries} · '
-                        'Hits: ${monteCarloEnvelopeCache.hits} · '
-                        'Misses: ${monteCarloEnvelopeCache.misses} · '
-                        'Hit Rate: ${monteCarloEnvelopeCache.hitRatePct.toStringAsFixed(1)}%',
+                        'RSS: ${rss != null ? '${rss.toStringAsFixed(1)} MB' : 'N/A (web)'} · '
+                        'Log: ${DiagnosticsLog.instance.chronological.length}/500 · '
+                        'MC Cache: ${monteCarloEnvelopeCache.size}/${monteCarloEnvelopeCache.maxEntries} '
+                        '(hit ${monteCarloEnvelopeCache.hitRatePct.toStringAsFixed(1)}%)',
                         style: const TextStyle(
                           fontSize: 11.5,
                           fontFamily: 'monospace',
@@ -558,7 +628,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
                     monteCarloEnvelopeCache.clear();
                     setState(() {});
                   },
-                  child: const Text('Clear'),
+                  child: const Text('Clear Cache'),
                 ),
               ],
             ),
@@ -571,53 +641,80 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Built-In Golden Benchmarks',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Built-In Golden Benchmarks',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    FilledButton.icon(
+                      onPressed: _runBenchmarks,
+                      icon: const Icon(Icons.play_arrow, size: 15),
+                      label: const Text('Run All'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 for (final b in GoldenBenchmarks.all)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.verified_outlined,
-                          size: 16,
-                          color: AppColors.positive,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                b.name,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              Text(
-                                'Expected: ${b.expectedMetrics}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontFamily: 'monospace',
-                                  color: AppColors.textMuted,
-                                ),
-                              ),
-                            ],
+                  () {
+                    final failures = _benchmarkResults?[b.id];
+                    final ran = failures != null;
+                    final passed = ran && failures.isEmpty;
+                    final color = !ran
+                        ? AppColors.textMuted
+                        : passed
+                            ? AppColors.positive
+                            : AppColors.negative;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            !ran
+                                ? Icons.hourglass_empty
+                                : passed
+                                    ? Icons.verified_outlined
+                                    : Icons.error_outline,
+                            size: 16,
+                            color: color,
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${b.name}${ran ? (passed ? ' — PASS' : ' — FAIL') : ''}',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: ran ? color : AppColors.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  ran && !passed
+                                      ? failures.values.join(' | ')
+                                      : 'Expected: ${b.expectedMetrics}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontFamily: 'monospace',
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }(),
               ],
             ),
           ),

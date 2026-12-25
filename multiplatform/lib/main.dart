@@ -14,6 +14,30 @@ import 'widgets/studio_templates.dart';
 import 'widgets/workspace_assumptions_bar.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Route unhandled Flutter framework errors into in-app DiagnosticsLog.
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    DiagnosticsLog.instance.log(
+      'FLUTTER',
+      details.exceptionAsString(),
+      tag: DiagnosticTag.error,
+      isError: true,
+    );
+  };
+
+  // Route uncaught async/platform errors into in-app DiagnosticsLog.
+  PlatformDispatcher.instance.onError = (error, stack) {
+    DiagnosticsLog.instance.log(
+      'ASYNC',
+      '$error',
+      tag: DiagnosticTag.error,
+      isError: true,
+    );
+    return true;
+  };
+
   runApp(const FinancialCalculatorApp());
 }
 

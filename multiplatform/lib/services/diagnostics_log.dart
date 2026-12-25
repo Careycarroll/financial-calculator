@@ -36,6 +36,10 @@ class DiagnosticsLog extends ChangeNotifier {
   final List<DiagnosticEntry> _entries = [];
   static const int _maxEntries = 500;
 
+  /// When false (default), logs stay inside the in-app Dev Inspector instead
+  /// of spamming the terminal stdout.
+  bool mirrorToConsole = false;
+
   /// Newest-first view (kept for backward compatibility with existing callers).
   List<DiagnosticEntry> get entries =>
       List.unmodifiable(_entries.reversed);
@@ -65,7 +69,7 @@ class DiagnosticsLog extends ChangeNotifier {
     if (_entries.length > _maxEntries) {
       _entries.removeRange(0, _entries.length - _maxEntries);
     }
-    if (kDebugMode) {
+    if (kDebugMode && mirrorToConsole) {
       debugPrint(entry.formattedLine);
     }
     _notifySafely();

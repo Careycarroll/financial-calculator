@@ -1,5 +1,6 @@
 import '../../models/tool_io_envelope.dart';
 import '../../services/engine_result_cache.dart';
+import '../../services/numeric_watchdog.dart';
 import '../monte_carlo_engine.dart';
 
 /// Shared bounded LRU cache (max 16 entries) for deterministic Monte Carlo
@@ -99,7 +100,7 @@ ToolIoEnvelope runMonteCarloFromEnvelope(ToolIoEnvelope envelope) {
       seed: seed,
     );
 
-    return ToolIoEnvelope.now(
+    final outEnv = ToolIoEnvelope.now(
       tool: 'monte_carlo',
       dataSnapshotId: envelope.dataSnapshotId,
       seed: seed,
@@ -122,5 +123,11 @@ ToolIoEnvelope runMonteCarloFromEnvelope(ToolIoEnvelope envelope) {
       },
       warnings: warnings,
     );
+    NumericWatchdog.scanOutputs(
+      tool: outEnv.tool,
+      runId: outEnv.runId,
+      outputs: outEnv.outputs,
+    );
+    return outEnv;
   });
 }
