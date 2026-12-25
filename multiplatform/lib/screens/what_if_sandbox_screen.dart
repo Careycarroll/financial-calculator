@@ -21,6 +21,7 @@ class WhatIfSandboxScreen extends StatefulWidget {
 class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
   late final WhatIfSandbox _sandbox;
   final Map<String, double> _weights = {};
+  final Set<String> _pinnedIds = {};
   String? _statusMessage;
 
   static const List<ScenarioPolicy> _policies = [
@@ -56,7 +57,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
       },
     );
     _sandbox = WhatIfSandbox.fromBase(base, baseName: 'Base Case');
-    _weights[_sandbox.baseBranch.id] = 0.6;
+    _weights[_sandbox.baseBranch.id] = 1.0;
   }
 
   void _forkPreset(RegimeShockPreset preset) {
@@ -70,18 +71,59 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
     final estBalance = (842500.0 * scale).roundToDouble();
     final estDd = (-0.22 - (0.07 - newRet) * 2.2).clamp(-0.65, -0.05);
 
+    final branch = _sandbox.fork(
+      name: preset.name,
+      inputOverrides: preset.inputOverrides,
+      note: preset.description,
+    );
+    _sandbox.updateBranchOutputs(branch.id, {
+      'medianEndingBalance': estBalance,
+      'maxDrawdown': estDd,
+    });
+    _weights[branch.id] = 0.0;
+    _setWeight(branch.id, 0.2);
+    setState(() => _statusMessage = 'Forked "${preset.name}".');
+  }
+
+  void _togglePin(String branchId) {
     setState(() {
-      final branch = _sandbox.fork(
-        name: preset.name,
-        inputOverrides: preset.inputOverrides,
-        note: preset.description,
+      if (_pinnedIds.contains(branchId)) {
+        _pinnedIds.remove(branchId);
+      } else {
+        _pinnedIds.add(branchId);
+      }
+    });
+  }
+
+  void _setWeight(String branchId, double newValue) {
+    final pinnedSum = _sandbox.branches
+        .map((b) => b.id)
+        .where((id) => id != branchId && _pinnedIds.contains(id))
+        .fold<double>(0.0, (sum, id) => sum + (_weights[id] ?? 0.0));
+    final maxAllowed = (1.0 - pinnedSum).clamp(0.0, 1.0);
+    final target = newValue.clamp(0.0, maxAllowed);
+
+    final adjustableOthers = _sandbox.branches
+        .map((b) => b.id)
+        .where((id) => id != branchId && !_pinnedIds.contains(id))
+        .toList();
+
+    setState(() {
+      if (adjustableOthers.isEmpty) {
+        _weights[branchId] = maxAllowed;
+        return;
+      }
+      _weights[branchId] = target;
+      final remaining = (maxAllowed - target).clamp(0.0, 1.0);
+      final otherSum = adjustableOthers.fold<double>(
+        0.0,
+        (sum, id) => sum + (_weights[id] ?? 0.0),
       );
-      _sandbox.updateBranchOutputs(branch.id, {
-        'medianEndingBalance': estBalance,
-        'maxDrawdown': estDd,
-      });
-      _weights[branch.id] = 0.2;
-      _statusMessage = 'Forked "${preset.name}".';
+      for (final id in adjustableOthers) {
+        _weights[id] = otherSum > 0
+            ? remaining * ((_weights[id] ?? 0.0) / otherSum)
+            : remaining / adjustableOthers.length;
+      }
     });
   }
 
@@ -89,6 +131,27 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
     setState(() {
       if (_sandbox.removeBranch(id)) {
         _weights.remove(id);
+        _pinnedIds.remove(id);
+        final adjustable = _sandbox.branches
+            .map((b) => b.id)
+            .where((bid) => !_pinnedIds.contains(bid))
+            .toList();
+        final pinnedSum = _sandbox.branches
+            .map((b) => b.id)
+            .where(_pinnedIds.contains)
+            .fold<double>(0.0, (acc, bid) => acc + (_weights[bid] ?? 0.0));
+        final remaining = (1.0 - pinnedSum).clamp(0.0, 1.0);
+        final sum = adjustable.fold<double>(
+          0.0,
+          (acc, bid) => acc + (_weights[bid] ?? 0.0),
+        );
+        if (adjustable.isNotEmpty) {
+          for (final bid in adjustable) {
+            _weights[bid] = sum > 0
+                ? remaining * ((_weights[bid] ?? 0.0) / sum)
+                : remaining / adjustable.length;
+          }
+        }
         _statusMessage = 'Removed branch.';
       }
     });
@@ -224,6 +287,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
         ?.toDouble();
     final dd = (branch.envelope.outputs?['maxDrawdown'] as num?)?.toDouble();
     final weight = _weights[branch.id] ?? 0.0;
+    final isPinned = _pinnedIds.contains(branch.id);
     final normPct =
         ((weighted?.normalizedWeights[branch.id] ?? 0.0) * 100).toStringAsFixed(1);
 
@@ -280,6 +344,18 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
             const SizedBox(height: 6),
             Row(
               children: [
+                IconButton(
+                  tooltip: isPinned ? 'Unpin weight' : 'Pin weight',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  onPressed: () => _togglePin(branch.id),
+                  icon: Icon(
+                    isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                    size: 16,
+                    color: isPinned ? AppColors.accent : AppColors.textMuted,
+                  ),
+                ),
                 const Text(
                   'Weight:',
                   style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
@@ -290,7 +366,8 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
                     min: 0.0,
                     max: 1.0,
                     divisions: 20,
-                    onChanged: (v) => setState(() => _weights[branch.id] = v),
+                    onChanged:
+                        isPinned ? null : (v) => _setWeight(branch.id, v),
                   ),
                 ),
                 SizedBox(
