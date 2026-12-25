@@ -1,0 +1,343 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../models/sandbox_analytics.dart';
+import '../models/tool_io_envelope.dart';
+import '../models/what_if_sandbox.dart';
+import '../theme/app_theme.dart';
+
+/// Interactive institutional What-If Sandbox studio (#248).
+///
+/// Supports one-click macro [RegimeShockPresets] forking, live
+/// probability-weighted scenario outcomes, IC guardrail policy scoring,
+/// and Markdown comparison memo export.
+class WhatIfSandboxScreen extends StatefulWidget {
+  const WhatIfSandboxScreen({super.key});
+
+  @override
+  State<WhatIfSandboxScreen> createState() => _WhatIfSandboxScreenState();
+}
+
+class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
+  late final WhatIfSandbox _sandbox;
+  final Map<String, double> _weights = {};
+  String? _statusMessage;
+
+  static const List<ScenarioPolicy> _policies = [
+    ScenarioPolicy(
+      id: 'max_dd',
+      label: 'Drawdown >= -25%',
+      metric: 'maxDrawdown',
+      minValue: -0.25,
+    ),
+    ScenarioPolicy(
+      id: 'automation_safe',
+      label: 'Safe for automation',
+      requireSafeForAutomation: true,
+    ),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final base = ToolIoEnvelope.now(
+      tool: 'monte_carlo',
+      seed: 42,
+      dataSnapshotId: 'snap_baseline',
+      inputs: const {
+        'horizonYears': 30,
+        'expectedReturn': 0.07,
+        'annualVolatility': 0.15,
+        'fixedInflationRate': 0.025,
+      },
+      outputs: const {
+        'medianEndingBalance': 842500.0,
+        'maxDrawdown': -0.22,
+      },
+    );
+    _sandbox = WhatIfSandbox.fromBase(base, baseName: 'Base Case');
+    _weights[_sandbox.baseBranch.id] = 0.6;
+  }
+
+  void _forkPreset(RegimeShockPreset preset) {
+    final baseRet =
+        (_sandbox.baseBranch.envelope.inputs['expectedReturn'] as num?)
+                ?.toDouble() ??
+            0.07;
+    final newRet =
+        (preset.inputOverrides['expectedReturn'] as num?)?.toDouble() ?? baseRet;
+    final scale = (newRet / baseRet).clamp(0.25, 1.8);
+    final estBalance = (842500.0 * scale).roundToDouble();
+    final estDd = (-0.22 - (0.07 - newRet) * 2.2).clamp(-0.65, -0.05);
+
+    setState(() {
+      final branch = _sandbox.fork(
+        name: preset.name,
+        inputOverrides: preset.inputOverrides,
+        note: preset.description,
+      );
+      _sandbox.updateBranchOutputs(branch.id, {
+        'medianEndingBalance': estBalance,
+        'maxDrawdown': estDd,
+      });
+      _weights[branch.id] = 0.2;
+      _statusMessage = 'Forked "${preset.name}".';
+    });
+  }
+
+  void _removeBranch(String id) {
+    setState(() {
+      if (_sandbox.removeBranch(id)) {
+        _weights.remove(id);
+        _statusMessage = 'Removed branch.';
+      }
+    });
+  }
+
+  Future<void> _copyComparisonMemo(SandboxBranch branch) async {
+    final memo = _sandbox.comparisonMemo(
+      branch.id,
+      thesis: branch.note,
+    );
+    await Clipboard.setData(ClipboardData(text: memo));
+    if (!mounted) return;
+    setState(() => _statusMessage = 'Copied comparison memo for "${branch.name}".');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WeightedScenarioReport? weighted;
+    try {
+      weighted = WeightedScenarioReport.compute(
+        _sandbox,
+        metric: 'medianEndingBalance',
+        branchWeights: _weights,
+      );
+    } catch (_) {
+      weighted = null;
+    }
+
+    return Scaffold(
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.alt_route, color: AppColors.accent),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'What-If Sandbox · Scenario Branches & IC Scorecard',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              if (_statusMessage != null)
+                Text(
+                  _statusMessage!,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.accent,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final preset in RegimeShockPresets.all)
+                ActionChip(
+                  avatar: const Icon(Icons.add, size: 15),
+                  label: Text(preset.name),
+                  tooltip: preset.description,
+                  onPressed: () => _forkPreset(preset),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (weighted != null) _buildWeightedSummary(weighted),
+          const SizedBox(height: 16),
+          for (final branch in _sandbox.branches) _buildBranchCard(branch, weighted),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWeightedSummary(WeightedScenarioReport report) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Wrap(
+          spacing: 24,
+          runSpacing: 10,
+          children: [
+            _metricTile(
+              'Weighted Expected Balance',
+              '\$${report.expectedValue.toStringAsFixed(0)}',
+              AppColors.accent,
+            ),
+            _metricTile(
+              'Weighted Spread (σ)',
+              '\$${report.weightedStdDev.toStringAsFixed(0)}',
+              AppColors.warning,
+            ),
+            _metricTile(
+              'Range (Min – Max)',
+              '\$${report.minOutcome.toStringAsFixed(0)} – \$${report.maxOutcome.toStringAsFixed(0)}',
+              AppColors.textPrimary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _metricTile(String label, String value, Color color) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      );
+
+  Widget _buildBranchCard(
+    SandboxBranch branch,
+    WeightedScenarioReport? weighted,
+  ) {
+    final bal = (branch.envelope.outputs?['medianEndingBalance'] as num?)
+        ?.toDouble();
+    final dd = (branch.envelope.outputs?['maxDrawdown'] as num?)?.toDouble();
+    final weight = _weights[branch.id] ?? 0.0;
+    final normPct =
+        ((weighted?.normalizedWeights[branch.id] ?? 0.0) * 100).toStringAsFixed(1);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  branch.name,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (branch.isBase)
+                  const Chip(
+                    label: Text('BASE', style: TextStyle(fontSize: 10)),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                const Spacer(),
+                if (!branch.isBase) ...[
+                  TextButton.icon(
+                    onPressed: () => _copyComparisonMemo(branch),
+                    icon: const Icon(Icons.description_outlined, size: 14),
+                    label: const Text('Copy Diff Memo'),
+                  ),
+                  IconButton(
+                    tooltip: 'Remove branch',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _removeBranch(branch.id),
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Balance: ${bal != null ? '\$${bal.toStringAsFixed(0)}' : '—'} · '
+              'Max DD: ${dd != null ? '${(dd * 100).toStringAsFixed(1)}%' : '—'} · '
+              'Normalized Weight: $normPct%',
+              style: const TextStyle(
+                fontSize: 12,
+                fontFamily: 'monospace',
+                color: AppColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Text(
+                  'Weight:',
+                  style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                ),
+                Expanded(
+                  child: Slider(
+                    value: weight.clamp(0.0, 1.0),
+                    min: 0.0,
+                    max: 1.0,
+                    divisions: 20,
+                    onChanged: (v) => setState(() => _weights[branch.id] = v),
+                  ),
+                ),
+                SizedBox(
+                  width: 36,
+                  child: Text(
+                    weight.toStringAsFixed(2),
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final p in _policies)
+                  () {
+                    final res = p.evaluate(branch);
+                    final color =
+                        res.passed ? AppColors.positive : AppColors.negative;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: color.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Text(
+                        '${res.passed ? 'PASS' : 'FAIL'}: ${p.label}',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: color,
+                        ),
+                      ),
+                    );
+                  }(),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
