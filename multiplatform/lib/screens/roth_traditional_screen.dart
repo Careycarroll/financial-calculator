@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../engine/roth_traditional_engine.dart';
 import '../engine/tax_location_engine.dart';
+import '../engine/tax_phase2_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
@@ -38,6 +39,20 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
   double _locRetOrdPct = 15.0;
   bool _locIncludeNiit = false;
   int _locHorizonYears = 25;
+
+  // Roth Conversion Ladder state (#235 Phase 2)
+  double _ladTradBalance = 400000;
+  double _ladRothBalance = 50000;
+  double _ladAnnualConvert = 50000;
+  int _ladGapYears = 6;
+  double _ladConvFedPct = 12.0;
+  double _ladRmdFedPct = 24.0;
+
+  // TLH Simulator state (#235 Phase 2)
+  double _tlhBalance = 200000;
+  double _tlhHarvestPct = 2.0;
+  double _tlhRealizedGains = 3000;
+  int _tlhHorizonYears = 15;
 
   Widget _buildAssetLocationTab() {
     final buckets = AccountBuckets(
@@ -190,6 +205,256 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
     );
   }
 
+  Widget _buildRothLadderTab() {
+    final report = RothConversionPlanner.simulate(
+      startingTraditional: _ladTradBalance,
+      startingRoth: _ladRothBalance,
+      annualConversionDollars: _ladAnnualConvert,
+      gapYears: _ladGapYears,
+      expectedReturnPct: _nominalReturnPct,
+      conversionFedRatePct: _ladConvFedPct,
+      futureRmdFedRatePct: _ladRmdFedPct,
+      stateTaxPct: _locStatePct,
+    );
+
+    Widget sliderRow(
+      String label,
+      String display,
+      double value,
+      double min,
+      double max,
+      ValueChanged<double> onChanged,
+    ) =>
+        Row(
+          children: [
+            SizedBox(
+              width: 140,
+              child: Text(
+                label,
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              ),
+            ),
+            Expanded(
+              child: Slider(
+                value: value.clamp(min, max),
+                min: min,
+                max: max,
+                onChanged: onChanged,
+              ),
+            ),
+            SizedBox(
+              width: 64,
+              child: Text(
+                display,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+              ),
+            ),
+          ],
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ScorecardGrid(
+          metrics: [
+            ScorecardMetric(
+              title: 'Total Converted',
+              value: _fmtK(report.totalConverted),
+              subtitle: 'Over $_ladGapYears gap year(s)',
+              valueColor: AppColors.accent,
+            ),
+            ScorecardMetric(
+              title: 'Spendable w/ Ladder',
+              value: _fmtK(report.endingSpendableWithLadder),
+              subtitle: 'After-tax end of window',
+              valueColor: AppColors.positive,
+            ),
+            ScorecardMetric(
+              title: 'No-Conversion Baseline',
+              value: _fmtK(report.endingSpendableWithoutLadder),
+              subtitle: 'All taxed at future RMD rate',
+            ),
+            ScorecardMetric(
+              title: 'Net Tax Saved',
+              value:
+                  '${report.lifetimeTaxSaved >= 0 ? '+' : '-'}${_fmtK(report.lifetimeTaxSaved.abs())}',
+              subtitle: 'vs. doing no conversions',
+              valueColor: report.lifetimeTaxSaved >= 0
+                  ? AppColors.positive
+                  : AppColors.negative,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Conversion Ladder Parameters',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                sliderRow('Starting Trad IRA', _fmtK(_ladTradBalance), _ladTradBalance, 0, 1500000, (v) => setState(() => _ladTradBalance = v)),
+                sliderRow('Starting Roth', _fmtK(_ladRothBalance), _ladRothBalance, 0, 1000000, (v) => setState(() => _ladRothBalance = v)),
+                sliderRow('Annual Conversion', _fmtK(_ladAnnualConvert), _ladAnnualConvert, 0, 200000, (v) => setState(() => _ladAnnualConvert = v)),
+                sliderRow('Gap Years', '$_ladGapYears yrs', _ladGapYears.toDouble(), 1, 20, (v) => setState(() => _ladGapYears = v.round())),
+                sliderRow('Conv. Fed Rate', '${_ladConvFedPct.toStringAsFixed(0)}%', _ladConvFedPct, 0, 37, (v) => setState(() => _ladConvFedPct = v)),
+                sliderRow('Future RMD Rate', '${_ladRmdFedPct.toStringAsFixed(0)}%', _ladRmdFedPct, 0, 37, (v) => setState(() => _ladRmdFedPct = v)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        AnalyticsTableCard(
+          title: 'Year-by-Year Conversion Schedule',
+          columns: const [
+            DataColumn(label: Text('Year')),
+            DataColumn(label: Text('Start Trad'), numeric: true),
+            DataColumn(label: Text('Converted'), numeric: true),
+            DataColumn(label: Text('Tax Paid'), numeric: true),
+            DataColumn(label: Text('End Trad'), numeric: true),
+            DataColumn(label: Text('End Roth'), numeric: true),
+          ],
+          rows: [
+            for (final r in report.schedule)
+              DataRow(
+                cells: [
+                  DataCell(Text('Year ${r.year}')),
+                  DataCell(Text(_fmtK(r.startTraditional))),
+                  DataCell(Text(_fmtK(r.converted))),
+                  DataCell(Text(_fmtK(r.taxPaid))),
+                  DataCell(Text(_fmtK(r.endTraditional))),
+                  DataCell(Text(_fmtK(r.endRoth))),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTlhTab() {
+    final report = TaxLossHarvestingSimulator.simulate(
+      taxableBalance: _tlhBalance,
+      expectedReturnPct: _nominalReturnPct,
+      annualHarvestPct: _tlhHarvestPct,
+      annualRealizedGains: _tlhRealizedGains,
+      fedOrdinaryPct: _locFedOrdPct,
+      fedLtcgPct: _locFedLtcgPct,
+      stateTaxPct: _locStatePct,
+      horizonYears: _tlhHorizonYears,
+    );
+
+    Widget sliderRow(
+      String label,
+      String display,
+      double value,
+      double min,
+      double max,
+      ValueChanged<double> onChanged,
+    ) =>
+        Row(
+          children: [
+            SizedBox(
+              width: 140,
+              child: Text(
+                label,
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              ),
+            ),
+            Expanded(
+              child: Slider(
+                value: value.clamp(min, max),
+                min: min,
+                max: max,
+                onChanged: onChanged,
+              ),
+            ),
+            SizedBox(
+              width: 64,
+              child: Text(
+                display,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+              ),
+            ),
+          ],
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ScorecardGrid(
+          metrics: [
+            ScorecardMetric(
+              title: 'Total Tax Saved',
+              value: _fmtK(report.totalTaxSaved),
+              subtitle: '$_tlhHorizonYears-yr cumulative',
+              valueColor: AppColors.positive,
+            ),
+            ScorecardMetric(
+              title: 'Annualized Alpha',
+              value: '+${report.annualizedAlphaBps.toStringAsFixed(0)} bps/yr',
+              subtitle: 'Approx. tax-harvesting yield',
+              valueColor: AppColors.accent,
+            ),
+            ScorecardMetric(
+              title: 'Losses Harvested',
+              value: _fmtK(report.totalLossesHarvested),
+              subtitle: '\$3k/yr ordinary offset cap',
+            ),
+            ScorecardMetric(
+              title: 'Ending Carryforward',
+              value: _fmtK(report.endingCarryforward),
+              subtitle: 'Available for future gains',
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Tax-Loss Harvesting Parameters',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                sliderRow('Taxable Balance', _fmtK(_tlhBalance), _tlhBalance, 10000, 1500000, (v) => setState(() => _tlhBalance = v)),
+                sliderRow('Annual Harvest %', '${_tlhHarvestPct.toStringAsFixed(1)}%', _tlhHarvestPct, 0, 8, (v) => setState(() => _tlhHarvestPct = v)),
+                sliderRow('Realized Gains/yr', _fmtK(_tlhRealizedGains), _tlhRealizedGains, 0, 50000, (v) => setState(() => _tlhRealizedGains = v)),
+                sliderRow('Horizon (yrs)', '$_tlhHorizonYears yrs', _tlhHorizonYears.toDouble(), 1, 35, (v) => setState(() => _tlhHorizonYears = v.round())),
+                const SizedBox(height: 8),
+                Text(
+                  report.washSaleNote,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontStyle: FontStyle.italic,
+                    color: AppColors.warning,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   String _fmtK(double v) => v.abs() >= 1e6
       ? '\$${(v / 1e6).toStringAsFixed(2)}M'
       : '\$${(v / 1000).toStringAsFixed(0)}k';
@@ -248,13 +513,23 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                 segments: const [
                   ButtonSegment(
                     value: 0,
-                    label: Text('Roth vs. Traditional'),
+                    label: Text('Roth vs. Trad'),
                     icon: Icon(Icons.compare_arrows, size: 15),
                   ),
                   ButtonSegment(
                     value: 1,
                     label: Text('Asset Location'),
                     icon: Icon(Icons.account_balance_wallet_outlined, size: 15),
+                  ),
+                  ButtonSegment(
+                    value: 2,
+                    label: Text('Roth Ladder'),
+                    icon: Icon(Icons.stairs_outlined, size: 15),
+                  ),
+                  ButtonSegment(
+                    value: 3,
+                    label: Text('TLH Sim'),
+                    icon: Icon(Icons.savings_outlined, size: 15),
                   ),
                 ],
                 selected: {_tab},
@@ -263,6 +538,10 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
               const SizedBox(height: 16),
               if (_tab == 1)
                 _buildAssetLocationTab()
+              else if (_tab == 2)
+                _buildRothLadderTab()
+              else if (_tab == 3)
+                _buildTlhTab()
               else
               LayoutBuilder(
                 builder: (context, constraints) {
