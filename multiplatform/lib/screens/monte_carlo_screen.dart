@@ -224,6 +224,8 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                 'fixedInflationRate': _inflationPct / 100.0,
                 'useGlidePath': _useGlidePath,
                 'useHistoricalInflation': _useHistInflation,
+                if (histAnnuals.isNotEmpty)
+                  'historicalAnnualReturns': histAnnuals,
               },
               outputs: {
                 'successRatePct': res.successRatePct,

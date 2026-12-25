@@ -8,6 +8,7 @@ import '../features/investment_db/ui/screens/spike_attribution_screen.dart';
 import '../features/investment_db/ui/screens/stress_lab_screen.dart';
 import '../screens/asset_analytics_screen.dart';
 import '../screens/dev_inspector_screen.dart';
+import '../screens/what_if_sandbox_screen.dart';
 import '../screens/asset_correlation_screen.dart';
 import '../screens/black_litterman_screen.dart';
 import '../screens/capm_regression_screen.dart';
@@ -454,6 +455,17 @@ List<StudioTool> buildStudioTools() => [
     isReady: true,
     builder: (_) => const MarketDbSetupHost(),
   ),
+  StudioTool(
+    id: 'what-if-sandbox',
+    title: 'What-If Sandbox',
+    shortTitle: 'What-If Sandbox',
+    description:
+        'Fork scenarios with macro shock presets, probability-weighted outcomes, and IC policy scorecards.',
+    domain: StudioDomain.simulation,
+    milestone: 'IC',
+    isReady: true,
+    builder: (_) => const WhatIfSandboxScreen(),
+  ),
   if (kShowDevInspector)
     StudioTool(
       id: 'dev-inspector',
@@ -461,7 +473,7 @@ List<StudioTool> buildStudioTools() => [
       shortTitle: 'Dev Inspector',
       description:
           'Debug-only inspector for compact tokens, safety audit flags, Markdown memos, and golden benchmarks.',
-      domain: StudioDomain.markets,
+      domain: StudioDomain.home,
       milestone: 'DEV',
       isReady: true,
       builder: (_) => const DevInspectorScreen(),

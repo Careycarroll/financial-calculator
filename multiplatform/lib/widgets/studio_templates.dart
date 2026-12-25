@@ -51,7 +51,10 @@ class _StudioScaffoldState extends State<StudioScaffold> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             minimumSize: const Size(0, 28),
           ),
-          onPressed: () => setState(() => _showSidebar = !_showSidebar),
+          onPressed: () {
+            if (!mounted) return;
+            setState(() => _showSidebar = !_showSidebar);
+          },
           icon: Icon(
             _showSidebar ? Icons.view_sidebar_outlined : Icons.view_sidebar,
             size: 14,
