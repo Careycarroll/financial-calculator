@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../engine/roth_traditional_engine.dart';
+import '../engine/tax_location_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
@@ -12,6 +13,7 @@ class RothTraditionalScreen extends StatefulWidget {
 }
 
 class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
+  int _tab = 0; // 0 = Roth vs. Traditional, 1 = Asset Location
   bool _useSalaryEstimator = true;
   FilingStatus _filingStatus = FilingStatus.single;
   double _grossSalary = 120000;
@@ -25,6 +27,168 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
   double _inflationPct = 2.5;
   double _capGainsTaxPct = 15.0;
   bool _investTaxSavings = true;
+
+  // Asset Location tab state (#235 Phase 1)
+  double _locRothDollars = 100000;
+  double _locTradDollars = 150000;
+  double _locTaxableDollars = 150000;
+  double _locFedOrdPct = 24.0;
+  double _locFedLtcgPct = 15.0;
+  double _locStatePct = 5.0;
+  double _locRetOrdPct = 15.0;
+  bool _locIncludeNiit = false;
+  int _locHorizonYears = 25;
+
+  Widget _buildAssetLocationTab() {
+    final buckets = AccountBuckets(
+      rothDollars: _locRothDollars,
+      traditionalDollars: _locTradDollars,
+      taxableDollars: _locTaxableDollars,
+    );
+    final tax = TaxProfile(
+      fedOrdinaryPct: _locFedOrdPct,
+      fedLtcgPct: _locFedLtcgPct,
+      stateTaxPct: _locStatePct,
+      retirementOrdinaryPct: _locRetOrdPct,
+      includeNiit: _locIncludeNiit,
+    );
+    final report = AssetLocationOptimizer.optimize(
+      buckets: buckets,
+      candidates: AssetLocationReport.defaultCandidates(buckets.total),
+      tax: tax,
+      horizonYears: _locHorizonYears,
+    );
+
+    Widget sliderRow(
+      String label,
+      String display,
+      double value,
+      double min,
+      double max,
+      ValueChanged<double> onChanged,
+    ) =>
+        Row(
+          children: [
+            SizedBox(
+              width: 132,
+              child: Text(
+                label,
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              ),
+            ),
+            Expanded(
+              child: Slider(
+                value: value.clamp(min, max),
+                min: min,
+                max: max,
+                onChanged: onChanged,
+              ),
+            ),
+            SizedBox(
+              width: 60,
+              child: Text(
+                display,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+              ),
+            ),
+          ],
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ScorecardGrid(
+          metrics: [
+            ScorecardMetric(
+              title: 'Optimal After-Tax',
+              value: _fmtK(report.optimalAfterTaxTotal),
+              subtitle: '$_locHorizonYears-yr horizon',
+              valueColor: AppColors.positive,
+            ),
+            ScorecardMetric(
+              title: 'Naive Pro-Rata',
+              value: _fmtK(report.naiveAfterTaxTotal),
+              subtitle: 'Equal split across buckets',
+            ),
+            ScorecardMetric(
+              title: 'Tax-Location Advantage',
+              value: '+${_fmtK(report.dollarAdvantage)}',
+              subtitle: 'After-tax wealth gain',
+              valueColor: AppColors.accent,
+            ),
+            ScorecardMetric(
+              title: 'Annual Alpha',
+              value: '+${report.bpsPerYearAdvantage.toStringAsFixed(1)} bps/yr',
+              subtitle:
+                  'Ord ${(tax.effectiveOrdinaryRate * 100).toStringAsFixed(1)}% · LTCG ${(tax.effectiveLtcgRate * 100).toStringAsFixed(1)}%',
+              valueColor: AppColors.positive,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Account Buckets & Flat Tax Rates',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                sliderRow('Roth Balance', _fmtK(_locRothDollars), _locRothDollars, 0, 500000, (v) => setState(() => _locRothDollars = v)),
+                sliderRow('Traditional / IRA', _fmtK(_locTradDollars), _locTradDollars, 0, 500000, (v) => setState(() => _locTradDollars = v)),
+                sliderRow('Taxable Balance', _fmtK(_locTaxableDollars), _locTaxableDollars, 0, 500000, (v) => setState(() => _locTaxableDollars = v)),
+                sliderRow('Fed Ordinary %', '${_locFedOrdPct.toStringAsFixed(1)}%', _locFedOrdPct, 0, 37, (v) => setState(() => _locFedOrdPct = v)),
+                sliderRow('Fed LTCG / Div %', '${_locFedLtcgPct.toStringAsFixed(1)}%', _locFedLtcgPct, 0, 20, (v) => setState(() => _locFedLtcgPct = v)),
+                sliderRow('State Tax %', '${_locStatePct.toStringAsFixed(1)}%', _locStatePct, 0, 15, (v) => setState(() => _locStatePct = v)),
+                sliderRow('Ret. Ordinary %', '${_locRetOrdPct.toStringAsFixed(1)}%', _locRetOrdPct, 0, 37, (v) => setState(() => _locRetOrdPct = v)),
+                sliderRow('Horizon (yrs)', '$_locHorizonYears yrs', _locHorizonYears.toDouble(), 5, 45, (v) => setState(() => _locHorizonYears = v.round())),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('Include 3.8% NIIT surtax (high-income taxable)'),
+                  value: _locIncludeNiit,
+                  onChanged: (v) => setState(() => _locIncludeNiit = v),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        AnalyticsTableCard(
+          title: 'Recommended Asset Location Across Account Types',
+          columns: const [
+            DataColumn(label: Text('Asset Class')),
+            DataColumn(label: Text('Primary Bucket')),
+            DataColumn(label: Text('Roth'), numeric: true),
+            DataColumn(label: Text('Traditional'), numeric: true),
+            DataColumn(label: Text('Taxable'), numeric: true),
+            DataColumn(label: Text('Drag (bps/yr)'), numeric: true),
+          ],
+          rows: [
+            for (final p in report.placements)
+              DataRow(
+                cells: [
+                  DataCell(Text(p.asset.label, style: const TextStyle(fontWeight: FontWeight.w600))),
+                  DataCell(Text(p.primaryBucket, style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700))),
+                  DataCell(Text(_fmtK(p.rothDollars))),
+                  DataCell(Text(_fmtK(p.traditionalDollars))),
+                  DataCell(Text(_fmtK(p.taxableDollars))),
+                  DataCell(Text(p.annualDragBps.toStringAsFixed(0))),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 
   String _fmtK(double v) => v.abs() >= 1e6
       ? '\$${(v / 1e6).toStringAsFixed(2)}M'
@@ -79,7 +243,27 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                 'Compare workplace Roth vs. Traditional 401(k)/IRA contributions in real after-tax spendable dollars.',
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(
+                    value: 0,
+                    label: Text('Roth vs. Traditional'),
+                    icon: Icon(Icons.compare_arrows, size: 15),
+                  ),
+                  ButtonSegment(
+                    value: 1,
+                    label: Text('Asset Location'),
+                    icon: Icon(Icons.account_balance_wallet_outlined, size: 15),
+                  ),
+                ],
+                selected: {_tab},
+                onSelectionChanged: (s) => setState(() => _tab = s.first),
+              ),
+              const SizedBox(height: 16),
+              if (_tab == 1)
+                _buildAssetLocationTab()
+              else
               LayoutBuilder(
                 builder: (context, constraints) {
                   final wide = constraints.maxWidth >= 840;
