@@ -56,5 +56,39 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test('round-trips compact token stripping outputs and preserving runId', () {
+      final original = ToolIoEnvelope.now(
+        tool: 'monte_carlo',
+        dataSnapshotId: 'snap_abc123',
+        seed: 7,
+        inputs: {
+          'horizonYears': 30,
+          'initialBalance': 100000.0,
+          'tickers': ['VTI', 'BND'],
+        },
+        outputs: {'medianEndingBalance': 842500.0},
+      );
+
+      final token = original.encodeCompactToken();
+      expect(token.startsWith('z1:'), isTrue);
+
+      final decoded = ToolIoEnvelope.decodeCompactToken(token);
+      expect(decoded.schemaVersion, original.schemaVersion);
+      expect(decoded.engineVersion, original.engineVersion);
+      expect(decoded.tool, original.tool);
+      expect(decoded.dataSnapshotId, original.dataSnapshotId);
+      expect(decoded.seed, original.seed);
+      expect(decoded.inputs, original.inputs);
+      expect(decoded.outputs, isNull);
+      expect(decoded.runId, original.runId);
+    });
+
+    test('rejects invalid compact token prefix', () {
+      expect(
+        () => ToolIoEnvelope.decodeCompactToken('bad:abc123'),
+        throwsFormatException,
+      );
+    });
   });
 }

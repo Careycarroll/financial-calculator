@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'compact_token_codec.dart';
+
 /// Canonical machine-readable warning codes emitted by engine adapters.
 abstract final class ToolWarningCodes {
   static const String missingTickersDropped = 'missing_tickers_dropped';
@@ -238,5 +240,52 @@ class ToolIoEnvelope {
       throw const FormatException('Envelope root must be a JSON object.');
     }
     return ToolIoEnvelope.fromJson(Map<String, dynamic>.from(decoded));
+  }
+
+  /// Encodes this envelope's canonical deterministic inputs into a compact,
+  /// reversible run token (`zlib` + Base64url on native, Base64url on web).
+  ///
+  /// Strips [outputs], [warnings], and [errors] by default so tokens stay
+  /// small and safe to share or embed in URLs.
+  String encodeCompactToken({bool includeOutputs = false}) {
+    final payload = <String, dynamic>{
+      'schemaVersion': schemaVersion,
+      'engineVersion': engineVersion,
+      'tool': tool,
+      'timestamp': timestamp,
+      if (dataSnapshotId != null) 'dataSnapshotId': dataSnapshotId,
+      if (seed != null) 'seed': seed,
+      'inputs': inputs,
+      if (includeOutputs && outputs != null) 'outputs': outputs,
+    };
+    return encodeCompactTokenPayload(canonicalJsonEncode(payload));
+  }
+
+  /// Decodes a compact run token produced by [encodeCompactToken] and
+  /// recomputes its deterministic content-hashed [runId].
+  static ToolIoEnvelope decodeCompactToken(String token) {
+    final decoded = decodeCompactTokenPayload(token);
+    final envelope = parse(decoded);
+    final resolvedRunId = computeRunId(
+      schemaVersion: envelope.schemaVersion,
+      engineVersion: envelope.engineVersion,
+      tool: envelope.tool,
+      inputs: envelope.inputs,
+      dataSnapshotId: envelope.dataSnapshotId,
+      seed: envelope.seed,
+    );
+    return ToolIoEnvelope(
+      schemaVersion: envelope.schemaVersion,
+      engineVersion: envelope.engineVersion,
+      tool: envelope.tool,
+      timestamp: envelope.timestamp,
+      dataSnapshotId: envelope.dataSnapshotId,
+      seed: envelope.seed,
+      runId: resolvedRunId,
+      inputs: envelope.inputs,
+      outputs: envelope.outputs,
+      warnings: envelope.warnings,
+      errors: envelope.errors,
+    );
   }
 }
