@@ -264,6 +264,23 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
       title: 'Template 5: Reusable Widget Showcase',
       subtitle:
           'Interactive gallery of SensitivityHeatmapCard, FormulaInspectorDialog, ToolJsonIoButton & AssumptionAuditor',
+      jsonIoButton: ToolJsonIoButton(
+        toolId: 'monte_carlo',
+        buildExportEnvelope: () => demoEnvelope,
+        onImportEnvelope: (_) {},
+      ),
+      exportButton: ExportMenuButton(
+        buildPayload: () => const ExportPayload(
+          baseFileName: 'widget_showcase',
+          csvHeaders: ['Ticker', 'ReturnPct', 'VolPct'],
+          csvRows: [
+            ['VOO', '12.8', '15.1'],
+            ['QQQ', '17.4', '20.6'],
+            ['BND', '3.4', '5.1'],
+          ],
+          jsonPayload: {'source': 'TemplateGalleryWidgetShowcase'},
+        ),
+      ),
       headerActions: [
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
@@ -281,23 +298,6 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
           ),
           icon: const Icon(Icons.manage_search, size: 14),
           label: const Text('Ticker Picker', style: TextStyle(fontSize: 11)),
-        ),
-        ExportMenuButton(
-          buildPayload: () => const ExportPayload(
-            baseFileName: 'widget_showcase',
-            csvHeaders: ['Ticker', 'ReturnPct', 'VolPct'],
-            csvRows: [
-              ['VOO', '12.8', '15.1'],
-              ['QQQ', '17.4', '20.6'],
-              ['BND', '3.4', '5.1'],
-            ],
-            jsonPayload: {'source': 'TemplateGalleryWidgetShowcase'},
-          ),
-        ),
-        ToolJsonIoButton(
-          toolId: 'monte_carlo',
-          buildExportEnvelope: () => demoEnvelope,
-          onImportEnvelope: (_) {},
         ),
         FormulaInspectorButton(
           trace: FormulaCatalog.fromCatalog(
@@ -526,23 +526,22 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
       title: 'Template 2: Portfolio Builder & Backtest Page',
       subtitle:
           'WeightAllocationEditor + EfficientFrontierChart + Holdings Summary',
-      headerActions: [
-        PortfolioPickerButton(
-          label: 'Save / Load Portfolio',
-          currentHoldings: () => _weights
+      portfoliosButton: PortfolioPickerButton(
+        label: 'Save / Load Portfolio',
+        currentHoldings: () => _weights
+            .map(
+              (w) => PortfolioHolding(
+                ticker: w.ticker,
+                name: w.name,
+                weightPct: w.weightPct,
+              ),
+            )
+            .toList(),
+        onLoadPortfolio: (pf) {
+          final known = _catalog.map((c) => c.$1).toSet();
+          final loaded = pf.holdings
+              .where((h) => known.contains(h.ticker))
               .map(
-                (w) => PortfolioHolding(
-                  ticker: w.ticker,
-                  name: w.name,
-                  weightPct: w.weightPct,
-                ),
-              )
-              .toList(),
-          onLoadPortfolio: (pf) {
-            final known = _catalog.map((c) => c.$1).toSet();
-            final loaded = pf.holdings
-                .where((h) => known.contains(h.ticker))
-                .map(
                   (h) => WeightAllocationItem(
                     ticker: h.ticker,
                     name: h.name,
@@ -555,7 +554,6 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
             }
           },
         ),
-      ],
       sidebar: Card(
         child: Padding(
           padding: const EdgeInsets.all(16),

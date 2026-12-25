@@ -219,8 +219,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       title: 'Factor Regression & Style Analysis',
       subtitle:
           'Multivariate OLS across Kenneth French factors (${ds.factorSeries.first.date} to ${ds.factorSeries.last.date}) · ${model.name}',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'factor_regression',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'factor_regression',
@@ -259,8 +258,8 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             });
           },
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        exportButton: ExportMenuButton(
           buildPayload: regression == null
               ? null
               : () => ExportPayload(
@@ -312,7 +311,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                   },
                 ),
         ),
-        PortfolioPickerButton(
+        portfoliosButton: PortfolioPickerButton(
           currentHoldings: () {
             final eqWeight = _activeTickers.isEmpty
                 ? 100.0
@@ -341,7 +340,6 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             });
           },
         ),
-      ],
       sidebar: _buildSidebar(ds, allFunds),
       sections: [
         if (regError != null)

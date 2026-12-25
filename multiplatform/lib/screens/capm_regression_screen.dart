@@ -177,8 +177,7 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
       title: 'Fund Regression (CAPM & Security Market Line)',
       subtitle:
           'Benchmark: ${benchFund.ticker} · Rf: ${(rf * 100).toStringAsFixed(1)}% · Window: ${_ws.dateWindow.label}',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'capm',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'capm',
@@ -201,8 +200,8 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
           ),
           onImportEnvelope: (_) {},
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        exportButton: ExportMenuButton(
           buildPayload: analyses.isEmpty
               ? null
               : () => ExportPayload(
@@ -255,7 +254,7 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
                   },
                 ),
         ),
-        PortfolioPickerButton(
+        portfoliosButton: PortfolioPickerButton(
           currentHoldings: () {
             final eq = _ws.activeTickers.isEmpty
                 ? 100.0
@@ -281,7 +280,6 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
             }
           },
         ),
-      ],
       sidebar: _buildSidebar(allFunds, benchFund),
       sections: [
         if (focusAnalysis != null) _buildScorecards(focusAnalysis),

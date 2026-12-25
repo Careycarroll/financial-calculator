@@ -3,10 +3,13 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/retirement_fire_engine.dart';
+import '../models/tool_io_envelope.dart';
 import '../services/retirement_plan_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class RetirementGuidedScreen extends StatefulWidget {
   const RetirementGuidedScreen({super.key});
@@ -130,63 +133,166 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
       healthcareStartYear: math.min(20, math.max(5, retHorizon - 10)),
     );
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1180),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 16),
-              _buildStepperBar(),
-              const SizedBox(height: 20),
-              if (_step == 0) _buildStep1(fire, yrsToRet, retHorizon),
-              if (_step == 1)
-                _buildStep2(
-                  fire,
-                  yrsToRet,
-                  projectedAtRetP10,
-                  projectedAtRetP50,
-                  projectedAtRetP90,
-                ),
-              if (_step == 2)
-                _buildStep3(drawdown, projectedAtRetP50, retHorizon),
-              if (_step == 3) ...[
-                _buildStep4(
-                  fire,
-                  drawdown,
-                  computeLifetimeTrajectory(
-                    currentAge: _currentAge,
-                    retirementAge: _retirementAge,
-                    lifeExpectancy: _lifeExpectancy,
-                    currentSavings: _currentSavings,
-                    monthlyContribution: _monthlyContribution,
-                    annualExpenses: _annualExpenses,
-                    expectedNominalReturnPct: _nominalReturnPct,
-                    inflationPct: _inflationPct,
-                    socialSecurityAnnual: _ssAnnual,
-                    ssStartAge: _ssStartAge,
-                    guardrailBandPct: _guardrailBandPct,
-                    annualVolPct: _annualVolPct,
-                    fatTails: _fatTails,
-                    healthcareShockAnnual: _healthcareShock,
-                    healthcareStartOffsetYears: math.min(
-                      20,
-                      math.max(5, retHorizon - 10),
-                    ),
-                  ),
-                  projectedAtRetP50,
-                  retHorizon,
-                ),
-              ],
-              const SizedBox(height: 20),
-              _buildNavFooter(),
+    return StudioScaffold(
+      title: 'Retirement Guided Flow',
+      subtitle:
+          'Walk through your timeline, savings, Social Security bridge, and Monte Carlo drawdown stress-test in 4 steps.',
+      jsonIoButton: ToolJsonIoButton(
+        toolId: 'retirement_fire',
+        buildExportEnvelope: () => ToolIoEnvelope.now(
+          tool: 'retirement_fire',
+          inputs: {
+            'currentAge': _currentAge,
+            'retirementAge': _retirementAge,
+            'lifeExpectancy': _lifeExpectancy,
+            'annualIncome': _annualIncome,
+            'annualExpenses': _annualExpenses,
+            'currentSavings': _currentSavings,
+            'monthlyContribution': _monthlyContribution,
+            'nominalReturnPct': _nominalReturnPct,
+            'annualVolPct': _annualVolPct,
+            'inflationPct': _inflationPct,
+            'taxDragPct': _taxDragPct,
+            'swrPct': _swrPct,
+            'fatTails': _fatTails,
+            'ssAnnual': _ssAnnual,
+            'ssStartAge': _ssStartAge,
+            'healthcareShock': _healthcareShock,
+            'guardrailBandPct': _guardrailBandPct,
+          },
+          outputs: {
+            'regularFireTarget': fire.regularFireTarget,
+            'projectedAtRetP50': projectedAtRetP50,
+            'probReachFiByTargetAgePct': fire.probReachFiByTargetAgePct,
+          },
+        ),
+        onImportEnvelope: (env) {
+          final inp = env.inputs;
+          _update(() {
+            _currentAge = (inp['currentAge'] as num?)?.toInt() ?? _currentAge;
+            _retirementAge =
+                (inp['retirementAge'] as num?)?.toInt() ?? _retirementAge;
+            _lifeExpectancy =
+                (inp['lifeExpectancy'] as num?)?.toInt() ?? _lifeExpectancy;
+            _annualIncome =
+                (inp['annualIncome'] as num?)?.toDouble() ?? _annualIncome;
+            _annualExpenses =
+                (inp['annualExpenses'] as num?)?.toDouble() ?? _annualExpenses;
+            _currentSavings =
+                (inp['currentSavings'] as num?)?.toDouble() ?? _currentSavings;
+            _monthlyContribution =
+                (inp['monthlyContribution'] as num?)?.toDouble() ??
+                _monthlyContribution;
+            _nominalReturnPct =
+                (inp['nominalReturnPct'] as num?)?.toDouble() ??
+                _nominalReturnPct;
+            _annualVolPct =
+                (inp['annualVolPct'] as num?)?.toDouble() ?? _annualVolPct;
+            _inflationPct =
+                (inp['inflationPct'] as num?)?.toDouble() ?? _inflationPct;
+            _taxDragPct =
+                (inp['taxDragPct'] as num?)?.toDouble() ?? _taxDragPct;
+            _swrPct = (inp['swrPct'] as num?)?.toDouble() ?? _swrPct;
+            _fatTails = (inp['fatTails'] as bool?) ?? _fatTails;
+            _ssAnnual = (inp['ssAnnual'] as num?)?.toDouble() ?? _ssAnnual;
+            _ssStartAge = (inp['ssStartAge'] as num?)?.toInt() ?? _ssStartAge;
+            _healthcareShock =
+                (inp['healthcareShock'] as num?)?.toDouble() ??
+                _healthcareShock;
+            _guardrailBandPct =
+                (inp['guardrailBandPct'] as num?)?.toDouble() ??
+                _guardrailBandPct;
+          });
+        },
+      ),
+      exportButton: ExportMenuButton(
+        buildPayload: () => ExportPayload(
+          baseFileName: 'retirement_guided_plan',
+          csvHeaders: const ['Metric', 'Value'],
+          csvRows: [
+            ['Current Age', '$_currentAge'],
+            ['Retirement Age', '$_retirementAge'],
+            ['Life Expectancy', '$_lifeExpectancy'],
+            ['Regular FIRE Target', fire.regularFireTarget.toStringAsFixed(0)],
+            ['Projected at Ret P10', projectedAtRetP10.toStringAsFixed(0)],
+            ['Projected at Ret P50', projectedAtRetP50.toStringAsFixed(0)],
+            ['Projected at Ret P90', projectedAtRetP90.toStringAsFixed(0)],
+            [
+              'Prob Reach FI Pct',
+              fire.probReachFiByTargetAgePct.toStringAsFixed(1),
             ],
-          ),
+          ],
+          jsonPayload: {
+            'currentAge': _currentAge,
+            'retirementAge': _retirementAge,
+            'lifeExpectancy': _lifeExpectancy,
+            'annualExpenses': _annualExpenses,
+            'currentSavings': _currentSavings,
+            'regularFireTarget': fire.regularFireTarget,
+            'projectedAtRetP10': projectedAtRetP10,
+            'projectedAtRetP50': projectedAtRetP50,
+            'projectedAtRetP90': projectedAtRetP90,
+            'probReachFiByTargetAgePct': fire.probReachFiByTargetAgePct,
+          },
         ),
       ),
+      sections: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1180),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(),
+                const SizedBox(height: 16),
+                _buildStepperBar(),
+                const SizedBox(height: 20),
+                if (_step == 0) _buildStep1(fire, yrsToRet, retHorizon),
+                if (_step == 1)
+                  _buildStep2(
+                    fire,
+                    yrsToRet,
+                    projectedAtRetP10,
+                    projectedAtRetP50,
+                    projectedAtRetP90,
+                  ),
+                if (_step == 2)
+                  _buildStep3(drawdown, projectedAtRetP50, retHorizon),
+                if (_step == 3) ...[
+                  _buildStep4(
+                    fire,
+                    drawdown,
+                    computeLifetimeTrajectory(
+                      currentAge: _currentAge,
+                      retirementAge: _retirementAge,
+                      lifeExpectancy: _lifeExpectancy,
+                      currentSavings: _currentSavings,
+                      monthlyContribution: _monthlyContribution,
+                      annualExpenses: _annualExpenses,
+                      expectedNominalReturnPct: _nominalReturnPct,
+                      inflationPct: _inflationPct,
+                      socialSecurityAnnual: _ssAnnual,
+                      ssStartAge: _ssStartAge,
+                      guardrailBandPct: _guardrailBandPct,
+                      annualVolPct: _annualVolPct,
+                      fatTails: _fatTails,
+                      healthcareShockAnnual: _healthcareShock,
+                      healthcareStartOffsetYears: math.min(
+                        20,
+                        math.max(5, retHorizon - 10),
+                      ),
+                    ),
+                    projectedAtRetP50,
+                    retHorizon,
+                  ),
+                ],
+                const SizedBox(height: 20),
+                _buildNavFooter(),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 

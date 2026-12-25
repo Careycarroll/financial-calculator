@@ -4,6 +4,7 @@ import '../engine/econ_cost_engine.dart';
 import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -62,8 +63,7 @@ class _EconCostScreenState extends State<EconCostScreen> {
       title: 'Econ & Managerial Cost Studio',
       subtitle:
           'Contribution Margin & Break-Even · Supply/Demand · Consumer Utility',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'econ_cost',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'econ_cost',
@@ -102,18 +102,44 @@ class _EconCostScreenState extends State<EconCostScreen> {
             });
           },
         ),
-        SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 0, label: Text('Break-Even')),
-            ButtonSegment(value: 1, label: Text('Supply/Demand')),
-            ButtonSegment(value: 2, label: Text('Utility')),
+      exportButton: ExportMenuButton(
+        buildPayload: () => ExportPayload(
+          baseFileName: 'econ_cost_studio',
+          csvHeaders: const ['Metric', 'Value'],
+          csvRows: [
+            ['Break-Even Units', be.breakEvenUnits.toStringAsFixed(2)],
+            ['Break-Even Revenue', be.breakEvenRevenue.toStringAsFixed(2)],
+            ['CM Per Unit', be.cmPerUnit.toStringAsFixed(2)],
+            ['CM Ratio Pct', be.cmRatioPct.toStringAsFixed(2)],
+            ['Operating Income', be.operatingIncome.toStringAsFixed(2)],
+            ['Operating Leverage', be.operatingLeverage.toStringAsFixed(2)],
           ],
-          selected: {_tab},
-          onSelectionChanged: (s) => setState(() => _tab = s.first),
+          jsonPayload: {
+            'unitPrice': _unitPrice,
+            'varCost': _varCost,
+            'fixedCosts': _fixedCosts,
+            'unitsSold': _unitsSold,
+            'breakEvenUnits': be.breakEvenUnits,
+            'breakEvenRevenue': be.breakEvenRevenue,
+            'operatingIncome': be.operatingIncome,
+            'operatingLeverage': be.operatingLeverage,
+          },
         ),
-      ],
+      ),
       sidebar: _buildSidebar(),
       sections: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Break-Even')),
+              ButtonSegment(value: 1, label: Text('Supply/Demand')),
+              ButtonSegment(value: 2, label: Text('Utility')),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+        ),
         if (_tab == 0) ...[
           ScorecardGrid(
             metrics: [

@@ -246,8 +246,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
       subtitle: res == null
           ? 'Select at least 2 active tickers'
           : '${res.tickers.length} assets · ${res.goal.label} · ${res.covEstimator.label} (κ = ${res.usedConditionNumber.toStringAsFixed(1)}) · ${res.startDate} → ${res.endDate}',
-      headerActions: [
-        ToolJsonIoButton(
+      jsonIoButton: ToolJsonIoButton(
           toolId: 'portfolio_optimizer',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'portfolio_optimizer',
@@ -295,8 +294,8 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             });
           },
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        exportButton: ExportMenuButton(
           buildPayload: res == null
               ? null
               : () => ExportPayload(
@@ -331,7 +330,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                   },
                 ),
         ),
-        PortfolioPickerButton(
+        portfoliosButton: PortfolioPickerButton(
           label: 'Save / Load Optimal',
           currentHoldings: () => res == null
               ? [
@@ -371,7 +370,6 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             setState(() {});
           },
         ),
-      ],
       sidebar: _buildSidebar(allFunds, benchPool, benchFund, activeFunds),
       sections: [
         if (optErr != null)

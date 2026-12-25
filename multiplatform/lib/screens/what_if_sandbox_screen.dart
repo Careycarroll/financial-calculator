@@ -6,6 +6,7 @@ import '../models/sandbox_analytics.dart';
 import '../models/tool_io_envelope.dart';
 import '../models/what_if_sandbox.dart';
 import '../theme/app_theme.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -389,23 +390,46 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
     return StudioScaffold(
       title: 'What-If Sandbox',
       subtitle: 'Scenario branches, macro shock presets, probability-weighted outcomes & IC scorecard',
-      headerActions: [
-        ToolJsonIoButton(
-          toolId: 'monte_carlo',
-          buildExportEnvelope: () => _sandbox.baseBranch.envelope,
-          onImportEnvelope: (env) {
-            final baseRun = _runMonteCarlo(env.inputs, seed: env.seed);
-            setState(() {
-              _sandbox = WhatIfSandbox.fromBase(baseRun, baseName: 'Base Case');
-              _weights
-                ..clear()
-                ..[_sandbox.baseBranch.id] = 1.0;
-              _pinnedIds.clear();
-              _statusMessage = 'Loaded Base Case from JSON I/O.';
-            });
+      jsonIoButton: ToolJsonIoButton(
+        toolId: 'monte_carlo',
+        buildExportEnvelope: () => _sandbox.baseBranch.envelope,
+        onImportEnvelope: (env) {
+          final baseRun = _runMonteCarlo(env.inputs, seed: env.seed);
+          setState(() {
+            _sandbox = WhatIfSandbox.fromBase(baseRun, baseName: 'Base Case');
+            _weights
+              ..clear()
+              ..[_sandbox.baseBranch.id] = 1.0;
+            _pinnedIds.clear();
+            _statusMessage = 'Loaded Base Case from JSON I/O.';
+          });
+        },
+      ),
+      exportButton: ExportMenuButton(
+        buildPayload: () => ExportPayload(
+          baseFileName: 'what_if_sandbox',
+          csvHeaders: const ['Branch', 'Weight'],
+          csvRows: [
+            for (final b in _sandbox.branches)
+              [
+                b.name,
+                (_weights[b.id] ?? 0.0).toStringAsFixed(3),
+              ],
+          ],
+          jsonPayload: {
+            'baseBranch': _sandbox.baseBranch.name,
+            'branchCount': _sandbox.branches.length,
+            'branches': [
+              for (final b in _sandbox.branches)
+                {
+                  'id': b.id,
+                  'name': b.name,
+                  'weight': _weights[b.id] ?? 0.0,
+                },
+            ],
           },
         ),
-      ],
+      ),
       sections: [
         if (_statusMessage != null)
           Text(

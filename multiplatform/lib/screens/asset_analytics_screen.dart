@@ -152,24 +152,23 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
       subtitle: res == null
           ? 'Select at least 1 active ticker'
           : '${res.tickers.length} assets · ${res.dates.length}M aligned · Rolling ${res.rollingWindowMonths}M',
-      headerActions: [
-        ToolJsonIoButton(
-          toolId: 'asset_analytics',
-          buildExportEnvelope: () => ToolIoEnvelope.now(
-            tool: 'asset_analytics',
-            inputs: {'tickers': _ws.activeTickers},
-          ),
-          onImportEnvelope: (env) {
-            final raw = env.inputs['tickers'];
-            if (raw is List) {
-              _ws.setActiveTickers(
-                raw.map((e) => e.toString().toUpperCase()).toList(),
-              );
-            }
-          },
+      jsonIoButton: ToolJsonIoButton(
+        toolId: 'asset_analytics',
+        buildExportEnvelope: () => ToolIoEnvelope.now(
+          tool: 'asset_analytics',
+          inputs: {'tickers': _ws.activeTickers},
         ),
-        TickerImportButton(onImported: () => setState(() {})),
-        ExportMenuButton(
+        onImportEnvelope: (env) {
+          final raw = env.inputs['tickers'];
+          if (raw is List) {
+            _ws.setActiveTickers(
+              raw.map((e) => e.toString().toUpperCase()).toList(),
+            );
+          }
+        },
+      ),
+      marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+      exportButton: ExportMenuButton(
           buildPayload: res == null
               ? null
               : () => ExportPayload(
@@ -208,7 +207,6 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
                   },
                 ),
         ),
-      ],
       sidebar: _buildSidebar(allFunds),
       sections: [
         if (err != null)
