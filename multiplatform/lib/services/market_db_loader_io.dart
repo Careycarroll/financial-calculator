@@ -1,0 +1,67 @@
+import '../engine/factor_engine.dart';
+import '../features/investment_db/data/market_db.dart';
+
+MarketDb? _sharedDb;
+bool _attemptedOpen = false;
+List<String>? _cachedSymbols;
+
+Future<MarketDb?> _getDb() async {
+  if (_sharedDb != null && _sharedDb!.isOpen) return _sharedDb;
+  if (_attemptedOpen) return null;
+  _attemptedOpen = true;
+  final db = MarketDb();
+  final ok = await db.openAuto();
+  if (ok) {
+    _sharedDb = db;
+    return db;
+  }
+  return null;
+}
+
+Future<List<String>> listMarketDbTickers() async {
+  if (_cachedSymbols != null) return _cachedSymbols!;
+  final db = await _getDb();
+  if (db == null) return const [];
+  final rows = await db.getTickersFast();
+  _cachedSymbols = rows.map((r) => r.id.toUpperCase()).toList()..sort();
+  return _cachedSymbols!;
+}
+
+Future<FactorFund?> loadMarketDbTicker(String symbol) async {
+  final db = await _getDb();
+  if (db == null) return null;
+  final sym = symbol.trim().toUpperCase();
+  final pts = await db.getSeries(sym, 'ticker');
+  if (pts.length < 2) return null;
+
+  // Convert daily closes to month-end returns (YYYY-MM) matching FactorFund.
+  final monthClose = <String, double>{};
+  for (final p in pts) {
+    if (p.date.length >= 7 && p.value > 0) {
+      monthClose[p.date.substring(0, 7)] = p.value;
+    }
+  }
+  final months = monthClose.keys.toList()..sort();
+  if (months.length < 2) return null;
+
+  final returns = <MonthlyReturnPoint>[];
+  for (var i = 1; i < months.length; i++) {
+    final prev = monthClose[months[i - 1]]!;
+    final cur = monthClose[months[i]]!;
+    if (prev > 0) {
+      returns.add(
+        MonthlyReturnPoint(
+          date: months[i],
+          ret: (cur / prev) - 1.0,
+        ),
+      );
+    }
+  }
+  if (returns.isEmpty) return null;
+
+  return FactorFund(
+    ticker: sym,
+    name: '$sym (Market DB)',
+    returns: returns,
+  );
+}

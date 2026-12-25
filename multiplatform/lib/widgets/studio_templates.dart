@@ -1,10 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../theme/app_theme.dart';
+import 'ticker_picker_dialog.dart';
 
 /// Standard responsive shell for every analytics studio.
 /// On wide viewports (>= 1040px), [sidebar] sits alongside [sections] in a two-column layout;
 /// on narrower viewports, [sidebar] stacks above [sections].
 class StudioScaffold extends StatefulWidget {
+  /// Callback registered by the currently mounted studio so the single top
+  /// toolstrip can open a floating vertical actions menu anchored to `⋮`.
+  static final ValueNotifier<void Function(BuildContext anchorContext)?>
+      activeActionsTrigger =
+      ValueNotifier<void Function(BuildContext anchorContext)?>(null);
+
   final String title;
   final String subtitle;
   final List<Widget> headerActions;
@@ -29,103 +37,183 @@ class StudioScaffold extends StatefulWidget {
 class _StudioScaffoldState extends State<StudioScaffold> {
   bool _showSidebar = true;
 
+  Widget _buildSidebarWithHideControl() {
+    return widget.sidebar!;
+  }
+
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[
       if (widget.sidebar != null)
         OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: const Size(0, 28),
+          ),
           onPressed: () => setState(() => _showSidebar = !_showSidebar),
           icon: Icon(
             _showSidebar ? Icons.view_sidebar_outlined : Icons.view_sidebar,
-            size: 16,
+            size: 14,
           ),
-          label: Text(_showSidebar ? 'Hide Controls' : 'Show Controls'),
+          label: Text(
+            _showSidebar ? 'Hide Controls' : 'Show Controls',
+            style: const TextStyle(fontSize: 11),
+          ),
         ),
       ...widget.headerActions,
     ];
 
-    final content = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 1560),
-      child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    final triggerFn = actions.isEmpty
+        ? null
+        : (BuildContext anchorContext) {
+            final box = anchorContext.findRenderObject() as RenderBox?;
+            final overlay = Overlay.of(anchorContext)
+                .context
+                .findRenderObject() as RenderBox?;
+            if (box == null || overlay == null) return;
+            final pos = box.localToGlobal(Offset.zero, ancestor: overlay);
+            final rect = RelativeRect.fromRect(
+              Rect.fromLTWH(pos.dx, pos.dy + box.size.height + 4, box.size.width, 0),
+              Offset.zero & overlay.size,
+            );
+            showMenu<void>(
+              context: anchorContext,
+              position: rect,
+              color: AppColors.surfaceElevated,
+              elevation: 8,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: const BorderSide(color: AppColors.border),
+              ),
+              items: [
+                PopupMenuItem<void>(
+                  enabled: false,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         widget.title,
                         style: const TextStyle(
-                          fontSize: 24,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         widget.subtitle,
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 10.5,
                           color: AppColors.textSecondary,
                         ),
                       ),
+                      const Divider(height: 12, color: AppColors.border),
+                      for (int i = 0; i < actions.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 6),
+                        actions[i],
+                      ],
                     ],
                   ),
-                  if (actions.isNotEmpty)
-                    Wrap(spacing: 8, runSpacing: 8, children: actions),
-                ],
-              ),
-              const SizedBox(height: 16),
-              if (widget.sidebar == null || !_showSidebar)
-                _buildSectionsColumn()
-              else
-                LayoutBuilder(
+                ),
+              ],
+            );
+          };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        StudioScaffold.activeActionsTrigger.value = triggerFn;
+      }
+    });
+
+    final isCollapsed = widget.sidebar != null && !_showSidebar;
+    final bodyContent = SizedBox(
+      width: double.infinity,
+      child: widget.sidebar == null
+          ? _buildSectionsColumn()
+          : !_showSidebar
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _EdgeCollapseHandle(
+                      isCollapsed: true,
+                      onTap: () => setState(() => _showSidebar = true),
+                    ),
+                    Expanded(child: _buildSectionsColumn()),
+                  ],
+                )
+              : LayoutBuilder(
                   builder: (context, constraints) {
-                    if (constraints.maxWidth >= 1040) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(width: 300, child: widget.sidebar!),
-                          const SizedBox(width: 16),
-                          Expanded(child: _buildSectionsColumn()),
-                        ],
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    final isWide = constraints.maxWidth >= 1040;
+                    final content = isWide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 270,
+                                child: _buildSidebarWithHideControl(),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(child: _buildSectionsColumn()),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildSidebarWithHideControl(),
+                              const SizedBox(height: 6),
+                              _buildSectionsColumn(),
+                            ],
+                          );
+                    return Stack(
+                      clipBehavior: Clip.none,
                       children: [
-                        widget.sidebar!,
-                        const SizedBox(height: 16),
-                        _buildSectionsColumn(),
+                        content,
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          left: isWide ? 244 : null,
+                          right: isWide ? null : 2,
+                          child: _EdgeCollapseHandle(
+                            isCollapsed: false,
+                            onTap: () => setState(() => _showSidebar = false),
+                          ),
+                        ),
                       ],
                     );
                   },
                 ),
-            ],
-          ),
-        );
+    );
 
+    final horizontalLeft = isCollapsed ? 0.0 : 8.0;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Center(
-        child: widget.captureKey == null
-            ? content
-            : RepaintBoundary(
-                key: widget.captureKey,
-                child: ColoredBox(
-                  color: AppColors.bg,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: content,
+      padding: EdgeInsets.only(
+        left: horizontalLeft,
+        right: 8,
+        top: 8,
+        bottom: 8,
+      ),
+      child: widget.captureKey == null
+          ? bodyContent
+          : RepaintBoundary(
+              key: widget.captureKey,
+              child: ColoredBox(
+                color: AppColors.bg,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    left: horizontalLeft,
+                    right: 8,
+                    top: 8,
+                    bottom: 8,
                   ),
+                  child: bodyContent,
                 ),
               ),
-      ),
+            ),
     );
   }
 
@@ -134,7 +222,7 @@ class _StudioScaffoldState extends State<StudioScaffold> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (int i = 0; i < widget.sections.length; i++) ...[
-          if (i > 0) const SizedBox(height: 16),
+          if (i > 0) const SizedBox(height: 6),
           widget.sections[i],
         ],
       ],
@@ -151,7 +239,7 @@ class InfoBubbleIcon extends StatelessWidget {
     super.key,
     required this.title,
     required this.message,
-    this.size = 15,
+    this.size = 13,
   });
 
   @override
@@ -160,16 +248,16 @@ class InfoBubbleIcon extends StatelessWidget {
       message: message,
       waitDuration: const Duration(milliseconds: 250),
       preferBelow: false,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: AppColors.surfaceElevated,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: AppColors.border),
       ),
       textStyle: const TextStyle(
-        fontSize: 18,
+        fontSize: 11.5,
         color: AppColors.textPrimary,
-        height: 1.4,
+        height: 1.35,
       ),
       child: InkWell(
         onTap: () {
@@ -178,18 +266,22 @@ class InfoBubbleIcon extends StatelessWidget {
             builder: (ctx) => AlertDialog(
               backgroundColor: AppColors.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(8),
                 side: const BorderSide(color: AppColors.border),
               ),
               title: Row(
                 children: [
-                  const Icon(Icons.info_outline, size: 24, color: AppColors.accent),
-                  const SizedBox(width: 10),
+                  const Icon(
+                    Icons.info_outline,
+                    size: 18,
+                    color: AppColors.accent,
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       title,
                       style: const TextStyle(
-                        fontSize: 22,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
@@ -198,13 +290,13 @@ class InfoBubbleIcon extends StatelessWidget {
                 ],
               ),
               content: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
+                constraints: const BoxConstraints(maxWidth: 480),
                 child: SingleChildScrollView(
                   child: Text(
                     message,
                     style: const TextStyle(
-                      fontSize: 19,
-                      height: 1.5,
+                      fontSize: 12.5,
+                      height: 1.45,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -213,13 +305,13 @@ class InfoBubbleIcon extends StatelessWidget {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Got it', style: TextStyle(fontSize: 16)),
+                  child: const Text('Got it', style: TextStyle(fontSize: 12)),
                 ),
               ],
             ),
           );
         },
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         child: Padding(
           padding: const EdgeInsets.all(2),
           child: Icon(
@@ -254,11 +346,7 @@ class ScorecardGrid extends StatelessWidget {
   final List<ScorecardMetric> metrics;
   final int maxColumns;
 
-  const ScorecardGrid({
-    super.key,
-    required this.metrics,
-    this.maxColumns = 4,
-  });
+  const ScorecardGrid({super.key, required this.metrics, this.maxColumns = 4});
 
   @override
   Widget build(BuildContext context) {
@@ -267,17 +355,17 @@ class ScorecardGrid extends StatelessWidget {
         final cols = constraints.maxWidth >= 780
             ? maxColumns.clamp(1, metrics.length)
             : (constraints.maxWidth >= 440 ? 2 : 1);
-        final itemWidth = (constraints.maxWidth - (cols - 1) * 12) / cols;
+        final itemWidth = (constraints.maxWidth - (cols - 1) * 8) / cols;
 
         return Wrap(
-          spacing: 12,
-          runSpacing: 12,
+          spacing: 8,
+          runSpacing: 8,
           children: metrics.map((m) {
             return SizedBox(
               width: itemWidth,
               child: Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -286,8 +374,12 @@ class ScorecardGrid extends StatelessWidget {
                           Expanded(
                             child: Text(
                               m.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.2,
                                 color: AppColors.textSecondary,
                               ),
                             ),
@@ -296,24 +388,26 @@ class ScorecardGrid extends StatelessWidget {
                             InfoBubbleIcon(
                               title: m.title,
                               message: m.infoText!,
-                              size: 14,
+                              size: 13,
                             ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 3),
                       Text(
                         m.value,
                         style: TextStyle(
-                          fontSize: 22,
+                          fontSize: 18,
                           fontWeight: FontWeight.w700,
                           color: m.valueColor,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         m.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 10,
                           color: AppColors.textSecondary,
                         ),
                       ),
@@ -350,15 +444,15 @@ class ChartCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
+              spacing: 10,
+              runSpacing: 6,
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -370,7 +464,7 @@ class ChartCard extends StatelessWidget {
                           child: Text(
                             title,
                             style: const TextStyle(
-                              fontSize: 16,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
@@ -387,17 +481,17 @@ class ChartCard extends StatelessWidget {
                       Text(
                         subtitle!,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 11,
                           color: AppColors.textSecondary,
                         ),
                       ),
                     ],
                   ],
                 ),
-                if (trailing != null) trailing!,
+                ?trailing,
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             child,
           ],
         ),
@@ -431,43 +525,48 @@ class AnalyticsTableCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
                         ),
                       ),
-                      if (infoText != null) ...[
-                        const SizedBox(width: 6),
-                        InfoBubbleIcon(title: title, message: infoText!),
-                      ],
+                    ),
+                    if (infoText != null) ...[
+                      const SizedBox(width: 6),
+                      InfoBubbleIcon(title: title, message: infoText!),
                     ],
-                  ),
+                  ],
                 ),
-                if (trailing != null) trailing!,
+                ?trailing,
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                headingRowHeight: 36,
-                dataRowMinHeight: 36,
-                dataRowMaxHeight: 42,
+                headingRowHeight: 24,
+                dataRowMinHeight: 24,
+                dataRowMaxHeight: 26,
+                horizontalMargin: 8,
+                columnSpacing: 14,
                 sortColumnIndex: sortColumnIndex,
                 sortAscending: sortAscending,
                 columns: columns,
@@ -537,32 +636,47 @@ class TickerUniverseBar extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
             if (onSelectAll != null)
               TextButton(
                 onPressed: onSelectAll,
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text('Select All', style: TextStyle(fontSize: 12)),
+                child: const Text('Select All', style: TextStyle(fontSize: 11)),
               ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 5,
+          runSpacing: 5,
           children: items.map((item) {
             return InputChip(
+              visualDensity: VisualDensity.compact,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               label: Text(
                 item.ticker,
                 style: TextStyle(
-                  color: item.isFocused ? AppColors.accent : AppColors.textPrimary,
-                  fontWeight: item.isFocused ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 11,
+                  color: item.isFocused
+                      ? AppColors.accent
+                      : AppColors.textPrimary,
+                  fontWeight: item.isFocused
+                      ? FontWeight.w700
+                      : FontWeight.w500,
                 ),
               ),
               tooltip: item.isActive
@@ -572,13 +686,15 @@ class TickerUniverseBar extends StatelessWidget {
               selectedColor: AppColors.surfaceElevated,
               backgroundColor: AppColors.bg,
               showCheckmark: item.isActive,
-              checkmarkColor: item.isFocused ? AppColors.accent : AppColors.positive,
+              checkmarkColor: item.isFocused
+                  ? AppColors.accent
+                  : AppColors.positive,
               side: BorderSide(
                 color: item.isFocused
                     ? AppColors.accent
                     : (item.isActive
-                        ? AppColors.positive.withValues(alpha: 0.7)
-                        : AppColors.border),
+                          ? AppColors.positive.withValues(alpha: 0.7)
+                          : AppColors.border),
               ),
               onPressed: () => onSelectTicker(item.ticker),
               onDeleted: item.isActive && onRemoveTicker != null
@@ -588,49 +704,95 @@ class TickerUniverseBar extends StatelessWidget {
             );
           }).toList(),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         if (indexBadge != null) ...[
           Text(
             indexBadge!,
-            style: const TextStyle(fontSize: 11, color: AppColors.positive, fontWeight: FontWeight.w500),
+            style: const TextStyle(
+              fontSize: 10.5,
+              color: AppColors.positive,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
         ],
         Row(
           children: [
             Expanded(
-              child: TextField(
-                controller: bulkController,
-                decoration: InputDecoration(hintText: hintText),
-                onChanged: onBulkInputChanged,
-                onSubmitted: onLoadBulk,
+              child: SizedBox(
+                height: 30,
+                child: TextField(
+                  controller: bulkController,
+                  style: const TextStyle(fontSize: 11.5),
+                  decoration: InputDecoration(
+                    hintText: hintText,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  ),
+                  onChanged: onBulkInputChanged,
+                  onSubmitted: onLoadBulk,
+                ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 4),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+              ),
+              onPressed: () => showTickerPickerDialog(
+                context,
+                activeTickers: items
+                    .where((e) => e.isActive)
+                    .map((e) => e.ticker)
+                    .toList(),
+                availableTickers: items
+                    .map((e) => (ticker: e.ticker, name: e.name))
+                    .toList(),
+                onLoadTickers: onLoadBulk,
+              ),
+              child: const Tooltip(
+                message: 'Browse tickers & saved portfolios',
+                child: Icon(Icons.manage_search, size: 15),
+              ),
+            ),
+            const SizedBox(width: 4),
             FilledButton(
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+              ),
               onPressed: () => onLoadBulk(bulkController.text),
-              child: const Text('Load'),
+              child: const Text('Load', style: TextStyle(fontSize: 11)),
             ),
           ],
         ),
         if (suggestions.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: 5,
+            runSpacing: 5,
             children: suggestions.map((sym) {
               return ActionChip(
-                label: Text('+ $sym', style: const TextStyle(fontSize: 12)),
+                visualDensity: VisualDensity.compact,
+                labelPadding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 0),
+                label: Text('+ $sym', style: const TextStyle(fontSize: 10.5)),
                 onPressed: () => onLoadBulk(sym),
               );
             }).toList(),
           ),
         ],
         if (bulkStatus.isNotEmpty) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             bulkStatus,
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
           ),
         ],
       ],
@@ -678,38 +840,48 @@ class WeightAllocationEditor extends StatelessWidget {
           children: [
             Text(
               title,
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
             ),
             Row(
               children: [
                 Text(
                   'Total: ${total.toStringAsFixed(1)}%',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: isBalanced ? AppColors.positive : AppColors.warning,
                   ),
                 ),
                 if (onNormalize != null && !isBalanced) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   TextButton(
                     onPressed: onNormalize,
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: const Text('Normalize', style: TextStyle(fontSize: 12)),
+                    child: const Text(
+                      'Normalize',
+                      style: TextStyle(fontSize: 11),
+                    ),
                   ),
                 ],
               ],
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         ...items.map((item) {
           return Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: 3),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -719,7 +891,7 @@ class WeightAllocationEditor extends StatelessWidget {
                     Text(
                       item.ticker,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
                       ),
@@ -736,9 +908,13 @@ class WeightAllocationEditor extends StatelessWidget {
                 ),
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                    trackHeight: 2,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 4.5,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 9,
+                    ),
                   ),
                   child: Slider(
                     value: item.weightPct.clamp(0.0, 100.0),
@@ -801,9 +977,15 @@ class ParameterSliderGroup extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+            Flexible(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ),
             if (infoText != null) ...[
               const SizedBox(width: 6),
@@ -811,17 +993,25 @@ class ParameterSliderGroup extends StatelessWidget {
             ],
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
         ...items.map((p) {
           return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(p.label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                    Expanded(
+                      child: Text(
+                        p.label,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     _EditableMetricValue(
                       rawValue: p.value,
                       formattedText: p.formatValue(p.value),
@@ -832,12 +1022,23 @@ class ParameterSliderGroup extends StatelessWidget {
                     ),
                   ],
                 ),
-                Slider(
-                  value: p.value.clamp(p.min, p.max),
-                  min: p.min,
-                  max: p.max,
-                  divisions: p.divisions,
-                  onChanged: (v) => onChanged(p.id, v),
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 2,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 4.5,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 9,
+                    ),
+                  ),
+                  child: Slider(
+                    value: p.value.clamp(p.min, p.max),
+                    min: p.min,
+                    max: p.max,
+                    divisions: p.divisions,
+                    onChanged: (v) => onChanged(p.id, v),
+                  ),
                 ),
               ],
             ),
@@ -867,20 +1068,24 @@ class FilterToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Wrap(
-          spacing: 12,
-          runSpacing: 10,
+          spacing: 8,
+          runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             SizedBox(
-              width: 280,
+              width: 260,
+              height: 30,
               child: TextField(
                 controller: searchController,
                 onChanged: onSearchChanged,
+                style: const TextStyle(fontSize: 11.5),
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search, size: 18),
+                  prefixIcon: const Icon(Icons.search, size: 16),
                   hintText: searchHint,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 ),
               ),
             ),
@@ -931,7 +1136,8 @@ class _EditableMetricValueState extends State<_EditableMetricValue> {
   }
 
   void _startEdit() {
-    final isWhole = (widget.rawValue - widget.rawValue.roundToDouble()).abs() < 1e-6;
+    final isWhole =
+        (widget.rawValue - widget.rawValue.roundToDouble()).abs() < 1e-6;
     _controller.text = isWhole
         ? widget.rawValue.round().toString()
         : widget.rawValue.toStringAsFixed(2);
@@ -958,17 +1164,17 @@ class _EditableMetricValueState extends State<_EditableMetricValue> {
       return TapRegion(
         onTapOutside: (_) => _commitEdit(),
         child: SizedBox(
-          width: 88,
-          height: 28,
+          width: 76,
+          height: 24,
           child: TextField(
             controller: _controller,
             autofocus: true,
             textAlign: TextAlign.right,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+            style: const TextStyle(fontSize: 11.5, color: AppColors.textPrimary),
             decoration: const InputDecoration(
               isDense: true,
-              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             ),
             onSubmitted: (_) => _commitEdit(),
           ),
@@ -982,18 +1188,106 @@ class _EditableMetricValueState extends State<_EditableMetricValue> {
         onTap: _startEdit,
         borderRadius: BorderRadius.circular(4),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
           decoration: BoxDecoration(
             border: Border(
-              bottom: BorderSide(color: widget.color.withValues(alpha: 0.45), width: 1),
+              bottom: BorderSide(
+                color: widget.color.withValues(alpha: 0.45),
+                width: 1,
+              ),
             ),
           ),
           child: Text(
             widget.formattedText,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: widget.color,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Edge hover zone that reveals a compact chevron pill to collapse or expand
+/// the studio control panel without permanently consuming layout space.
+class _EdgeCollapseHandle extends StatefulWidget {
+  final bool isCollapsed;
+  final VoidCallback onTap;
+
+  const _EdgeCollapseHandle({
+    required this.isCollapsed,
+    required this.onTap,
+  });
+
+  @override
+  State<_EdgeCollapseHandle> createState() => _EdgeCollapseHandleState();
+}
+
+class _EdgeCollapseHandleState extends State<_EdgeCollapseHandle> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tooltip = widget.isCollapsed ? 'Show controls' : 'Hide controls';
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: widget.onTap,
+        child: SizedBox(
+          width: widget.isCollapsed ? 16 : 24,
+          child: Align(
+            alignment: widget.isCollapsed
+                ? Alignment.topLeft
+                : Alignment.topRight,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 9),
+              child: Tooltip(
+                message: tooltip,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 140),
+                  opacity: _hovered
+                      ? 1.0
+                      : (widget.isCollapsed ? 0.55 : 0.0),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    width: _hovered
+                        ? 20
+                        : (widget.isCollapsed ? 14 : 14),
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceElevated,
+                      borderRadius: widget.isCollapsed
+                          ? const BorderRadius.horizontal(
+                              right: Radius.circular(6),
+                            )
+                          : const BorderRadius.horizontal(
+                              left: Radius.circular(6),
+                            ),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x33000000),
+                          blurRadius: 6,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      widget.isCollapsed
+                          ? Icons.chevron_right
+                          : Icons.chevron_left,
+                      size: 16,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

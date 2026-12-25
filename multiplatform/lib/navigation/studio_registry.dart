@@ -1,4 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../features/investment_db/investment_db_studio_launcher.dart';
+import '../features/investment_db/ui/screens/econ_reports_screen.dart';
+import '../features/investment_db/ui/screens/fred_calendar_view.dart';
+import '../features/investment_db/ui/screens/markets_screen.dart';
+import '../features/investment_db/ui/screens/spike_attribution_screen.dart';
+import '../features/investment_db/ui/screens/stress_lab_screen.dart';
 import '../screens/asset_analytics_screen.dart';
 import '../screens/asset_correlation_screen.dart';
 import '../screens/black_litterman_screen.dart';
@@ -16,18 +23,14 @@ import '../screens/pca_screen.dart';
 import '../screens/portfolio_backtest_screen.dart';
 import '../screens/portfolio_optimizer_screen.dart';
 import '../screens/retirement_fire_screen.dart';
+import '../screens/retirement_guided_screen.dart';
+import '../screens/roth_traditional_screen.dart';
 import '../screens/tactical_allocation_screen.dart';
 import '../screens/template_gallery_screen.dart';
 import '../screens/tvm_loan_screen.dart';
 import '../screens/valuation_screen.dart';
 
-enum StudioDomain {
-  home,
-  factors,
-  portfolios,
-  simulation,
-  screener,
-}
+enum StudioDomain { home, markets, factors, portfolios, simulation, screener }
 
 class StudioDomainMeta {
   final StudioDomain domain;
@@ -73,6 +76,12 @@ const studioDomains = [
     selectedIcon: Icons.home,
   ),
   StudioDomainMeta(
+    domain: StudioDomain.markets,
+    label: 'Markets',
+    icon: Icons.candlestick_chart_outlined,
+    selectedIcon: Icons.candlestick_chart,
+  ),
+  StudioDomainMeta(
     domain: StudioDomain.factors,
     label: 'Factors',
     icon: Icons.scatter_plot_outlined,
@@ -99,223 +108,349 @@ const studioDomains = [
 ];
 
 List<StudioTool> buildStudioTools() => [
-      // Home / Dev
-      StudioTool(
-        id: 'template-gallery',
-        title: 'Template Gallery',
-        shortTitle: 'Templates',
-        description: 'Interactive preview of the 4 reusable M3 studio page templates.',
-        domain: StudioDomain.home,
-        milestone: 'M1',
-        isReady: true,
-        builder: (_) => const TemplateGalleryScreen(),
-      ),
+  // Home / Dev
+  StudioTool(
+    id: 'template-gallery',
+    title: 'Template Gallery',
+    shortTitle: 'Templates',
+    description:
+        'Interactive preview of the 4 reusable M3 studio page templates.',
+    domain: StudioDomain.home,
+    milestone: 'M1',
+    isReady: true,
+    builder: (_) => const TemplateGalleryScreen(),
+  ),
 
-      // Factors & Regression (M2)
-      StudioTool(
-        id: 'factor-lab',
-        title: 'Factor Regression & Style Analysis',
-        shortTitle: 'Factor Lab',
-        description: 'CAPM, FF3, Carhart 4, FF5, FF6 OLS regressions, rolling drift & attribution.',
-        domain: StudioDomain.factors,
-        milestone: 'M1',
-        isReady: true,
-        builder: (_) => const FactorRegressionScreen(),
-      ),
-      StudioTool(
-        id: 'capm-sml',
-        title: 'Fund Regression (CAPM / SML)',
-        shortTitle: 'CAPM / SML',
-        description: 'Security Market Line scatter, benchmark alpha/beta scorecard & universe filter.',
-        domain: StudioDomain.factors,
-        milestone: 'M2',
-        isReady: true,
-        builder: (_) => const CapmRegressionScreen(),
-      ),
-      StudioTool(
-        id: 'pca-eigen',
-        title: 'PCA & Eigen-Portfolios',
-        shortTitle: 'PCA',
-        description: 'Principal component scree plot, loadings & orthogonal eigen-portfolios.',
-        domain: StudioDomain.factors,
-        milestone: 'M2',
-        isReady: true,
-        builder: (_) => const PcaScreen(),
-      ),
-      StudioTool(
-        id: 'manager-perf',
-        title: 'Manager Performance & Factor Matching',
-        shortTitle: 'Manager Perf',
-        description: 'Active return, tracking error, rolling excess return & style matching.',
-        domain: StudioDomain.factors,
-        milestone: 'M2',
-        isReady: true,
-        builder: (_) => const ManagerPerformanceScreen(),
-      ),
+  // Factors & Regression (M2)
+  StudioTool(
+    id: 'factor-lab',
+    title: 'Factor Regression & Style Analysis',
+    shortTitle: 'Factor Lab',
+    description: 'CAPM, FF3, Carhart 4, FF5, FF6 OLS regressions, rolling drift & attribution.',
+    domain: StudioDomain.factors,
+    milestone: 'M1',
+    isReady: true,
+    builder: (_) => const FactorRegressionScreen(),
+  ),
+  StudioTool(
+    id: 'capm-sml',
+    title: 'Fund Regression (CAPM / SML)',
+    shortTitle: 'CAPM / SML',
+    description: 'Security Market Line scatter, benchmark alpha/beta scorecard & universe filter.',
+    domain: StudioDomain.factors,
+    milestone: 'M2',
+    isReady: true,
+    builder: (_) => const CapmRegressionScreen(),
+  ),
+  StudioTool(
+    id: 'pca-eigen',
+    title: 'PCA & Eigen-Portfolios',
+    shortTitle: 'PCA',
+    description: 'Principal component scree plot, loadings & orthogonal eigen-portfolios.',
+    domain: StudioDomain.factors,
+    milestone: 'M2',
+    isReady: true,
+    builder: (_) => const PcaScreen(),
+  ),
+  StudioTool(
+    id: 'manager-perf',
+    title: 'Manager Performance & Factor Matching',
+    shortTitle: 'Manager Perf',
+    description: 'Active return, tracking error, rolling excess return & style matching.',
+    domain: StudioDomain.factors,
+    milestone: 'M2',
+    isReady: true,
+    builder: (_) => const ManagerPerformanceScreen(),
+  ),
 
-      // Portfolios (M3)
-      StudioTool(
-        id: 'portfolio-backtest',
-        title: 'Portfolio Backtest Studio',
-        shortTitle: 'Backtest',
-        description: 'Historical growth, drawdown, annual returns & Saved Portfolio integration.',
-        domain: StudioDomain.portfolios,
-        milestone: 'M3',
-        isReady: true,
-        builder: (_) => const PortfolioBacktestScreen(),
-      ),
-      StudioTool(
-        id: 'efficient-frontier',
-        title: 'Portfolio Optimization & Efficient Frontier',
-        shortTitle: 'Efficient Frontier',
-        description: 'Mean-variance frontier curve, tangency & min-volatility weights.',
-        domain: StudioDomain.portfolios,
-        milestone: 'M3',
-        isReady: true,
-        builder: (_) => const EfficientFrontierScreen(),
-      ),
-      StudioTool(
-        id: 'portfolio-optimizer',
-        title: 'Portfolio Optimization Studio',
-        shortTitle: 'Optimizer',
-        description: 'Multi-objective solver (Max Sharpe, Risk Parity, HRP, Min CVaR, Utility) with Ledoit-Wolf shrinkage.',
-        domain: StudioDomain.portfolios,
-        milestone: 'M3',
-        isReady: true,
-        builder: (_) => const PortfolioOptimizerScreen(),
-      ),
-      StudioTool(
-        id: 'black-litterman',
-        title: 'Black-Litterman & Rolling Optimization',
-        shortTitle: 'Black-Litterman',
-        description: 'Investor views, posterior weights & rolling allocation drift.',
-        domain: StudioDomain.portfolios,
-        milestone: 'M3',
-        isReady: true,
-        builder: (_) => const BlackLittermanScreen(),
-      ),
-      StudioTool(
-        id: 'tactical-allocation',
-        title: 'Tactical Asset Allocation',
-        shortTitle: 'Tactical',
-        description: 'Dual Momentum, SMA/EMA timing, Adaptive Allocation, Target Vol & Valuation.',
-        domain: StudioDomain.portfolios,
-        milestone: 'M5',
-        isReady: true,
-        builder: (_) => const TacticalAllocationScreen(),
-      ),
+  // Portfolios (M3)
+  StudioTool(
+    id: 'portfolio-backtest',
+    title: 'Portfolio Backtest Studio',
+    shortTitle: 'Backtest',
+    description: 'Historical growth, drawdown, annual returns & Saved Portfolio integration.',
+    domain: StudioDomain.portfolios,
+    milestone: 'M3',
+    isReady: true,
+    builder: (_) => const PortfolioBacktestScreen(),
+  ),
+  StudioTool(
+    id: 'efficient-frontier',
+    title: 'Portfolio Optimization & Efficient Frontier',
+    shortTitle: 'Efficient Frontier',
+    description:
+        'Mean-variance frontier curve, tangency & min-volatility weights.',
+    domain: StudioDomain.portfolios,
+    milestone: 'M3',
+    isReady: true,
+    builder: (_) => const EfficientFrontierScreen(),
+  ),
+  StudioTool(
+    id: 'portfolio-optimizer',
+    title: 'Portfolio Optimization Studio',
+    shortTitle: 'Optimizer',
+    description: 'Multi-objective solver (Max Sharpe, Risk Parity, HRP, Min CVaR, Utility) with Ledoit-Wolf shrinkage.',
+    domain: StudioDomain.portfolios,
+    milestone: 'M3',
+    isReady: true,
+    builder: (_) => const PortfolioOptimizerScreen(),
+  ),
+  StudioTool(
+    id: 'black-litterman',
+    title: 'Black-Litterman & Rolling Optimization',
+    shortTitle: 'Black-Litterman',
+    description:
+        'Investor views, posterior weights & rolling allocation drift.',
+    domain: StudioDomain.portfolios,
+    milestone: 'M3',
+    isReady: true,
+    builder: (_) => const BlackLittermanScreen(),
+  ),
+  StudioTool(
+    id: 'tactical-allocation',
+    title: 'Tactical Asset Allocation',
+    shortTitle: 'Tactical',
+    description: 'Dual Momentum, SMA/EMA timing, Adaptive Allocation, Target Vol & Valuation.',
+    domain: StudioDomain.portfolios,
+    milestone: 'M5',
+    isReady: true,
+    builder: (_) => const TacticalAllocationScreen(),
+  ),
 
-      // Simulation & Income (M4 / M5)
-      StudioTool(
-        id: 'monte-carlo',
-        title: 'Monte Carlo & Financial Goals',
-        shortTitle: 'Monte Carlo',
-        description: 'Percentile fan charts, withdrawal rules, glide paths & ALM.',
-        domain: StudioDomain.simulation,
-        milestone: 'M4',
-        isReady: true,
-        builder: (_) => const MonteCarloScreen(),
-      ),
-      StudioTool(
-        id: 'dca-comparator',
-        title: 'DCA vs. Lump Sum Comparator',
-        shortTitle: 'DCA vs. LS',
-        description: 'Historical DCA vs. Lump Sum deployment, cash drag & rolling win-rate.',
-        domain: StudioDomain.simulation,
-        milestone: 'M5',
-        isReady: true,
-        builder: (_) => const DcaComparatorScreen(),
-      ),
-      StudioTool(
-        id: 'fixed-income',
-        title: 'Fixed Income & Bond Analytics',
-        shortTitle: 'Fixed Income',
-        description: 'Duration, convexity, spot/forward curves & Key Rate Durations.',
-        domain: StudioDomain.simulation,
-        milestone: 'M4',
-        isReady: true,
-        builder: (_) => const FixedIncomeScreen(),
-      ),
-      StudioTool(
-        id: 'retirement-fire',
-        title: 'Retirement, FIRE & Projections',
-        shortTitle: 'FIRE & Drawdown',
-        description: 'Lean/Fat/Coast FIRE, compounding projections & guardrail drawdown.',
-        domain: StudioDomain.simulation,
-        milestone: 'M6',
-        isReady: true,
-        builder: (_) => const RetirementFireScreen(),
-      ),
-      StudioTool(
-        id: 'tvm-loans',
-        title: 'TVM, Cash Flow & Loan Studio',
-        shortTitle: 'TVM & Loans',
-        description: 'Present Value, NPV/IRR/Payback, extra-payment amortization & refi.',
-        domain: StudioDomain.simulation,
-        milestone: 'M6',
-        isReady: true,
-        builder: (_) => const TvmLoanScreen(),
-      ),
-      StudioTool(
-        id: 'options-stress',
-        title: 'Options & Market Stress Lab',
-        shortTitle: 'Options & Stress',
-        description: 'Black-Scholes Greeks, multi-leg payoffs & historical crash stress.',
-        domain: StudioDomain.simulation,
-        milestone: 'M6',
-        isReady: true,
-        builder: (_) => const OptionsStressScreen(),
-      ),
+  // Simulation & Income (M4 / M5)
+  StudioTool(
+    id: 'monte-carlo',
+    title: 'Monte Carlo & Financial Goals',
+    shortTitle: 'Monte Carlo',
+    description: 'Percentile fan charts, withdrawal rules, glide paths & ALM.',
+    domain: StudioDomain.simulation,
+    milestone: 'M4',
+    isReady: true,
+    builder: (_) => const MonteCarloScreen(),
+  ),
+  StudioTool(
+    id: 'dca-comparator',
+    title: 'DCA vs. Lump Sum Comparator',
+    shortTitle: 'DCA vs. LS',
+    description:
+        'Historical DCA vs. Lump Sum deployment, cash drag & rolling win-rate.',
+    domain: StudioDomain.simulation,
+    milestone: 'M5',
+    isReady: true,
+    builder: (_) => const DcaComparatorScreen(),
+  ),
+  StudioTool(
+    id: 'fixed-income',
+    title: 'Fixed Income & Bond Analytics',
+    shortTitle: 'Fixed Income',
+    description:
+        'Duration, convexity, spot/forward curves & Key Rate Durations.',
+    domain: StudioDomain.simulation,
+    milestone: 'M4',
+    isReady: true,
+    builder: (_) => const FixedIncomeScreen(),
+  ),
+  StudioTool(
+    id: 'retirement-guided',
+    title: 'Retirement Guided Flow',
+    shortTitle: 'Retirement Guide',
+    description: '4-step wizard: goals, savings fan, Social Security bridge & stress-test.',
+    domain: StudioDomain.simulation,
+    milestone: 'M6',
+    isReady: true,
+    builder: (_) => const RetirementGuidedScreen(),
+  ),
+  StudioTool(
+    id: 'retirement-fire',
+    title: 'Retirement, FIRE & Projections',
+    shortTitle: 'FIRE & Drawdown',
+    description:
+        'Lean/Fat/Coast FIRE, compounding projections & guardrail drawdown.',
+    domain: StudioDomain.simulation,
+    milestone: 'M6',
+    isReady: true,
+    builder: (_) => const RetirementFireScreen(),
+  ),
+  StudioTool(
+    id: 'roth-traditional',
+    title: 'Roth vs. Traditional Tax Analyzer',
+    shortTitle: 'Roth vs. Trad',
+    description:
+        'Compare workplace Roth vs. Traditional 401(k)/IRA after-tax wealth & break-even tax rate.',
+    domain: StudioDomain.simulation,
+    milestone: 'M6',
+    isReady: true,
+    builder: (_) => const RothTraditionalScreen(),
+  ),
+  StudioTool(
+    id: 'tvm-loans',
+    title: 'TVM, Cash Flow & Loan Studio',
+    shortTitle: 'TVM & Loans',
+    description:
+        'Present Value, NPV/IRR/Payback, extra-payment amortization & refi.',
+    domain: StudioDomain.simulation,
+    milestone: 'M6',
+    isReady: true,
+    builder: (_) => const TvmLoanScreen(),
+  ),
+  StudioTool(
+    id: 'options-stress',
+    title: 'Options & Market Stress Lab',
+    shortTitle: 'Options & Stress',
+    description:
+        'Black-Scholes Greeks, multi-leg payoffs & historical crash stress.',
+    domain: StudioDomain.simulation,
+    milestone: 'M6',
+    isReady: true,
+    builder: (_) => const OptionsStressScreen(),
+  ),
 
-      // Screener & Matrix
-      StudioTool(
-        id: 'asset-analytics',
-        title: 'Time-Series & Tail-Risk Workbench',
-        shortTitle: 'Tail Risk',
-        description: 'Rolling return/vol/Sharpe, skewness, kurtosis, VaR/CVaR & Ulcer Index.',
-        domain: StudioDomain.screener,
-        milestone: 'M5',
-        isReady: true,
-        builder: (_) => const AssetAnalyticsScreen(),
+  // Screener & Matrix
+  StudioTool(
+    id: 'asset-analytics',
+    title: 'Time-Series & Tail-Risk Workbench',
+    shortTitle: 'Tail Risk',
+    description: 'Rolling return/vol/Sharpe, skewness, kurtosis, VaR/CVaR & Ulcer Index.',
+    domain: StudioDomain.screener,
+    milestone: 'M5',
+    isReady: true,
+    builder: (_) => const AssetAnalyticsScreen(),
+  ),
+  StudioTool(
+    id: 'fund-screener',
+    title: 'Fund Screener & Rankings',
+    shortTitle: 'Fund Screener',
+    description:
+        'Filter & rank funds by Sharpe, beta, drawdown & trailing returns.',
+    domain: StudioDomain.screener,
+    milestone: 'M4',
+    isReady: true,
+    builder: (_) => const FundScreenerScreen(),
+  ),
+  StudioTool(
+    id: 'asset-correlation',
+    title: 'Asset Correlation Matrix',
+    shortTitle: 'Correlation',
+    description:
+        'Pairwise return correlation heatmap across active & imported tickers.',
+    domain: StudioDomain.screener,
+    milestone: 'M4',
+    isReady: true,
+    builder: (_) => const AssetCorrelationScreen(),
+  ),
+  StudioTool(
+    id: 'valuation-10k',
+    title: 'Equity Valuation & 10-K Analyzer',
+    shortTitle: 'Valuation & 10-K',
+    description: 'Multi-stage DCF, Graham Number, DuPont ROE & Altman Z-Score.',
+    domain: StudioDomain.screener,
+    milestone: 'M6',
+    isReady: true,
+    builder: (_) => const ValuationScreen(),
+  ),
+  StudioTool(
+    id: 'econ-cost',
+    title: 'Econ & Managerial Cost Studio',
+    shortTitle: 'Econ & Cost',
+    description:
+        'Break-even CVP, Supply/Demand deadweight loss & Consumer Utility.',
+    domain: StudioDomain.screener,
+    milestone: 'M6',
+    isReady: true,
+    builder: (_) => const EconCostScreen(),
+  ),
+  StudioTool(
+    id: 'markets-investigation',
+    title: 'Markets — Ticker Investigation',
+    shortTitle: 'Markets',
+    description:
+        'Sortable ticker table with daily close, % gain, 52W range, Morningstar-style matrix, P/E stats & RSI.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => InvestmentDbStudioLauncher(
+      title: 'Markets — Ticker Investigation',
+      builder: (db) => MarketsScreen(db: db),
+    ),
+  ),
+  StudioTool(
+    id: 'spike-attribution',
+    title: 'Spike & Event Attribution',
+    shortTitle: 'Spike Attribution',
+    description:
+        'Flag sharp volatility spikes, inspect T+5/T+20 follow-through, and log catalyst notes.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => InvestmentDbStudioLauncher(
+      title: 'Spike & Event Attribution',
+      builder: (db) => SpikeAttributionScreen(db: db),
+    ),
+  ),
+  StudioTool(
+    id: 'stress-backtest-lab',
+    title: 'Stress & Backtest Lab',
+    shortTitle: 'Stress Lab',
+    description:
+        'Historical regime replays, slippage-adjusted backtests, Sortino/Calmar/Alpha & custom DCA.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => InvestmentDbStudioLauncher(
+      title: 'Stress & Backtest Lab',
+      builder: (db) => StressLabScreen(db: db),
+    ),
+  ),
+  StudioTool(
+    id: 'econ-reports',
+    title: 'Econ Reports — FRED Data Explorer',
+    shortTitle: 'Econ Reports',
+    description:
+        'Sortable table of downloaded FRED macro series with interactive chart, advanced full-width view & recent observations.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => InvestmentDbStudioLauncher(
+      title: 'Econ Reports — FRED Data Explorer',
+      builder: (db) => EconReportsScreen(db: db),
+    ),
+  ),
+  StudioTool(
+    id: 'fred-calendar',
+    title: 'FRED Macro Release Calendar',
+    shortTitle: 'Macro Calendar',
+    description:
+        'Upcoming economic releases, FRED series guides, and macro event context.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => InvestmentDbStudioLauncher(
+      title: 'FRED Macro Calendar',
+      builder: (db) => Scaffold(
+        body: FredCalendarView(db: db),
       ),
-      StudioTool(
-        id: 'fund-screener',
-        title: 'Fund Screener & Rankings',
-        shortTitle: 'Fund Screener',
-        description: 'Filter & rank funds by Sharpe, beta, drawdown & trailing returns.',
-        domain: StudioDomain.screener,
-        milestone: 'M4',
-        isReady: true,
-        builder: (_) => const FundScreenerScreen(),
-      ),
-      StudioTool(
-        id: 'asset-correlation',
-        title: 'Asset Correlation Matrix',
-        shortTitle: 'Correlation',
-        description: 'Pairwise return correlation heatmap across active & imported tickers.',
-        domain: StudioDomain.screener,
-        milestone: 'M4',
-        isReady: true,
-        builder: (_) => const AssetCorrelationScreen(),
-      ),
-      StudioTool(
-        id: 'valuation-10k',
-        title: 'Equity Valuation & 10-K Analyzer',
-        shortTitle: 'Valuation & 10-K',
-        description: 'Multi-stage DCF, Graham Number, DuPont ROE & Altman Z-Score.',
-        domain: StudioDomain.screener,
-        milestone: 'M6',
-        isReady: true,
-        builder: (_) => const ValuationScreen(),
-      ),
-      StudioTool(
-        id: 'econ-cost',
-        title: 'Econ & Managerial Cost Studio',
-        shortTitle: 'Econ & Cost',
-        description: 'Break-even CVP, Supply/Demand deadweight loss & Consumer Utility.',
-        domain: StudioDomain.screener,
-        milestone: 'M6',
-        isReady: true,
-        builder: (_) => const EconCostScreen(),
-      ),
-    ];
+    ),
+  ),
+  StudioTool(
+    id: 'research-10k',
+    title: 'Research & 10-K Analyzer',
+    shortTitle: 'Research & 10-K',
+    description:
+        'Live SEC filings, news feeds, financial statements, and 10-K health scoring.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => const ResearchStudioHost(),
+  ),
+  StudioTool(
+    id: 'market-db-setup',
+    title: 'Market DB Setup & Pipeline',
+    shortTitle: 'DB Setup',
+    description:
+        'Configure local market_data.db path, API keys, and ticker/macro sync pipeline.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => const MarketDbSetupHost(),
+  ),
+];

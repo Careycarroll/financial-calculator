@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/factor_engine.dart';
 import '../engine/portfolio_backtest_engine.dart';
 import '../engine/timeseries_engine.dart';
@@ -10,7 +12,9 @@ import '../widgets/backtest_charts.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class AssetAnalyticsScreen extends StatefulWidget {
   const AssetAnalyticsScreen({super.key});
@@ -92,7 +96,9 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -102,8 +108,10 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -145,42 +153,60 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
           ? 'Select at least 1 active ticker'
           : '${res.tickers.length} assets · ${res.dates.length}M aligned · Rolling ${res.rollingWindowMonths}M',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'asset_analytics',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'asset_analytics',
+            inputs: {'tickers': _ws.activeTickers},
+          ),
+          onImportEnvelope: (env) {
+            final raw = env.inputs['tickers'];
+            if (raw is List) {
+              _ws.setActiveTickers(
+                raw.map((e) => e.toString().toUpperCase()).toList(),
+              );
+            }
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: res == null
               ? null
               : () => ExportPayload(
-                    baseFileName: 'tail_risk_timeseries',
-                    pngBoundaryKey: _pageCaptureKey,
-                    csvHeaders: const [
-                      'Ticker',
-                      'CAGR_%',
-                      'Vol_%',
-                      'Skew',
-                      'ExcessKurt',
-                      'VaR95_M_%',
-                      'CVaR95_M_%',
-                      'Omega',
-                      'Ulcer',
-                      'WinRate_%',
-                    ],
-                    csvRows: [
-                      for (final r in res!.tailRiskRows)
-                        [
-                          r.ticker,
-                          (r.cagr * 100).toStringAsFixed(2),
-                          (r.annualVol * 100).toStringAsFixed(2),
-                          r.skewness.toStringAsFixed(2),
-                          r.excessKurtosis.toStringAsFixed(2),
-                          (r.var95Monthly * 100).toStringAsFixed(2),
-                          (r.cvar95Monthly * 100).toStringAsFixed(2),
-                          r.omegaRatio.toStringAsFixed(2),
-                          r.ulcerIndex.toStringAsFixed(2),
-                          r.winRatePct.toStringAsFixed(1),
-                        ],
-                    ],
-                    jsonPayload: {'tickers': res.tickers, 'rollingWindow': res.rollingWindowMonths},
-                  ),
+                  baseFileName: 'tail_risk_timeseries',
+                  pngBoundaryKey: _pageCaptureKey,
+                  csvHeaders: const [
+                    'Ticker',
+                    'CAGR_%',
+                    'Vol_%',
+                    'Skew',
+                    'ExcessKurt',
+                    'VaR95_M_%',
+                    'CVaR95_M_%',
+                    'Omega',
+                    'Ulcer',
+                    'WinRate_%',
+                  ],
+                  csvRows: [
+                    for (final r in res!.tailRiskRows)
+                      [
+                        r.ticker,
+                        (r.cagr * 100).toStringAsFixed(2),
+                        (r.annualVol * 100).toStringAsFixed(2),
+                        r.skewness.toStringAsFixed(2),
+                        r.excessKurtosis.toStringAsFixed(2),
+                        (r.var95Monthly * 100).toStringAsFixed(2),
+                        (r.cvar95Monthly * 100).toStringAsFixed(2),
+                        r.omegaRatio.toStringAsFixed(2),
+                        r.ulcerIndex.toStringAsFixed(2),
+                        r.winRatePct.toStringAsFixed(1),
+                      ],
+                  ],
+                  jsonPayload: {
+                    'tickers': res.tickers,
+                    'rollingWindow': res.rollingWindowMonths,
+                  },
+                ),
         ),
       ],
       sidebar: _buildSidebar(allFunds),
@@ -189,14 +215,18 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(err, style: const TextStyle(color: AppColors.negative)),
+              child: Text(
+                err,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           )
         else if (res != null) ...[
           _buildTailRiskTable(res),
           if (res.rollingDates.length >= 2) ...[
             ChartCard(
-              title: 'Rolling ${res.rollingWindowMonths}M Annualized Return (%)',
+              title:
+                  'Rolling ${res.rollingWindowMonths}M Annualized Return (%)',
               child: MultiSeriesLineChart(
                 unitSuffix: '%',
                 series: [
@@ -211,7 +241,8 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
               ),
             ),
             ChartCard(
-              title: 'Rolling ${res.rollingWindowMonths}M Annualized Volatility (%)',
+              title:
+                  'Rolling ${res.rollingWindowMonths}M Annualized Volatility (%)',
               child: MultiSeriesLineChart(
                 unitSuffix: '%',
                 series: [
@@ -244,7 +275,9 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
           ChartCard(
             title: 'Monthly Return Distribution — ${res.focusTicker} (%)',
             infoText: 'Histogram of monthly returns for the focused ticker (click any chip in the sidebar to switch focus).',
-            child: ReturnHistogramChart(bins: _buildHistogramBins(res.focusMonthlyReturnsPct)),
+            child: ReturnHistogramChart(
+              bins: _buildHistogramBins(res.focusMonthlyReturnsPct),
+            ),
           ),
         ],
       ],
@@ -281,8 +314,14 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Rolling Window',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+            const Text(
+              'Rolling Window',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 8,
@@ -298,15 +337,19 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
             TickerUniverseBar(
               label: 'Active Assets (tap to focus histogram)',
               items: allFunds
-                  .map((f) => UniverseTickerItem(
-                        ticker: f.ticker,
-                        name: f.name,
-                        isActive: _ws.activeTickers.contains(f.ticker),
-                        isFocused: f.ticker == _ws.focusTicker,
-                      ))
+                  .map(
+                    (f) => UniverseTickerItem(
+                      ticker: f.ticker,
+                      name: f.name,
+                      isActive: _ws.activeTickers.contains(f.ticker),
+                      isFocused: f.ticker == _ws.focusTicker,
+                    ),
+                  )
                   .toList(),
               onSelectTicker: _ws.setFocusTicker,
-              onRemoveTicker: _ws.activeTickers.length > 1 ? _ws.removeActiveTicker : null,
+              onRemoveTicker: _ws.activeTickers.length > 1
+                  ? _ws.removeActiveTicker
+                  : null,
               bulkController: _bulkController,
               onLoadBulk: _applyBulkTickers,
               onBulkInputChanged: _onBulkInputChanged,
@@ -325,8 +368,7 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
   Widget _buildTailRiskTable(TimeSeriesWorkbenchResult res) {
     return AnalyticsTableCard(
       title: 'Tail-Risk & Higher-Moment Diagnostics',
-      infoText:
-          'Skewness < 0 indicates left-tail crash risk. Excess Kurtosis > 0 indicates fat tails. VaR/CVaR 95% show worst-5% monthly tail thresholds; Ulcer Index measures depth and duration of drawdowns.',
+      infoText: 'Skewness < 0 indicates left-tail crash risk. Excess Kurtosis > 0 indicates fat tails. VaR/CVaR 95% show worst-5% monthly tail thresholds; Ulcer Index measures depth and duration of drawdowns.',
       columns: const [
         DataColumn(label: Text('Ticker')),
         DataColumn(label: Text('CAGR'), numeric: true),
@@ -342,29 +384,59 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
         DataColumn(label: Text('Worst M'), numeric: true),
       ],
       rows: res.tailRiskRows.map((r) {
-        return DataRow(cells: [
-          DataCell(Text(r.ticker, style: const TextStyle(fontWeight: FontWeight.w700))),
-          DataCell(Text('${(r.cagr * 100).toStringAsFixed(2)}%')),
-          DataCell(Text('${(r.annualVol * 100).toStringAsFixed(2)}%')),
-          DataCell(Text(
-            r.skewness.toStringAsFixed(2),
-            style: TextStyle(
-              color: r.skewness < -0.3 ? AppColors.negative : AppColors.textPrimary,
+        return DataRow(
+          cells: [
+            DataCell(
+              Text(
+                r.ticker,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
-          )),
-          DataCell(Text(r.excessKurtosis.toStringAsFixed(2))),
-          DataCell(Text('${(r.var95Monthly * 100).toStringAsFixed(1)}%',
-              style: const TextStyle(color: AppColors.warning))),
-          DataCell(Text('${(r.cvar95Monthly * 100).toStringAsFixed(1)}%',
-              style: const TextStyle(color: AppColors.negative, fontWeight: FontWeight.w600))),
-          DataCell(Text(r.omegaRatio.toStringAsFixed(2))),
-          DataCell(Text(r.ulcerIndex.toStringAsFixed(2))),
-          DataCell(Text('${r.winRatePct.toStringAsFixed(0)}%')),
-          DataCell(Text('+${(r.bestMonth * 100).toStringAsFixed(1)}%',
-              style: const TextStyle(color: AppColors.positive))),
-          DataCell(Text('${(r.worstMonth * 100).toStringAsFixed(1)}%',
-              style: const TextStyle(color: AppColors.negative))),
-        ]);
+            DataCell(Text('${(r.cagr * 100).toStringAsFixed(2)}%')),
+            DataCell(Text('${(r.annualVol * 100).toStringAsFixed(2)}%')),
+            DataCell(
+              Text(
+                r.skewness.toStringAsFixed(2),
+                style: TextStyle(
+                  color: r.skewness < -0.3
+                      ? AppColors.negative
+                      : AppColors.textPrimary,
+                ),
+              ),
+            ),
+            DataCell(Text(r.excessKurtosis.toStringAsFixed(2))),
+            DataCell(
+              Text(
+                '${(r.var95Monthly * 100).toStringAsFixed(1)}%',
+                style: const TextStyle(color: AppColors.warning),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${(r.cvar95Monthly * 100).toStringAsFixed(1)}%',
+                style: const TextStyle(
+                  color: AppColors.negative,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            DataCell(Text(r.omegaRatio.toStringAsFixed(2))),
+            DataCell(Text(r.ulcerIndex.toStringAsFixed(2))),
+            DataCell(Text('${r.winRatePct.toStringAsFixed(0)}%')),
+            DataCell(
+              Text(
+                '+${(r.bestMonth * 100).toStringAsFixed(1)}%',
+                style: const TextStyle(color: AppColors.positive),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${(r.worstMonth * 100).toStringAsFixed(1)}%',
+                style: const TextStyle(color: AppColors.negative),
+              ),
+            ),
+          ],
+        );
       }).toList(),
     );
   }

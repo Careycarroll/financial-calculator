@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/factor_engine.dart';
 import '../engine/monte_carlo_engine.dart';
 import '../models/saved_portfolio.dart';
+import '../models/tool_io_envelope.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
@@ -11,6 +13,7 @@ import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class MonteCarloScreen extends StatefulWidget {
   const MonteCarloScreen({super.key});
@@ -23,7 +26,10 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
   FactorDataset? _dataset;
   String? _loadError;
 
-  int _sidebarTab = 0; // 0 = Settings, 1 = Goals & ALM
+  int _sidebarTab = 0; // 0 = Settings, 1 = Goals & ALM, 2 = Holdings
+  final TextEditingController _bulkController = TextEditingController();
+  String _bulkStatus = '';
+  List<String> _suggestions = const [];
   double _initialBalance = 100000.0;
   int _horizonYears = 30;
   int _numSims = 10000;
@@ -90,8 +96,10 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -115,14 +123,17 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
 
     final weightsMap = <String, double>{
       for (final h in activeFunds)
-        h.ticker: _ws.weightsPct[h.ticker] ??
+        h.ticker:
+            _ws.weightsPct[h.ticker] ??
             (activeFunds.isNotEmpty ? 100.0 / activeFunds.length : 0.0),
     };
 
     final histAnnuals = computeBlendedAnnualReturns(activeFunds, weightsMap);
     final cacheKey = [
       activeFunds.map((f) => f.ticker).join(','),
-      weightsMap.entries.map((e) => '${e.key}:${e.value.toStringAsFixed(2)}').join(','),
+      weightsMap.entries
+          .map((e) => '${e.key}:${e.value.toStringAsFixed(2)}')
+          .join(','),
       _initialBalance.toStringAsFixed(0),
       _horizonYears,
       _numSims,
@@ -142,8 +153,15 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
       _useHistInflation,
       _inflationPct.toStringAsFixed(2),
       _taxDragPct.toStringAsFixed(1),
-      _goals.map((g) => '${g.name}:${g.type.name}:${g.annualAmount}:${g.startYear}:${g.endYear}').join('|'),
-      _liabilities.map((l) => '${l.name}:${l.annualAmount}:${l.startYear}:${l.endYear}').join('|'),
+      _goals
+          .map(
+            (g) =>
+                '${g.name}:${g.type.name}:${g.annualAmount}:${g.startYear}:${g.endYear}',
+          )
+          .join('|'),
+      _liabilities
+          .map((l) => '${l.name}:${l.annualAmount}:${l.startYear}:${l.endYear}')
+          .join('|'),
     ].join('#');
 
     late final MonteCarloResult res;
@@ -184,6 +202,89 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
       subtitle:
           '${activeFunds.length} workspace holdings · $_numSims trials · $_horizonYears-yr horizon · ${_model.label}${_goals.isEmpty ? ' · No cashflow goals (configure in Goals & ALM)' : ' · ${_goals.length} goal(s)'}',
       headerActions: [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: const Size(0, 28),
+          ),
+          onPressed: () => showToolJsonIoDialog(
+            context,
+            toolId: 'monte_carlo',
+            buildExportEnvelope: () => ToolIoEnvelope.now(
+              tool: 'monte_carlo',
+              seed: 42,
+              inputs: {
+                'initialBalance': _initialBalance,
+                'horizonYears': _horizonYears,
+                'numSimulations': _numSims,
+                'model': _model.name,
+                'expectedAnnualReturn': _paramReturnPct / 100.0,
+                'annualVolatility': _paramVolPct / 100.0,
+                'fixedInflationRate': _inflationPct / 100.0,
+                'useGlidePath': _useGlidePath,
+                'useHistoricalInflation': _useHistInflation,
+              },
+              outputs: {
+                'successRatePct': res.successRatePct,
+                'medianFinalNominal': res.medianFinalNominal,
+                'medianFinalReal': res.medianFinalReal,
+                'p10FinalReal': res.p10FinalReal,
+                'p90FinalReal': res.p90FinalReal,
+                'medianCagr': res.medianCagr,
+                'medianMaxDrawdown': res.medianMaxDrawdown,
+                'finalFundedRatioP50': res.finalFundedRatioP50,
+                if (res.medianDepletionYear != null)
+                  'medianDepletionYear': res.medianDepletionYear,
+                'maxSwr90Pct': res.maxSwr90Pct,
+                'maxSwr95Pct': res.maxSwr95Pct,
+                'numSimulations': res.numSimulations,
+              },
+            ),
+            onImportEnvelope: (env) {
+              final inp = env.inputs;
+              setState(() {
+                if (inp['initialBalance'] is num) {
+                  _initialBalance = (inp['initialBalance'] as num).toDouble();
+                }
+                if (inp['horizonYears'] is num) {
+                  _horizonYears = (inp['horizonYears'] as num).toInt();
+                }
+                if (inp['numSimulations'] is num) {
+                  _numSims = (inp['numSimulations'] as num).toInt();
+                }
+                if (inp['model'] is String) {
+                  final name = inp['model'] as String;
+                  _model = MonteCarloModel.values.firstWhere(
+                    (m) => m.name == name,
+                    orElse: () => _model,
+                  );
+                }
+                if (inp['expectedAnnualReturn'] is num) {
+                  _paramReturnPct =
+                      (inp['expectedAnnualReturn'] as num).toDouble() * 100.0;
+                }
+                if (inp['annualVolatility'] is num) {
+                  _paramVolPct =
+                      (inp['annualVolatility'] as num).toDouble() * 100.0;
+                }
+                if (inp['fixedInflationRate'] is num) {
+                  _inflationPct =
+                      (inp['fixedInflationRate'] as num).toDouble() * 100.0;
+                }
+                if (inp['useGlidePath'] is bool) {
+                  _useGlidePath = inp['useGlidePath'] as bool;
+                }
+                if (inp['useHistoricalInflation'] is bool) {
+                  _useHistInflation = inp['useHistoricalInflation'] as bool;
+                }
+                _cachedKey = null;
+              });
+            },
+          ),
+          icon: const Icon(Icons.data_object, size: 14),
+          label: const Text('JSON I/O', style: TextStyle(fontSize: 11)),
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: () => ExportPayload(
@@ -238,12 +339,16 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
               }
             }
             if (loaded.isNotEmpty) {
-              _ws.setActiveTickers(loaded, focus: loaded.first, weightsPct: wMap);
+              _ws.setActiveTickers(
+                loaded,
+                focus: loaded.first,
+                weightsPct: wMap,
+              );
             }
           },
         ),
       ],
-      sidebar: _buildSidebar(),
+      sidebar: _buildSidebar(allFunds),
       sections: [
         _buildScorecards(res),
         if (activeFunds.isNotEmpty)
@@ -281,14 +386,54 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           ),
         if (res.expectedReturnByHorizon.isNotEmpty)
           _buildExpectedReturnHorizonTable(res),
-        if (res.survivalByYear.isNotEmpty)
-          _buildSurvivalTable(res),
+        if (res.survivalByYear.isNotEmpty) _buildSurvivalTable(res),
         _buildMilestoneTable(res),
       ],
     );
   }
 
-  Widget _buildSidebar() {
+  Future<void> _applyBulkTickers(String raw) async {
+    final tokens = raw
+        .toUpperCase()
+        .split(RegExp(r'[,\s]+'))
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toSet()
+        .toList();
+    if (tokens.isEmpty) return;
+    final ds = _dataset;
+    if (ds == null) return;
+    setState(() => _bulkStatus = 'Loading ${tokens.join(', ')}...');
+    final resolved = await TickerUniverseStore.instance.resolveTickers(
+      tokens,
+      ds.preloadedFunds,
+    );
+    if (!mounted) return;
+    if (resolved.found.isNotEmpty) {
+      final merged = <String>{
+        ..._ws.activeTickers,
+        ...resolved.found.map((f) => f.ticker),
+      }.toList();
+      _ws.setActiveTickers(merged);
+    }
+    setState(() {
+      _bulkStatus = resolved.missing.isEmpty
+          ? 'Loaded ${resolved.found.length} ticker(s).'
+          : 'Loaded ${resolved.found.length}; missing: ${resolved.missing.join(', ')}';
+    });
+  }
+
+  void _onBulkInputChanged(String raw) {
+    final tokens = raw.trim().split(RegExp(r'[,\s]+'));
+    final lastToken = tokens.isNotEmpty ? tokens.last : '';
+    setState(() {
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
+    });
+  }
+
+  Widget _buildSidebar(List<FactorFund> allFunds) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -321,13 +466,54 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                     onTap: () => setState(() => _sidebarTab = 1),
                   ),
                 ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _McTabBtn(
+                    label: 'Holdings',
+                    selected: _sidebarTab == 2,
+                    onTap: () => setState(() => _sidebarTab = 2),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 14),
-            if (_sidebarTab == 0) _buildSettingsTab() else _buildGoalsTab(),
+            if (_sidebarTab == 0)
+              _buildSettingsTab()
+            else if (_sidebarTab == 1)
+              _buildGoalsTab()
+            else
+              _buildHoldingsTab(allFunds),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildHoldingsTab(List<FactorFund> allFunds) {
+    final indexed = TickerUniverseStore.instance.indexedCount;
+    return TickerUniverseBar(
+      label: 'Holdings Universe',
+      items: allFunds
+          .map(
+            (f) => UniverseTickerItem(
+              ticker: f.ticker,
+              name: f.name,
+              isActive: _ws.activeTickers.contains(f.ticker),
+              isFocused: f.ticker == _ws.focusTicker,
+            ),
+          )
+          .toList(),
+      onSelectTicker: _ws.setFocusTicker,
+      onRemoveTicker:
+          _ws.activeTickers.length > 1 ? _ws.removeActiveTicker : null,
+      bulkController: _bulkController,
+      onLoadBulk: _applyBulkTickers,
+      onBulkInputChanged: _onBulkInputChanged,
+      suggestions: _suggestions,
+      indexBadge: indexed > 0
+          ? '$indexed local tickers indexed — type any ticker to search & load'
+          : null,
+      bulkStatus: _bulkStatus,
     );
   }
 
@@ -375,8 +561,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
         const SizedBox(height: 8),
         _mcDropdown<MonteCarloModel>(
           label: 'Simulation Model',
-          infoText:
-              'Historical Bootstrap resamples annual returns from your active portfolio; 3Y Block Bootstrap preserves multi-year regimes; Parameterized Normal uses custom Mean & Volatility.',
+          infoText: 'Historical Bootstrap resamples annual returns from your active portfolio; 3Y Block Bootstrap preserves multi-year regimes; Parameterized Normal uses custom Mean & Volatility.',
           value: _model,
           items: MonteCarloModel.values
               .map((m) => DropdownMenuItem(value: m, child: Text(m.label)))
@@ -416,8 +601,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           ),
         _mcDropdown<SequenceRiskStress>(
           label: 'Sequence-of-Returns Stress',
-          infoText:
-              'Forces the worst 1, 3, or 5 return years to occur immediately at retirement start to stress-test sequence risk.',
+          infoText: 'Forces the worst 1, 3, or 5 return years to occur immediately at retirement start to stress-test sequence risk.',
           value: _sequenceStress,
           items: SequenceRiskStress.values
               .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
@@ -428,8 +612,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
         ),
         _mcDropdown<WithdrawalRule>(
           label: 'Withdrawal Rule',
-          infoText:
-              'Fixed keeps inflation-adjusted spending rigid. Guyton-Klinger Guardrails skips inflation raises in down years and trims/raises spending dynamically when withdrawal rate breaches guardrails.',
+          infoText: 'Fixed keeps inflation-adjusted spending rigid. Guyton-Klinger Guardrails skips inflation raises in down years and trims/raises spending dynamically when withdrawal rate breaches guardrails.',
           value: _withdrawalRule,
           items: WithdrawalRule.values
               .map((w) => DropdownMenuItem(value: w, child: Text(w.label)))
@@ -478,12 +661,14 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           ),
         _mcDropdown<bool>(
           label: 'Multi-Stage Glide Path',
-          infoText:
-              'Transitions your portfolio linearly from your current equity-heavy allocation to a defensive retirement allocation over the glide-path window.',
+          infoText: 'Transitions your portfolio linearly from your current equity-heavy allocation to a defensive retirement allocation over the glide-path window.',
           value: _useGlidePath,
           items: const [
             DropdownMenuItem(value: false, child: Text('No (Single Stage)')),
-            DropdownMenuItem(value: true, child: Text('Yes (Linear Glide Path)')),
+            DropdownMenuItem(
+              value: true,
+              child: Text('Yes (Linear Glide Path)'),
+            ),
           ],
           onChanged: (v) {
             if (v != null) setState(() => _useGlidePath = v);
@@ -529,12 +714,14 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           ),
         _mcDropdown<bool>(
           label: 'Inflation Model',
-          infoText:
-              'Fixed % applies constant annual inflation; Historical US CPI resamples actual 1970–2025 US inflation shocks.',
+          infoText: 'Fixed % applies constant annual inflation; Historical US CPI resamples actual 1970–2025 US inflation shocks.',
           value: _useHistInflation,
           items: const [
             DropdownMenuItem(value: false, child: Text('Fixed Annual %')),
-            DropdownMenuItem(value: true, child: Text('Historical US CPI (1970–2025)')),
+            DropdownMenuItem(
+              value: true,
+              child: Text('Historical US CPI (1970–2025)'),
+            ),
           ],
           onChanged: (v) {
             if (v != null) setState(() => _useHistInflation = v);
@@ -579,10 +766,17 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Cashflow Goals', style: TextStyle(fontWeight: FontWeight.w600)),
+            const Text(
+              'Cashflow Goals',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
             IconButton(
               tooltip: 'Add Goal',
-              icon: const Icon(Icons.add_circle_outline, color: AppColors.accent, size: 20),
+              icon: const Icon(
+                Icons.add_circle_outline,
+                color: AppColors.accent,
+                size: 20,
+              ),
               onPressed: _showAddGoalDialog,
             ),
           ],
@@ -597,60 +791,77 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           )
         else
           for (int i = 0; i < _goals.length; i++)
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceElevated,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_goals[i].name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      Text(
-                        '${_goals[i].type == GoalCashflowType.contribution ? '+' : '-'}\$${_goals[i].annualAmount.toStringAsFixed(0)}/yr · Yrs ${_goals[i].startYear}–${_goals[i].endYear}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: _goals[i].type == GoalCashflowType.contribution
-                              ? AppColors.positive
-                              : AppColors.warning,
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceElevated,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _goals[i].name,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                    ],
+                        Text(
+                          '${_goals[i].type == GoalCashflowType.contribution ? '+' : '-'}\$${_goals[i].annualAmount.toStringAsFixed(0)}/yr · Yrs ${_goals[i].startYear}–${_goals[i].endYear}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color:
+                                _goals[i].type == GoalCashflowType.contribution
+                                ? AppColors.positive
+                                : AppColors.warning,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close, size: 15, color: AppColors.textSecondary),
-                  onPressed: () => setState(() => _goals.removeAt(i)),
-                ),
-              ],
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(
+                      Icons.close,
+                      size: 15,
+                      color: AppColors.textSecondary,
+                    ),
+                    onPressed: () => setState(() => _goals.removeAt(i)),
+                  ),
+                ],
+              ),
             ),
-          ),
         const Divider(color: AppColors.border, height: 22),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Row(
               children: [
-                const Text('ALM Liabilities', style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text(
+                  'ALM Liabilities',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(width: 6),
                 const InfoBubbleIcon(
                   title: 'Asset-Liability Modeling (ALM)',
-                  message:
-                      'Add future liabilities (e.g., college tuition, pension obligation) to track your Funded Ratio % (Portfolio Assets / PV of Remaining Liabilities).',
+                  message: 'Add future liabilities (e.g., college tuition, pension obligation) to track your Funded Ratio % (Portfolio Assets / PV of Remaining Liabilities).',
                   size: 14,
                 ),
               ],
             ),
             IconButton(
               tooltip: 'Add Liability',
-              icon: const Icon(Icons.add_circle_outline, color: AppColors.accent, size: 20),
+              icon: const Icon(
+                Icons.add_circle_outline,
+                color: AppColors.accent,
+                size: 20,
+              ),
               onPressed: _showAddLiabilityDialog,
             ),
           ],
@@ -676,17 +887,30 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_liabilities[i].name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text(
+                          _liabilities[i].name,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         Text(
                           '\$${_liabilities[i].annualAmount.toStringAsFixed(0)}/yr · Yrs ${_liabilities[i].startYear}–${_liabilities[i].endYear}',
-                          style: const TextStyle(fontSize: 11, color: AppColors.negative),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.negative,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close, size: 15, color: AppColors.textSecondary),
+                    icon: const Icon(
+                      Icons.close,
+                      size: 15,
+                      color: AppColors.textSecondary,
+                    ),
                     onPressed: () => setState(() => _liabilities.removeAt(i)),
                   ),
                 ],
@@ -723,7 +947,9 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                   initialValue: type,
                   dropdownColor: AppColors.surfaceElevated,
                   items: GoalCashflowType.values
-                      .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
+                      .map(
+                        (t) => DropdownMenuItem(value: t, child: Text(t.label)),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) setDlg(() => type = v);
@@ -753,17 +979,24 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
               onPressed: () {
                 setState(() {
-                  _goals.add(FinancialGoal(
-                    name: nameCtrl.text.trim().isEmpty ? 'Goal' : nameCtrl.text.trim(),
-                    type: type,
-                    annualAmount: amt,
-                    startYear: startYr,
-                    endYear: endYr,
-                  ));
+                  _goals.add(
+                    FinancialGoal(
+                      name: nameCtrl.text.trim().isEmpty
+                          ? 'Goal'
+                          : nameCtrl.text.trim(),
+                      type: type,
+                      annualAmount: amt,
+                      startYear: startYr,
+                      endYear: endYr,
+                    ),
+                  );
                 });
                 Navigator.of(ctx).pop();
               },
@@ -794,7 +1027,9 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Liability Name'),
+                  decoration: const InputDecoration(
+                    labelText: 'Liability Name',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Text('Annual Obligation: \$${amt.toStringAsFixed(0)}/yr'),
@@ -820,16 +1055,23 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
               onPressed: () {
                 setState(() {
-                  _liabilities.add(AlmLiability(
-                    name: nameCtrl.text.trim().isEmpty ? 'Liability' : nameCtrl.text.trim(),
-                    annualAmount: amt,
-                    startYear: startYr,
-                    endYear: endYr,
-                  ));
+                  _liabilities.add(
+                    AlmLiability(
+                      name: nameCtrl.text.trim().isEmpty
+                          ? 'Liability'
+                          : nameCtrl.text.trim(),
+                      annualAmount: amt,
+                      startYear: startYr,
+                      endYear: endYr,
+                    ),
+                  );
                 });
                 Navigator.of(ctx).pop();
               },
@@ -869,10 +1111,13 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           subtitle:
               '95% success (${formatCompactDollar(_initialBalance * res.maxSwr95Pct)}/yr) · 90%: ${(res.maxSwr90Pct * 100).toStringAsFixed(2)}%',
           valueColor: AppColors.positive,
-          infoText: 'Solved maximum initial inflation-adjusted withdrawal rate achieving 95% and 90% survival over $_horizonYears years.',
+          infoText:
+              'Solved maximum initial inflation-adjusted withdrawal rate achieving 95% and 90% survival over $_horizonYears years.',
         ),
         ScorecardMetric(
-          title: _liabilities.isNotEmpty ? 'ALM Funded Ratio' : '10th–90th Percentile',
+          title: _liabilities.isNotEmpty
+              ? 'ALM Funded Ratio'
+              : '10th–90th Percentile',
           value: _liabilities.isNotEmpty
               ? '${res.finalFundedRatioP50.toStringAsFixed(0)}%'
               : '${formatCompactDollar(res.p10FinalReal)} – ${formatCompactDollar(res.p90FinalReal)}',
@@ -888,14 +1133,16 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
     final yrLabels = [for (final b in res.yearBands) 'Yr ${b.year}'];
     final maxVal = res.yearBands.isEmpty
         ? 0.0
-        : (_showRealDollars ? res.yearBands.last.realP90 : res.yearBands.last.p90);
+        : (_showRealDollars
+              ? res.yearBands.last.realP90
+              : res.yearBands.last.p90);
     final useMillions = maxVal >= 2e6;
     final div = useMillions ? 1e6 : 1000.0;
     final unit = useMillions ? 'M' : 'k';
     return ChartCard(
-      title: 'Percentile Wealth Fan Chart (${_showRealDollars ? 'Real' : 'Nominal'} \$$unit)',
-      infoText:
-          'P10 is a 1-in-10 bad market outcome, P50 is the median path, and P90 is a 1-in-10 strong market outcome.',
+      title:
+          'Percentile Wealth Fan Chart (${_showRealDollars ? 'Real' : 'Nominal'} \$$unit)',
+      infoText: 'P10 is a 1-in-10 bad market outcome, P50 is the median path, and P90 is a 1-in-10 strong market outcome.',
       trailing: Wrap(
         spacing: 6,
         children: [
@@ -919,31 +1166,46 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
             label: 'P90 (Upside)',
             color: AppColors.positive,
             dates: yrLabels,
-            values: [for (final b in res.yearBands) (_showRealDollars ? b.realP90 : b.p90) / div],
+            values: [
+              for (final b in res.yearBands)
+                (_showRealDollars ? b.realP90 : b.p90) / div,
+            ],
           ),
           OverlayLineSeries(
             label: 'P75',
             color: const Color(0xFF06B6D4),
             dates: yrLabels,
-            values: [for (final b in res.yearBands) (_showRealDollars ? b.realP75 : b.p75) / div],
+            values: [
+              for (final b in res.yearBands)
+                (_showRealDollars ? b.realP75 : b.p75) / div,
+            ],
           ),
           OverlayLineSeries(
             label: 'P50 (Median)',
             color: AppColors.accent,
             dates: yrLabels,
-            values: [for (final b in res.yearBands) (_showRealDollars ? b.realP50 : b.p50) / div],
+            values: [
+              for (final b in res.yearBands)
+                (_showRealDollars ? b.realP50 : b.p50) / div,
+            ],
           ),
           OverlayLineSeries(
             label: 'P25',
             color: AppColors.warning,
             dates: yrLabels,
-            values: [for (final b in res.yearBands) (_showRealDollars ? b.realP25 : b.p25) / div],
+            values: [
+              for (final b in res.yearBands)
+                (_showRealDollars ? b.realP25 : b.p25) / div,
+            ],
           ),
           OverlayLineSeries(
             label: 'P10 (Downside)',
             color: AppColors.negative,
             dates: yrLabels,
-            values: [for (final b in res.yearBands) (_showRealDollars ? b.realP10 : b.p10) / div],
+            values: [
+              for (final b in res.yearBands)
+                (_showRealDollars ? b.realP10 : b.p10) / div,
+            ],
           ),
         ],
       ),
@@ -954,8 +1216,9 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
     final yrLabels = [for (final b in res.yearBands) 'Yr ${b.year}'];
     final lastB = res.yearBands.last;
     final endTotal = _showRealDollars ? lastB.realP50 : lastB.p50;
-    final endContrib =
-        _showRealDollars ? lastB.contributedReal : lastB.contributedNominal;
+    final endContrib = _showRealDollars
+        ? lastB.contributedReal
+        : lastB.contributedNominal;
     final endGrowth = endTotal - endContrib;
 
     final maxVal = endTotal;
@@ -964,11 +1227,11 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
     final unit = useMillions ? 'M' : 'k';
 
     return ChartCard(
-      title: 'Cash Added vs. Natural Compounded Growth (${_showRealDollars ? 'Real' : 'Nominal'} \$$unit)',
+      title:
+          'Cash Added vs. Natural Compounded Growth (${_showRealDollars ? 'Real' : 'Nominal'} \$$unit)',
       subtitle:
           'Median Ending Wealth: ${formatCompactDollar(endTotal)} = Net Principal & Cash Added (${formatCompactDollar(endContrib)}) + Natural Growth (${formatCompactDollar(endGrowth)})',
-      infoText:
-          'Separates how much of your ending median wealth came from your initial balance + net cash contributions versus market compounding.',
+      infoText: 'Separates how much of your ending median wealth came from your initial balance + net cash contributions versus market compounding.',
       child: MultiSeriesLineChart(
         unitSuffix: unit,
         sortDates: false,
@@ -1001,9 +1264,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
             dates: yrLabels,
             values: [
               for (final b in res.yearBands)
-                (_showRealDollars
-                        ? b.contributedReal
-                        : b.contributedNominal) /
+                (_showRealDollars ? b.contributedReal : b.contributedNominal) /
                     div,
             ],
           ),
@@ -1017,54 +1278,116 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
     String pct(double v) => '${(v * 100).toStringAsFixed(2)}%';
     return AnalyticsTableCard(
       title: 'Performance Summary (10th–90th Percentiles)',
-      infoText:
-          'Compares return, ending wealth, Safe Withdrawal Rate (annuity depletion over horizon), Perpetual Withdrawal Rate (preserving real principal), and Max Drawdown across market outcomes.',
+      infoText: 'Compares return, ending wealth, Safe Withdrawal Rate (annuity depletion over horizon), Perpetual Withdrawal Rate (preserving real principal), and Max Drawdown across market outcomes.',
       columns: [
         const DataColumn(label: Text('Metric')),
         for (final s in sums)
           DataColumn(label: Text('${s.percentile}th Pct'), numeric: true),
       ],
       rows: [
-        DataRow(cells: [
-          const DataCell(Text('Annualized Return (Nominal)', style: TextStyle(fontWeight: FontWeight.w500))),
-          for (final s in sums) DataCell(Text(pct(s.nominalCagr))),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Annualized Return (Real)', style: TextStyle(fontWeight: FontWeight.w500))),
-          for (final s in sums) DataCell(Text(pct(s.realCagr))),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('End Balance (Nominal)', style: TextStyle(fontWeight: FontWeight.w500))),
-          for (final s in sums) DataCell(Text(formatCompactDollar(s.endNominal))),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('End Balance (Real)', style: TextStyle(fontWeight: FontWeight.w500))),
-          for (final s in sums)
-            DataCell(Text(
-              formatCompactDollar(s.endReal),
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.accent),
-            )),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Safe Withdrawal Rate (SWR)', style: TextStyle(fontWeight: FontWeight.w500))),
-          for (final s in sums)
-            DataCell(Text(
-              pct(s.safeWithdrawalRate),
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.positive),
-            )),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Perpetual Withdrawal Rate (PWR)', style: TextStyle(fontWeight: FontWeight.w500))),
-          for (final s in sums) DataCell(Text(pct(s.perpetualWithdrawalRate))),
-        ]),
-        DataRow(cells: [
-          const DataCell(Text('Max Drawdown (Real)', style: TextStyle(fontWeight: FontWeight.w500))),
-          for (final s in sums)
-            DataCell(Text(
-              pct(s.maxDrawdown),
-              style: const TextStyle(color: AppColors.negative),
-            )),
-        ]),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Annualized Return (Nominal)',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            for (final s in sums) DataCell(Text(pct(s.nominalCagr))),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Annualized Return (Real)',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            for (final s in sums) DataCell(Text(pct(s.realCagr))),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'End Balance (Nominal)',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            for (final s in sums)
+              DataCell(Text(formatCompactDollar(s.endNominal))),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'End Balance (Real)',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            for (final s in sums)
+              DataCell(
+                Text(
+                  formatCompactDollar(s.endReal),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.accent,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Safe Withdrawal Rate (SWR)',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            for (final s in sums)
+              DataCell(
+                Text(
+                  pct(s.safeWithdrawalRate),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.positive,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Perpetual Withdrawal Rate (PWR)',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            for (final s in sums)
+              DataCell(Text(pct(s.perpetualWithdrawalRate))),
+          ],
+        ),
+        DataRow(
+          cells: [
+            const DataCell(
+              Text(
+                'Max Drawdown (Real)',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            for (final s in sums)
+              DataCell(
+                Text(
+                  pct(s.maxDrawdown),
+                  style: const TextStyle(color: AppColors.negative),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -1073,8 +1396,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
     String pct(double v) => '${(v * 100).toStringAsFixed(2)}%';
     return AnalyticsTableCard(
       title: 'Expected Annual Real Return by Horizon',
-      infoText:
-          'Shows how annualized real return dispersion narrows over longer holding periods (1 Yr vs. 10–30 Yrs).',
+      infoText: 'Shows how annualized real return dispersion narrows over longer holding periods (1 Yr vs. 10–30 Yrs).',
       columns: const [
         DataColumn(label: Text('Horizon')),
         DataColumn(label: Text('10th Pct'), numeric: true),
@@ -1086,13 +1408,39 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
       rows: res.expectedReturnByHorizon.map((r) {
         return DataRow(
           cells: [
-            DataCell(Text('${r.year} ${r.year == 1 ? 'Year' : 'Years'}',
-                style: const TextStyle(fontWeight: FontWeight.w600))),
-            DataCell(Text(pct(r.p10), style: TextStyle(color: r.p10 >= 0 ? AppColors.textPrimary : AppColors.negative))),
+            DataCell(
+              Text(
+                '${r.year} ${r.year == 1 ? 'Year' : 'Years'}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                pct(r.p10),
+                style: TextStyle(
+                  color: r.p10 >= 0
+                      ? AppColors.textPrimary
+                      : AppColors.negative,
+                ),
+              ),
+            ),
             DataCell(Text(pct(r.p25))),
-            DataCell(Text(pct(r.p50), style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent))),
+            DataCell(
+              Text(
+                pct(r.p50),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accent,
+                ),
+              ),
+            ),
             DataCell(Text(pct(r.p75))),
-            DataCell(Text(pct(r.p90), style: const TextStyle(color: AppColors.positive))),
+            DataCell(
+              Text(
+                pct(r.p90),
+                style: const TextStyle(color: AppColors.positive),
+              ),
+            ),
           ],
         );
       }).toList(),
@@ -1102,8 +1450,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
   Widget _buildSurvivalTable(MonteCarloResult res) {
     return AnalyticsTableCard(
       title: 'Portfolio Survival Probabilities',
-      infoText:
-          'Percentage of simulated paths with a positive balance (> \$0) at each milestone year.',
+      infoText: 'Percentage of simulated paths with a positive balance (> \$0) at each milestone year.',
       columns: const [
         DataColumn(label: Text('Milestone')),
         DataColumn(label: Text('Survival Probability'), numeric: true),
@@ -1114,11 +1461,18 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
             : (s.survivalPct >= 65 ? AppColors.warning : AppColors.negative);
         return DataRow(
           cells: [
-            DataCell(Text('Year ${s.year}', style: const TextStyle(fontWeight: FontWeight.w600))),
-            DataCell(Text(
-              '${s.survivalPct.toStringAsFixed(1)}%',
-              style: TextStyle(fontWeight: FontWeight.w700, color: col),
-            )),
+            DataCell(
+              Text(
+                'Year ${s.year}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${s.survivalPct.toStringAsFixed(1)}%',
+                style: TextStyle(fontWeight: FontWeight.w700, color: col),
+              ),
+            ),
           ],
         );
       }).toList(),
@@ -1131,7 +1485,8 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
         .toList();
     String fmt(double v) => formatCompactDollar(v);
     return AnalyticsTableCard(
-      title: 'Milestone Percentile Balances (${_showRealDollars ? 'Real' : 'Nominal'})',
+      title:
+          'Milestone Percentile Balances (${_showRealDollars ? 'Real' : 'Nominal'})',
       columns: [
         const DataColumn(label: Text('Year')),
         const DataColumn(label: Text('P10'), numeric: true),
@@ -1139,20 +1494,41 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
         const DataColumn(label: Text('P50 (Median)'), numeric: true),
         const DataColumn(label: Text('P75'), numeric: true),
         const DataColumn(label: Text('P90'), numeric: true),
-        if (_liabilities.isNotEmpty) const DataColumn(label: Text('Funded %'), numeric: true),
+        if (_liabilities.isNotEmpty)
+          const DataColumn(label: Text('Funded %'), numeric: true),
       ],
       rows: milestones.map((b) {
         return DataRow(
           cells: [
-            DataCell(Text('Year ${b.year}', style: const TextStyle(fontWeight: FontWeight.w600))),
-            DataCell(Text(fmt(_showRealDollars ? b.realP10 : b.p10),
-                style: const TextStyle(color: AppColors.negative))),
+            DataCell(
+              Text(
+                'Year ${b.year}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                fmt(_showRealDollars ? b.realP10 : b.p10),
+                style: const TextStyle(color: AppColors.negative),
+              ),
+            ),
             DataCell(Text(fmt(_showRealDollars ? b.realP25 : b.p25))),
-            DataCell(Text(fmt(_showRealDollars ? b.realP50 : b.p50),
-                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent))),
+            DataCell(
+              Text(
+                fmt(_showRealDollars ? b.realP50 : b.p50),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accent,
+                ),
+              ),
+            ),
             DataCell(Text(fmt(_showRealDollars ? b.realP75 : b.p75))),
-            DataCell(Text(fmt(_showRealDollars ? b.realP90 : b.p90),
-                style: const TextStyle(color: AppColors.positive))),
+            DataCell(
+              Text(
+                fmt(_showRealDollars ? b.realP90 : b.p90),
+                style: const TextStyle(color: AppColors.positive),
+              ),
+            ),
             if (_liabilities.isNotEmpty)
               DataCell(Text('${b.fundedRatioP50.toStringAsFixed(0)}%')),
           ],
@@ -1228,7 +1604,9 @@ class _McTabBtn extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
         decoration: BoxDecoration(
-          color: selected ? AppColors.accent.withValues(alpha: 0.16) : AppColors.surfaceElevated,
+          color: selected
+              ? AppColors.accent.withValues(alpha: 0.16)
+              : AppColors.surfaceElevated,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: selected ? AppColors.accent : AppColors.border,

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/capm_engine.dart';
 import '../engine/factor_engine.dart';
 import '../engine/manager_matching_engine.dart';
@@ -12,7 +14,9 @@ import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 enum _ManagerMode { performance, factorMatching }
 
@@ -94,7 +98,8 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       if (res.found.isNotEmpty) {
         final foundTickers = res.found.map((f) => f.ticker).toList();
         _ws.setActiveTickers(foundTickers, focus: foundTickers.first);
-        _bulkStatus = 'Loaded ${res.found.length} fund${res.found.length == 1 ? '' : 's'}'
+        _bulkStatus =
+            'Loaded ${res.found.length} fund${res.found.length == 1 ? '' : 's'}'
             '${res.missing.isNotEmpty ? ' · Not found: ${res.missing.join(', ')}' : ''}';
       } else {
         _bulkStatus = 'No matching funds for: ${res.missing.join(', ')}';
@@ -106,7 +111,9 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -116,8 +123,10 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -186,7 +195,11 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           aligned = aligned.sublist(aligned.length - w);
         }
         if (aligned.length > 6) {
-          final reg = runMultivariateRegression(aligned, const ['mkt_rf', 'smb', 'hml']);
+          final reg = runMultivariateRegression(aligned, const [
+            'mkt_rf',
+            'smb',
+            'hml',
+          ]);
           candidateNames.add(f.ticker);
           mktLoadings.add(reg.loadings[0].beta);
           smbLoadings.add(reg.loadings[1].beta);
@@ -206,14 +219,12 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       benchFund.returns,
       maxMonths: _ws.dateWindow.months,
     );
-    final fundTail = computeTailRiskMetrics(
-      [for (final p in alignedPairs) p.rFund],
-      annualRf: _ws.riskFreeRateAnnual,
-    );
-    final benchTail = computeTailRiskMetrics(
-      [for (final p in alignedPairs) p.rBench],
-      annualRf: _ws.riskFreeRateAnnual,
-    );
+    final fundTail = computeTailRiskMetrics([
+      for (final p in alignedPairs) p.rFund,
+    ], annualRf: _ws.riskFreeRateAnnual);
+    final benchTail = computeTailRiskMetrics([
+      for (final p in alignedPairs) p.rBench,
+    ], annualRf: _ws.riskFreeRateAnnual);
 
     return StudioScaffold(
       captureKey: _pageCaptureKey,
@@ -221,10 +232,31 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       subtitle:
           'Active Manager: ${focusFund.ticker} vs. ${benchFund.ticker} · Window: ${_ws.dateWindow.label}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'manager_performance',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'manager_performance',
+            inputs: {'tickers': _ws.activeTickers},
+          ),
+          onImportEnvelope: (env) {
+            final raw = env.inputs['tickers'];
+            if (raw is List) {
+              _ws.setActiveTickers(
+                raw.map((e) => e.toString().toUpperCase()).toList(),
+              );
+            }
+          },
+        ),
         SegmentedButton<_ManagerMode>(
           segments: const [
-            ButtonSegment(value: _ManagerMode.performance, label: Text('Manager Perf')),
-            ButtonSegment(value: _ManagerMode.factorMatching, label: Text('Factor Matching')),
+            ButtonSegment(
+              value: _ManagerMode.performance,
+              label: Text('Manager Perf'),
+            ),
+            ButtonSegment(
+              value: _ManagerMode.factorMatching,
+              label: Text('Factor Matching'),
+            ),
           ],
           selected: {_mode},
           onSelectionChanged: (s) => setState(() => _mode = s.first),
@@ -234,48 +266,49 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           buildPayload: managerRes.trailing.isEmpty
               ? null
               : () => ExportPayload(
-                    baseFileName: 'manager_${focusFund.ticker}_vs_${benchFund.ticker}',
-                    pngBoundaryKey: _pageCaptureKey,
-                    csvHeaders: const [
-                      'Period',
-                      'Fund_CAGR_%',
-                      'Bench_CAGR_%',
-                      'Excess_%',
-                      'TrackingError_%',
-                      'InfoRatio',
-                      'Alpha_%',
-                      'Beta',
-                    ],
-                    csvRows: [
-                      for (final r in managerRes.trailing)
-                        [
-                          r.label,
-                          (r.fundReturn * 100).toStringAsFixed(2),
-                          (r.benchReturn * 100).toStringAsFixed(2),
-                          (r.excessReturn * 100).toStringAsFixed(2),
-                          (r.trackingError * 100).toStringAsFixed(2),
-                          r.informationRatio.toStringAsFixed(2),
-                          (r.alpha * 100).toStringAsFixed(2),
-                          r.beta.toStringAsFixed(2),
-                        ],
-                    ],
-                    jsonPayload: {
-                      'manager': focusFund.ticker,
-                      'benchmark': benchFund.ticker,
-                      'monthlyWinRate': managerRes.monthlyWinRate,
-                      'trailing': [
-                        for (final r in managerRes.trailing)
-                          {
-                            'period': r.label,
-                            'fundReturn': r.fundReturn,
-                            'benchReturn': r.benchReturn,
-                            'excessReturn': r.excessReturn,
-                            'trackingError': r.trackingError,
-                            'informationRatio': r.informationRatio,
-                          },
+                  baseFileName:
+                      'manager_${focusFund.ticker}_vs_${benchFund.ticker}',
+                  pngBoundaryKey: _pageCaptureKey,
+                  csvHeaders: const [
+                    'Period',
+                    'Fund_CAGR_%',
+                    'Bench_CAGR_%',
+                    'Excess_%',
+                    'TrackingError_%',
+                    'InfoRatio',
+                    'Alpha_%',
+                    'Beta',
+                  ],
+                  csvRows: [
+                    for (final r in managerRes.trailing)
+                      [
+                        r.label,
+                        (r.fundReturn * 100).toStringAsFixed(2),
+                        (r.benchReturn * 100).toStringAsFixed(2),
+                        (r.excessReturn * 100).toStringAsFixed(2),
+                        (r.trackingError * 100).toStringAsFixed(2),
+                        r.informationRatio.toStringAsFixed(2),
+                        (r.alpha * 100).toStringAsFixed(2),
+                        r.beta.toStringAsFixed(2),
                       ],
-                    },
-                  ),
+                  ],
+                  jsonPayload: {
+                    'manager': focusFund.ticker,
+                    'benchmark': benchFund.ticker,
+                    'monthlyWinRate': managerRes.monthlyWinRate,
+                    'trailing': [
+                      for (final r in managerRes.trailing)
+                        {
+                          'period': r.label,
+                          'fundReturn': r.fundReturn,
+                          'benchReturn': r.benchReturn,
+                          'excessReturn': r.excessReturn,
+                          'trackingError': r.trackingError,
+                          'informationRatio': r.informationRatio,
+                        },
+                    ],
+                  },
+                ),
         ),
         PortfolioPickerButton(
           currentHoldings: () {
@@ -291,17 +324,19 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                     ),
               ];
             }
-            final eq = _ws.activeTickers.isEmpty ? 100.0 : 100.0 / _ws.activeTickers.length;
+            final eq = _ws.activeTickers.isEmpty
+                ? 100.0
+                : 100.0 / _ws.activeTickers.length;
             return _ws.activeTickers
                 .map((t) => PortfolioHolding(ticker: t, weightPct: eq))
                 .toList();
           },
           currentBenchmark: () => _ws.benchmarkTicker,
           onLoadPortfolio: (pf) async {
-            final res = await TickerUniverseStore.instance.resolveTickers(
-              [...pf.holdings.map((h) => h.ticker), pf.benchmarkTicker],
-              ds.preloadedFunds,
-            );
+            final res = await TickerUniverseStore.instance.resolveTickers([
+              ...pf.holdings.map((h) => h.ticker),
+              pf.benchmarkTicker,
+            ], ds.preloadedFunds);
             if (!mounted) return;
             final loaded = pf.holdings
                 .map((h) => h.ticker.toUpperCase())
@@ -345,7 +380,10 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
             if (_mode == _ManagerMode.performance) ...[
               const Text(
                 'Benchmark',
-                style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
@@ -355,10 +393,15 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                     : allFunds.first.ticker,
                 dropdownColor: AppColors.surfaceElevated,
                 items: allFunds
-                    .map((f) => DropdownMenuItem(
-                          value: f.ticker,
-                          child: Text('${f.ticker} — ${f.name}', overflow: TextOverflow.ellipsis),
-                        ))
+                    .map(
+                      (f) => DropdownMenuItem(
+                        value: f.ticker,
+                        child: Text(
+                          '${f.ticker} — ${f.name}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
                     .toList(),
                 onChanged: (val) {
                   if (val != null) _ws.setBenchmarkTicker(val);
@@ -409,9 +452,16 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () {
-                    final aligned = alignFundWithFactors(focusFund.returns, ds.factorSeries);
+                    final aligned = alignFundWithFactors(
+                      focusFund.returns,
+                      ds.factorSeries,
+                    );
                     if (aligned.length > 6) {
-                      final reg = runMultivariateRegression(aligned, const ['mkt_rf', 'smb', 'hml']);
+                      final reg = runMultivariateRegression(aligned, const [
+                        'mkt_rf',
+                        'smb',
+                        'hml',
+                      ]);
                       setState(() {
                         _targetMkt = reg.loadings[0].beta.clamp(0.0, 1.5);
                         _targetSmb = reg.loadings[1].beta.clamp(-0.5, 1.2);
@@ -468,7 +518,9 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         Card(
           child: Padding(
             padding: EdgeInsets.all(16),
-            child: Text('Insufficient overlapping history between manager and benchmark.'),
+            child: Text(
+              'Insufficient overlapping history between manager and benchmark.',
+            ),
           ),
         ),
       ];
@@ -483,7 +535,9 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
             title: 'Active Excess Return',
             value: '${full.excessReturn >= 0 ? '+' : ''}$excessPct%',
             subtitle: 'vs. ${benchFund.ticker} (${full.label})',
-            valueColor: full.excessReturn >= 0 ? AppColors.positive : AppColors.negative,
+            valueColor: full.excessReturn >= 0
+                ? AppColors.positive
+                : AppColors.negative,
           ),
           ScorecardMetric(
             title: 'Tracking Error',
@@ -504,8 +558,21 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         ],
       ),
       if (fundCapm != null && benchCapm != null) ...[
-        _buildReturnStatisticsTable(focusFund, benchFund, res, fundCapm, benchCapm),
-        _buildRiskAndReturnTable(focusFund, benchFund, fundCapm, benchCapm, fundTail, benchTail),
+        _buildReturnStatisticsTable(
+          focusFund,
+          benchFund,
+          res,
+          fundCapm,
+          benchCapm,
+        ),
+        _buildRiskAndReturnTable(
+          focusFund,
+          benchFund,
+          fundCapm,
+          benchCapm,
+          fundTail,
+          benchTail,
+        ),
       ],
       ChartCard(
         title: '${focusFund.ticker} Growth of \$10,000 vs. ${benchFund.ticker}',
@@ -529,7 +596,8 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         ),
       ),
       ChartCard(
-        title: '${focusFund.ticker} Monthly Active Return vs. ${benchFund.ticker}',
+        title:
+            '${focusFund.ticker} Monthly Active Return vs. ${benchFund.ticker}',
         infoText: 'Month-by-month active excess return (Fund − Benchmark). Clusters of positive or negative bars reveal regime-dependent skill.',
         child: ResidualsTimeSeriesChart(
           dates: [for (final p in res.series) p.date],
@@ -537,7 +605,8 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         ),
       ),
       ChartCard(
-        title: 'Underwater Drawdown (%) — ${focusFund.ticker} vs. ${benchFund.ticker}',
+        title:
+            'Underwater Drawdown (%) — ${focusFund.ticker} vs. ${benchFund.ticker}',
         infoText: 'Percentage decline from prior peak. Shallower troughs and faster recoveries indicate stronger downside protection.',
         child: MultiSeriesLineChart(
           unitSuffix: '%',
@@ -558,7 +627,8 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         ),
       ),
       ChartCard(
-        title: '${focusFund.ticker} Rolling ${_rollingMonths}M Active Excess Return',
+        title:
+            '${focusFund.ticker} Rolling ${_rollingMonths}M Active Excess Return',
         infoText: 'Rolling annualized active return and tracking error. Consistent positive active return with stable tracking error signals repeatable manager skill.',
         trailing: Wrap(
           spacing: 6,
@@ -609,7 +679,12 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         rows: res.trailing.map((r) {
           return DataRow(
             cells: [
-              DataCell(Text(r.label, style: const TextStyle(fontWeight: FontWeight.w600))),
+              DataCell(
+                Text(
+                  r.label,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
               DataCell(
                 Text(
                   '${(r.fundReturn * 100).toStringAsFixed(2)}%',
@@ -625,7 +700,9 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                   '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(2)}%',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: r.excessReturn >= 0 ? AppColors.positive : AppColors.negative,
+                    color: r.excessReturn >= 0
+                        ? AppColors.positive
+                        : AppColors.negative,
                   ),
                 ),
               ),
@@ -646,7 +723,12 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         rows: res.annual.reversed.map((a) {
           return DataRow(
             cells: [
-              DataCell(Text(a.year, style: const TextStyle(fontWeight: FontWeight.w600))),
+              DataCell(
+                Text(
+                  a.year,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
               DataCell(Text('${(a.fundReturn * 100).toStringAsFixed(2)}%')),
               DataCell(Text('${(a.benchReturn * 100).toStringAsFixed(2)}%')),
               DataCell(
@@ -654,7 +736,9 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                   '${a.excessReturn >= 0 ? '+' : ''}${(a.excessReturn * 100).toStringAsFixed(2)}%',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: a.excessReturn >= 0 ? AppColors.positive : AppColors.negative,
+                    color: a.excessReturn >= 0
+                        ? AppColors.positive
+                        : AppColors.negative,
                   ),
                 ),
               ),
@@ -689,21 +773,80 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
     String num2(double v) => v.toStringAsFixed(2);
 
     final rows = [
-      ('CAGR', pct(f.risk.cagr), pct(b.risk.cagr), benchmarkCompareColor(f.risk.cagr, b.risk.cagr)),
-      ('Annualized Volatility', pct(f.risk.annualVolatility), pct(b.risk.annualVolatility), benchmarkCompareColor(f.risk.annualVolatility, b.risk.annualVolatility, higherIsBetter: false)),
-      ('Best Year', pct(bestFundYr), pct(bestBenchYr), benchmarkCompareColor(bestFundYr, bestBenchYr)),
-      ('Worst Year', pct(worstFundYr), pct(worstBenchYr), benchmarkCompareColor(worstFundYr, worstBenchYr)),
-      ('Max Drawdown', pct(f.risk.maxDrawdown), pct(b.risk.maxDrawdown), benchmarkCompareColor(f.risk.maxDrawdown, b.risk.maxDrawdown)),
-      ('Sharpe Ratio', num2(f.risk.sharpeRatio), num2(b.risk.sharpeRatio), benchmarkCompareColor(f.risk.sharpeRatio, b.risk.sharpeRatio)),
-      ('Sortino Ratio', num2(f.risk.sortinoRatio), num2(b.risk.sortinoRatio), benchmarkCompareColor(f.risk.sortinoRatio, b.risk.sortinoRatio)),
-      ('Beta (vs. ${benchFund.ticker})', num2(f.capm.beta), '1.00', AppColors.textPrimary),
+      (
+        'CAGR',
+        pct(f.risk.cagr),
+        pct(b.risk.cagr),
+        benchmarkCompareColor(f.risk.cagr, b.risk.cagr),
+      ),
+      (
+        'Annualized Volatility',
+        pct(f.risk.annualVolatility),
+        pct(b.risk.annualVolatility),
+        benchmarkCompareColor(
+          f.risk.annualVolatility,
+          b.risk.annualVolatility,
+          higherIsBetter: false,
+        ),
+      ),
+      (
+        'Best Year',
+        pct(bestFundYr),
+        pct(bestBenchYr),
+        benchmarkCompareColor(bestFundYr, bestBenchYr),
+      ),
+      (
+        'Worst Year',
+        pct(worstFundYr),
+        pct(worstBenchYr),
+        benchmarkCompareColor(worstFundYr, worstBenchYr),
+      ),
+      (
+        'Max Drawdown',
+        pct(f.risk.maxDrawdown),
+        pct(b.risk.maxDrawdown),
+        benchmarkCompareColor(f.risk.maxDrawdown, b.risk.maxDrawdown),
+      ),
+      (
+        'Sharpe Ratio',
+        num2(f.risk.sharpeRatio),
+        num2(b.risk.sharpeRatio),
+        benchmarkCompareColor(f.risk.sharpeRatio, b.risk.sharpeRatio),
+      ),
+      (
+        'Sortino Ratio',
+        num2(f.risk.sortinoRatio),
+        num2(b.risk.sortinoRatio),
+        benchmarkCompareColor(f.risk.sortinoRatio, b.risk.sortinoRatio),
+      ),
+      (
+        'Beta (vs. ${benchFund.ticker})',
+        num2(f.capm.beta),
+        '1.00',
+        AppColors.textPrimary,
+      ),
       ('Correlation', num2(f.capm.correlation), '1.00', AppColors.textPrimary),
-      ('Up Capture', '${f.capture.upCapture.toStringAsFixed(1)}%', '100.0%', benchmarkCompareColor(f.capture.upCapture, 100.0)),
-      ('Down Capture', '${f.capture.downCapture.toStringAsFixed(1)}%', '100.0%', benchmarkCompareColor(f.capture.downCapture, 100.0, higherIsBetter: false)),
+      (
+        'Up Capture',
+        '${f.capture.upCapture.toStringAsFixed(1)}%',
+        '100.0%',
+        benchmarkCompareColor(f.capture.upCapture, 100.0),
+      ),
+      (
+        'Down Capture',
+        '${f.capture.downCapture.toStringAsFixed(1)}%',
+        '100.0%',
+        benchmarkCompareColor(
+          f.capture.downCapture,
+          100.0,
+          higherIsBetter: false,
+        ),
+      ),
     ];
 
     return AnalyticsTableCard(
-      title: 'Performance Summary (${focusFund.ticker} vs. ${benchFund.ticker})',
+      title:
+          'Performance Summary (${focusFund.ticker} vs. ${benchFund.ticker})',
       columns: [
         const DataColumn(label: Text('Metric')),
         DataColumn(label: Text(focusFund.ticker), numeric: true),
@@ -713,9 +856,24 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           .map(
             (r) => DataRow(
               cells: [
-                DataCell(Text(r.$1, style: const TextStyle(fontWeight: FontWeight.w500))),
-                DataCell(Text(r.$2, style: TextStyle(fontWeight: FontWeight.w600, color: r.$4))),
-                DataCell(Text(r.$3, style: const TextStyle(color: AppColors.textSecondary))),
+                DataCell(
+                  Text(
+                    r.$1,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    r.$2,
+                    style: TextStyle(fontWeight: FontWeight.w600, color: r.$4),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    r.$3,
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
               ],
             ),
           )
@@ -735,21 +893,83 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
     String num2(double v) => v.toStringAsFixed(2);
 
     final rows = [
-      ('Arithmetic Mean (Annualized)', pct(ft.arithmeticMeanAnnual), pct(bt.arithmeticMeanAnnual), benchmarkCompareColor(ft.arithmeticMeanAnnual, bt.arithmeticMeanAnnual)),
-      ('Geometric Mean (CAGR)', pct(ft.geometricMeanAnnual), pct(bt.geometricMeanAnnual), benchmarkCompareColor(ft.geometricMeanAnnual, bt.geometricMeanAnnual)),
-      ('Volatility (Annualized)', pct(f.risk.annualVolatility), pct(b.risk.annualVolatility), benchmarkCompareColor(f.risk.annualVolatility, b.risk.annualVolatility, higherIsBetter: false)),
-      ('Downside Deviation (Annualized)', pct(ft.downsideDeviationAnnual), pct(bt.downsideDeviationAnnual), benchmarkCompareColor(ft.downsideDeviationAnnual, bt.downsideDeviationAnnual, higherIsBetter: false)),
+      (
+        'Arithmetic Mean (Annualized)',
+        pct(ft.arithmeticMeanAnnual),
+        pct(bt.arithmeticMeanAnnual),
+        benchmarkCompareColor(ft.arithmeticMeanAnnual, bt.arithmeticMeanAnnual),
+      ),
+      (
+        'Geometric Mean (CAGR)',
+        pct(ft.geometricMeanAnnual),
+        pct(bt.geometricMeanAnnual),
+        benchmarkCompareColor(ft.geometricMeanAnnual, bt.geometricMeanAnnual),
+      ),
+      (
+        'Volatility (Annualized)',
+        pct(f.risk.annualVolatility),
+        pct(b.risk.annualVolatility),
+        benchmarkCompareColor(
+          f.risk.annualVolatility,
+          b.risk.annualVolatility,
+          higherIsBetter: false,
+        ),
+      ),
+      (
+        'Downside Deviation (Annualized)',
+        pct(ft.downsideDeviationAnnual),
+        pct(bt.downsideDeviationAnnual),
+        benchmarkCompareColor(
+          ft.downsideDeviationAnnual,
+          bt.downsideDeviationAnnual,
+          higherIsBetter: false,
+        ),
+      ),
       ('Skewness', num2(ft.skewness), num2(bt.skewness), AppColors.textPrimary),
-      ('Excess Kurtosis', num2(ft.excessKurtosis), num2(bt.excessKurtosis), AppColors.textPrimary),
-      ('Historical VaR (5% Monthly)', pct(ft.historicalVar95Monthly), pct(bt.historicalVar95Monthly), benchmarkCompareColor(ft.historicalVar95Monthly, bt.historicalVar95Monthly)),
-      ('Conditional VaR / CVaR (5% Monthly)', pct(ft.cvar95Monthly), pct(bt.cvar95Monthly), benchmarkCompareColor(ft.cvar95Monthly, bt.cvar95Monthly)),
-      ('Treynor Ratio', num2(f.risk.treynorRatio), num2(b.risk.treynorRatio), benchmarkCompareColor(f.risk.treynorRatio, b.risk.treynorRatio)),
-      ('Calmar Ratio', num2(f.risk.calmarRatio), num2(b.risk.calmarRatio), benchmarkCompareColor(f.risk.calmarRatio, b.risk.calmarRatio)),
-      ('Positive Months', '${ft.positiveMonthsPct.toStringAsFixed(1)}%', '${bt.positiveMonthsPct.toStringAsFixed(1)}%', benchmarkCompareColor(ft.positiveMonthsPct, bt.positiveMonthsPct)),
+      (
+        'Excess Kurtosis',
+        num2(ft.excessKurtosis),
+        num2(bt.excessKurtosis),
+        AppColors.textPrimary,
+      ),
+      (
+        'Historical VaR (5% Monthly)',
+        pct(ft.historicalVar95Monthly),
+        pct(bt.historicalVar95Monthly),
+        benchmarkCompareColor(
+          ft.historicalVar95Monthly,
+          bt.historicalVar95Monthly,
+        ),
+      ),
+      (
+        'Conditional VaR / CVaR (5% Monthly)',
+        pct(ft.cvar95Monthly),
+        pct(bt.cvar95Monthly),
+        benchmarkCompareColor(ft.cvar95Monthly, bt.cvar95Monthly),
+      ),
+      (
+        'Treynor Ratio',
+        num2(f.risk.treynorRatio),
+        num2(b.risk.treynorRatio),
+        benchmarkCompareColor(f.risk.treynorRatio, b.risk.treynorRatio),
+      ),
+      (
+        'Calmar Ratio',
+        num2(f.risk.calmarRatio),
+        num2(b.risk.calmarRatio),
+        benchmarkCompareColor(f.risk.calmarRatio, b.risk.calmarRatio),
+      ),
+      (
+        'Positive Months',
+        '${ft.positiveMonthsPct.toStringAsFixed(1)}%',
+        '${bt.positiveMonthsPct.toStringAsFixed(1)}%',
+        benchmarkCompareColor(ft.positiveMonthsPct, bt.positiveMonthsPct),
+      ),
     ];
 
     return AnalyticsTableCard(
-      title: 'Risk & Return Metrics (${focusFund.ticker} vs. ${benchFund.ticker})',
+      title:
+          'Risk & Return Metrics (${focusFund.ticker} vs. ${benchFund.ticker})',
       columns: [
         const DataColumn(label: Text('Metric')),
         DataColumn(label: Text(focusFund.ticker), numeric: true),
@@ -759,9 +979,24 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           .map(
             (r) => DataRow(
               cells: [
-                DataCell(Text(r.$1, style: const TextStyle(fontWeight: FontWeight.w500))),
-                DataCell(Text(r.$2, style: TextStyle(fontWeight: FontWeight.w600, color: r.$4))),
-                DataCell(Text(r.$3, style: const TextStyle(color: AppColors.textSecondary))),
+                DataCell(
+                  Text(
+                    r.$1,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    r.$2,
+                    style: TextStyle(fontWeight: FontWeight.w600, color: r.$4),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    r.$3,
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
               ],
             ),
           )
@@ -823,8 +1058,15 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           for (int i = 0; i < candidateNames.length; i++)
             DataRow(
               cells: [
-                DataCell(Text(candidateNames[i], style: const TextStyle(fontWeight: FontWeight.w700))),
-                DataCell(Text('${(matchRes.weights[i] * 100).toStringAsFixed(1)}%')),
+                DataCell(
+                  Text(
+                    candidateNames[i],
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                DataCell(
+                  Text('${(matchRes.weights[i] * 100).toStringAsFixed(1)}%'),
+                ),
               ],
             ),
         ],
@@ -841,10 +1083,19 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           for (int k = 0; k < 3; k++)
             DataRow(
               cells: [
-                DataCell(Text(labels[k], style: const TextStyle(fontWeight: FontWeight.w600))),
+                DataCell(
+                  Text(
+                    labels[k],
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
                 DataCell(Text(targets[k].toStringAsFixed(3))),
                 DataCell(Text(matchRes.matchedBetas[k].toStringAsFixed(3))),
-                DataCell(Text((matchRes.matchedBetas[k] - targets[k]).toStringAsFixed(3))),
+                DataCell(
+                  Text(
+                    (matchRes.matchedBetas[k] - targets[k]).toStringAsFixed(3),
+                  ),
+                ),
               ],
             ),
         ],
@@ -886,9 +1137,10 @@ class _AnnualReturnsBarChart extends StatelessWidget {
             const rightPad = 16.0;
             final w = math.max(10.0, size.width - leftPad - rightPad);
             if (pos.dx < leftPad || pos.dx > leftPad + w) return null;
-            final idx = (((pos.dx - leftPad) / w) * rows.length)
-                .floor()
-                .clamp(0, rows.length - 1);
+            final idx = (((pos.dx - leftPad) / w) * rows.length).floor().clamp(
+              0,
+              rows.length - 1,
+            );
             final r = rows[idx];
             return ChartHoverResult(
               anchor: pos,
@@ -906,8 +1158,11 @@ class _AnnualReturnsBarChart extends StatelessWidget {
                 ),
                 (
                   label: 'Excess',
-                  value: '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(2)}%',
-                  color: r.excessReturn >= 0 ? AppColors.positive : AppColors.negative,
+                  value:
+                      '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(2)}%',
+                  color: r.excessReturn >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
                 ),
               ],
             );
@@ -921,9 +1176,16 @@ class _AnnualReturnsBarChart extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
       ],
     );
   }
@@ -980,11 +1242,21 @@ class _AnnualBarPainter extends CustomPainter {
       final by = yFor(rows[i].benchReturn * 100);
 
       canvas.drawRect(
-        Rect.fromLTRB(cx - barW - 1, math.min(zeroY, fy), cx - 1, math.max(zeroY, fy)),
+        Rect.fromLTRB(
+          cx - barW - 1,
+          math.min(zeroY, fy),
+          cx - 1,
+          math.max(zeroY, fy),
+        ),
         Paint()..color = AppColors.accent,
       );
       canvas.drawRect(
-        Rect.fromLTRB(cx + 1, math.min(zeroY, by), cx + barW + 1, math.max(zeroY, by)),
+        Rect.fromLTRB(
+          cx + 1,
+          math.min(zeroY, by),
+          cx + barW + 1,
+          math.max(zeroY, by),
+        ),
         Paint()..color = AppColors.warning,
       );
     }

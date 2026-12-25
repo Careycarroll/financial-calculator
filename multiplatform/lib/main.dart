@@ -1,11 +1,16 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import 'navigation/studio_registry.dart';
+import 'features/investment_db/data/auto_import_service.dart';
 import 'screens/home_studios_screen.dart';
 import 'services/diagnostics_log.dart';
+import 'services/display_settings.dart';
+import 'services/retirement_plan_store.dart';
 import 'services/workspace_context.dart';
 import 'theme/app_theme.dart';
+import 'widgets/studio_templates.dart';
 import 'widgets/workspace_assumptions_bar.dart';
 
 void main() {
@@ -17,11 +22,26 @@ class FinancialCalculatorApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Financial Calculator',
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
-      home: const AppShell(),
+    final ds = DisplaySettings.instance;
+    return ListenableBuilder(
+      listenable: ds,
+      builder: (context, _) => MaterialApp(
+        title: 'Financial Intelligence',
+        debugShowCheckedModeBanner: false,
+        theme: buildAppTheme(
+          highContrast: ds.highContrast,
+          preset: ds.preset,
+          customAccent: ds.customAccent,
+        ),
+        builder: (context, child) {
+          final mq = MediaQuery.of(context);
+          return MediaQuery(
+            data: mq.copyWith(textScaler: TextScaler.linear(ds.textScale)),
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
+        home: const AppShell(),
+      ),
     );
   }
 }
@@ -35,7 +55,9 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   late final List<StudioTool> _allTools;
-  StudioDomain _selectedDomain = StudioDomain.factors;
+  StudioDomain _selectedDomain = StudioDomain.home;
+  /// 0 = hidden, 1 = icons only, 2 = icons + text
+  int _railMode = 2;
   final Map<StudioDomain, String> _activeToolByDomain = {
     StudioDomain.home: 'launcher',
     StudioDomain.factors: 'factor-lab',
@@ -49,6 +71,9 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     _allTools = buildStudioTools();
     WorkspaceContext.instance.ensureLoaded();
+    DisplaySettings.instance.load();
+    RetirementPlanStore.instance.ensureLoaded();
+    AutoImportService.instance.loadAndMaybeRun();
     WorkspaceContext.instance.addListener(_onWorkspaceNav);
   }
 
@@ -87,72 +112,107 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 760;
-    final domainIdx = studioDomains.indexWhere((d) => d.domain == _selectedDomain);
+    final domainIdx = studioDomains.indexWhere(
+      (d) => d.domain == _selectedDomain,
+    );
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        title: const Row(
-          children: [
-            Icon(Icons.analytics_outlined, color: AppColors.accent),
-            SizedBox(width: 10),
-            Text(
-              'Financial Calculator',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-        actions: [
-          if (kDebugMode)
-            ListenableBuilder(
-              listenable: DiagnosticsLog.instance,
-              builder: (context, _) {
-                final hasErr = DiagnosticsLog.instance.hasErrors;
-                return IconButton(
-                  tooltip: 'Debug Diagnostics (${DiagnosticsLog.instance.entries.length})',
-                  onPressed: () => _showDiagnosticsDialog(context),
-                  icon: Badge(
-                    isLabelVisible: hasErr,
-                    backgroundColor: AppColors.negative,
-                    child: Icon(
-                      Icons.bug_report_outlined,
-                      color: hasErr ? AppColors.negative : AppColors.textSecondary,
-                    ),
-                  ),
-                );
-              },
-            ),
-        ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.border),
-        ),
-      ),
       body: isWide
           ? Row(
               children: [
-                NavigationRail(
-                  backgroundColor: AppColors.surface,
-                  selectedIndex: domainIdx,
-                  onDestinationSelected: (idx) {
-                    setState(() => _selectedDomain = studioDomains[idx].domain);
-                  },
-                  labelType: NavigationRailLabelType.all,
-                  destinations: studioDomains
-                      .map(
-                        (d) => NavigationRailDestination(
-                          icon: Icon(d.icon),
-                          selectedIcon: Icon(d.selectedIcon, color: AppColors.accent),
-                          label: Text(d.label),
+                if (_railMode > 0) ...[
+                  NavigationRail(
+                    backgroundColor: AppColors.surface,
+                    selectedIndex: domainIdx,
+                    minWidth: _railMode == 1 ? 48 : 64,
+                    onDestinationSelected: (idx) {
+                      setState(
+                        () => _selectedDomain = studioDomains[idx].domain,
+                      );
+                    },
+                    labelType: _railMode == 1
+                        ? NavigationRailLabelType.none
+                        : NavigationRailLabelType.all,
+                    trailing: Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: _railMode == 2
+                                    ? 'Switch to icons only'
+                                    : 'Hide navigation rail',
+                                onPressed: () => setState(
+                                  () => _railMode = _railMode == 2 ? 1 : 0,
+                                ),
+                                icon: Icon(
+                                  _railMode == 2
+                                      ? Icons.keyboard_double_arrow_left
+                                      : Icons.visibility_off_outlined,
+                                  size: 18,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              ListenableBuilder(
+                                listenable: Listenable.merge([
+                                  DisplaySettings.instance,
+                                  DiagnosticsLog.instance,
+                                ]),
+                                builder: (context, _) {
+                                  final hasErr = kDebugMode &&
+                                      DiagnosticsLog.instance.hasErrors;
+                                  return IconButton(
+                                    tooltip: 'Settings & Color Pattern Builder',
+                                    onPressed: () =>
+                                        _showDisplaySettingsDialog(context),
+                                    icon: Badge(
+                                      isLabelVisible: hasErr,
+                                      backgroundColor: AppColors.negative,
+                                      child: Icon(
+                                        Icons.settings_outlined,
+                                        size: 20,
+                                        color: hasErr
+                                            ? AppColors.negative
+                                            : AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
                         ),
-                      )
-                      .toList(),
-                ),
-                const VerticalDivider(width: 1, color: AppColors.border),
+                      ),
+                    ),
+                    destinations: studioDomains
+                        .map(
+                          (d) => NavigationRailDestination(
+                            icon: Icon(d.icon, size: 19),
+                            selectedIcon: Icon(
+                              d.selectedIcon,
+                              size: 19,
+                              color: AppColors.accent,
+                            ),
+                            label: Text(
+                              d.label,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const VerticalDivider(width: 1, color: AppColors.border),
+                ],
                 Expanded(child: _buildDomainContent(context)),
               ],
             )
-          : _buildDomainContent(context),
+          : SafeArea(child: _buildDomainContent(context)),
       bottomNavigationBar: isWide
           ? null
           : NavigationBar(
@@ -175,8 +235,9 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _buildDomainContent(BuildContext context) {
-    final domainTools =
-        _allTools.where((t) => t.domain == _selectedDomain).toList();
+    final domainTools = _allTools
+        .where((t) => t.domain == _selectedDomain)
+        .toList();
     final activeId = _activeToolByDomain[_selectedDomain];
 
     if (_selectedDomain == StudioDomain.home) {
@@ -192,8 +253,11 @@ class _AppShellState extends State<AppShell> {
               onStartWorkflow: _startWorkflow,
             )
           : domainTools
-              .firstWhere((t) => t.id == currentId, orElse: () => domainTools.first)
-              .builder(context);
+                .firstWhere(
+                  (t) => t.id == currentId,
+                  orElse: () => domainTools.first,
+                )
+                .builder(context);
 
       return Column(
         children: [
@@ -213,10 +277,33 @@ class _AppShellState extends State<AppShell> {
 
     return Column(
       children: [
-        _buildToolStrip(tabs, activeTool.id, (id) {
-          setState(() => _activeToolByDomain[_selectedDomain] = id);
-        }),
-        WorkspaceAssumptionsBar(onOpenToolId: _openToolById),
+        _buildToolStrip(
+          tabs,
+          activeTool.id,
+          (id) {
+            setState(() => _activeToolByDomain[_selectedDomain] = id);
+          },
+          trailing: ValueListenableBuilder<void Function(BuildContext)?>(
+            valueListenable: StudioScaffold.activeActionsTrigger,
+            builder: (btnCtx, trigger, _) => trigger == null
+                ? const SizedBox.shrink()
+                : IconButton(
+                    tooltip: 'Studio actions',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 28,
+                      minHeight: 28,
+                    ),
+                    icon: const Icon(
+                      Icons.more_vert,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
+                    onPressed: () => trigger(btnCtx),
+                  ),
+          ),
+        ),
         Expanded(child: activeTool.builder(context)),
       ],
     );
@@ -225,30 +312,62 @@ class _AppShellState extends State<AppShell> {
   Widget _buildToolStrip(
     List<({String id, String label})> tabs,
     String selectedId,
-    ValueChanged<String> onSelect,
-  ) {
+    ValueChanged<String> onSelect, {
+    Widget? trailing,
+  }) {
+    final tabChips = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          if (_railMode == 0) ...[
+            IconButton(
+              tooltip: 'Show navigation rail',
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              onPressed: () => setState(() => _railMode = 2),
+              icon: const Icon(
+                Icons.menu,
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          for (int i = 0; i < tabs.length; i++) ...[
+            if (i > 0) const SizedBox(width: 5),
+            ChoiceChip(
+              visualDensity: VisualDensity.compact,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              label: Text(
+                tabs[i].label,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+              ),
+              selected: tabs[i].id == selectedId,
+              onSelected: (_) => onSelect(tabs[i].id),
+            ),
+          ],
+        ],
+      ),
+    );
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (int i = 0; i < tabs.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              ChoiceChip(
-                label: Text(tabs[i].label),
-                selected: tabs[i].id == selectedId,
-                onSelected: (_) => onSelect(tabs[i].id),
-              ),
-            ],
-          ],
-        ),
-      ),
+      child: trailing == null
+          ? tabChips
+          : Row(
+              children: [
+                Expanded(child: tabChips),
+                const SizedBox(width: 8),
+                trailing,
+              ],
+            ),
     );
   }
 
@@ -264,14 +383,19 @@ class _AppShellState extends State<AppShell> {
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Debug Log (${entries.length}) · ${kIsWeb ? 'Web' : 'Desktop'}'),
+                Text(
+                  'Debug Log (${entries.length}) · ${kIsWeb ? 'Web' : 'Desktop'}',
+                ),
                 Wrap(
                   spacing: 6,
                   children: [
                     TextButton(
                       onPressed: () {
                         final text = entries
-                            .map((e) => '[${e.timestamp.toIso8601String()}] [${e.source}] ${e.message}')
+                            .map(
+                              (e) =>
+                                  '[${e.timestamp.toIso8601String()}] [${e.source}] ${e.message}',
+                            )
                             .join('\n');
                         Clipboard.setData(ClipboardData(text: text));
                       },
@@ -305,7 +429,9 @@ class _AppShellState extends State<AppShell> {
                             '[${e.source}] ${e.message}',
                             style: TextStyle(
                               fontSize: 12,
-                              color: e.isError ? AppColors.negative : AppColors.textSecondary,
+                              color: e.isError
+                                  ? AppColors.negative
+                                  : AppColors.textSecondary,
                             ),
                           ),
                         );
@@ -320,6 +446,463 @@ class _AppShellState extends State<AppShell> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  void _showDisplaySettingsDialog(BuildContext context) {
+    final ds = DisplaySettings.instance;
+    const accentSwatches = [
+      // Subtle Reds / Warm
+      Color(0xFFC0505A), // Muted Crimson
+      Color(0xFFA85560), // Slate Red
+      Color(0xFF9F4A5B), // Burgundy
+      Color(0xFFB86B77), // Dusty Rose
+      Color(0xFFC86D51), // Terracotta
+      Color(0xFFD97757), // Warm Coral
+      // Neutrals / Gold / Amber
+      Color(0xFFF59E0B), // Amber
+      Color(0xFFD4A373), // Muted Gold
+      // Blues / Greens / Purples
+      Color(0xFF38BDF8), // Sky
+      Color(0xFF4F9CF9), // Koyfin Blue
+      Color(0xFF7C8CFF), // Linear Indigo
+      Color(0xFF2DD4BF), // Teal
+      Color(0xFF34D399), // Emerald
+      Color(0xFF84A98C), // Sage Green
+      Color(0xFFA855F7), // Violet
+      Color(0xFF94A3B8), // Steel
+    ];
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => ListenableBuilder(
+        listenable: Listenable.merge([
+          ds,
+          DiagnosticsLog.instance,
+          AutoImportService.instance,
+        ]),
+        builder: (ctx, _) {
+          final pct = (ds.textScale * 100).round();
+          final currentPreset = ds.preset;
+          final currentAccent = ds.effectiveAccent;
+          final hasErr = kDebugMode && DiagnosticsLog.instance.hasErrors;
+          return AlertDialog(
+            backgroundColor: currentPreset.surface,
+            title: Row(
+              children: [
+                Icon(Icons.settings_outlined, color: currentAccent, size: 20),
+                const SizedBox(width: 8),
+                const Text('Settings & Color Pattern Builder',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              ],
+            ),
+            content: SizedBox(
+              width: 460,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Color Pattern',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final p in AppThemePreset.all)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => ds.setPreset(p.id),
+                            child: Container(
+                              width: 142,
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: p.bg,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: currentPreset.id == p.id
+                                      ? p.accent
+                                      : p.border,
+                                  width: currentPreset.id == p.id ? 1.5 : 1,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      _colorDot(p.surface, 10),
+                                      const SizedBox(width: 4),
+                                      _colorDot(p.accent, 10),
+                                      const SizedBox(width: 4),
+                                      _colorDot(p.positive, 10),
+                                      const Spacer(),
+                                      if (currentPreset.id == p.id)
+                                        Icon(Icons.check_circle,
+                                            size: 13, color: p.accent),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    p.name,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    p.description,
+                                    style: const TextStyle(
+                                      fontSize: 9.5,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Custom Accent',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        if (ds.customAccent != null)
+                          TextButton(
+                            onPressed: () => ds.setCustomAccent(null),
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                            ),
+                            child: const Text('Reset to preset',
+                                style: TextStyle(fontSize: 11)),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final c in accentSwatches)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => ds.setCustomAccent(c),
+                            child: Container(
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                color: c,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: currentAccent.toARGB32() == c.toARGB32()
+                                      ? Colors.white
+                                      : Colors.transparent,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const Divider(height: 24, color: AppColors.border),
+                    const Text(
+                      'Display & Readability',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Day Default (100%)'),
+                          selected: !ds.highContrast &&
+                              (ds.textScale - 1.0).abs() < 0.01,
+                          onSelected: (_) => ds.resetToDayDefault(),
+                        ),
+                        ChoiceChip(
+                          avatar: const Icon(Icons.nightlight_round, size: 15),
+                          label: const Text('Night Comfort (125%)'),
+                          selected: ds.isNightComfort,
+                          onSelected: (_) => ds.applyNightComfort(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Text Size',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          '$pct%',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: currentAccent,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: ds.textScale,
+                      min: 0.90,
+                      max: 1.50,
+                      divisions: 12,
+                      label: '$pct%',
+                      onChanged: (v) => ds.setTextScale(v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'High-Contrast Text & Borders',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Brightens secondary labels and card outlines for dark rooms.',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                      value: ds.highContrast,
+                      onChanged: (v) => ds.setHighContrast(v),
+                    ),
+                    const Divider(height: 20, color: AppColors.border),
+                    const Text(
+                      'Workspace Assumptions',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: WorkspaceAssumptionsBar(
+                        onOpenToolId: (id) {
+                          Navigator.of(ctx).pop();
+                          _openToolById(id);
+                        },
+                      ),
+                    ),
+                    const Divider(height: 20, color: AppColors.border),
+                    const Text(
+                      'Dashboard Grid Resolution',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Columns',
+                            style: TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        Text('${ds.gridColumns}',
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: currentAccent)),
+                      ],
+                    ),
+                    Slider(
+                      value: ds.gridColumns.toDouble(),
+                      min: 6,
+                      max: 48,
+                      divisions: 14,
+                      label: '${ds.gridColumns}',
+                      onChanged: (v) => ds.setGridColumns(v.round()),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Row Height',
+                            style: TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        Text('${ds.gridRowHeight.round()} px',
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: currentAccent)),
+                      ],
+                    ),
+                    Slider(
+                      value: ds.gridRowHeight,
+                      min: 16,
+                      max: 64,
+                      divisions: 12,
+                      label: '${ds.gridRowHeight.round()} px',
+                      onChanged: (v) => ds.setGridRowHeight(v),
+                    ),
+                    const Divider(height: 20, color: AppColors.border),
+                    const Text(
+                      'Data & Auto-Import',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        'Auto-import ticker & Fed data on startup',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: const Text(
+                        'Fast-skips recently synced data and runs in the background.',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                      value: AutoImportService.instance.enabled,
+                      onChanged: (v) =>
+                          AutoImportService.instance.setEnabled(v),
+                    ),
+                    Builder(
+                      builder: (_) {
+                        final svc = AutoImportService.instance;
+                        final lastAt = svc.lastUpdatedAt;
+                        final tsLabel = lastAt == null
+                            ? 'Never synced'
+                            : 'Last updated: ${lastAt.replaceFirst('T', ' ').split('.').first} UTC';
+                        final statusLine = svc.progress != null && svc.isSyncing
+                            ? 'Syncing ${svc.progress!.yahooDone}/${svc.progress!.yahooTotal} (${svc.progress!.skipped} skipped)'
+                            : (svc.lastStatus.isNotEmpty
+                                ? svc.lastStatus
+                                : tsLabel);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              statusLine,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: svc.lastError != null
+                                    ? AppColors.negative
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                            if (svc.lastStatus.isNotEmpty)
+                              Text(
+                                tsLabel,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                OutlinedButton.icon(
+                                  icon: Icon(
+                                    svc.isSyncing
+                                        ? Icons.stop_circle_outlined
+                                        : Icons.sync,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    svc.isSyncing ? 'Stop Sync' : 'Refresh Now',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  onPressed: svc.isSyncing
+                                      ? svc.cancel
+                                      : () => svc.runNow(skipRecent: false),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    if (kDebugMode) ...[
+                      const Divider(height: 20, color: AppColors.border),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Badge(
+                          isLabelVisible: hasErr,
+                          backgroundColor: AppColors.negative,
+                          child: Icon(
+                            Icons.bug_report_outlined,
+                            color: hasErr
+                                ? AppColors.negative
+                                : AppColors.textSecondary,
+                          ),
+                        ),
+                        title: Text(
+                          'Debug Diagnostics (${DiagnosticsLog.instance.entries.length})',
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: const Text(
+                          'Inspect runtime logs and errors.',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        trailing: const Icon(Icons.chevron_right, size: 18),
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          _showDiagnosticsDialog(context);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Done'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _colorDot(Color color, double size) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white24, width: 0.75),
       ),
     );
   }

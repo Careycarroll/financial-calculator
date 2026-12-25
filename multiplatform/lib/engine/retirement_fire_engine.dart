@@ -451,3 +451,139 @@ DrawdownComparisonResult computeDrawdownEngine({
     swrMatrix: swrMatrix,
   );
 }
+
+class LifetimeTrajectoryResult {
+  final List<String> ages;
+  final List<double> p10Curve;
+  final List<double> p50Curve;
+  final List<double> p90Curve;
+  final List<double> guardrailP50Curve;
+  final int retirementIndex;
+  final double peakWealthP50;
+  final int peakAge;
+  final double endingWealthP50;
+  final double endingGuardrailP50;
+
+  const LifetimeTrajectoryResult({
+    required this.ages,
+    required this.p10Curve,
+    required this.p50Curve,
+    required this.p90Curve,
+    required this.guardrailP50Curve,
+    required this.retirementIndex,
+    required this.peakWealthP50,
+    required this.peakAge,
+    required this.endingWealthP50,
+    required this.endingGuardrailP50,
+  });
+}
+
+/// Simulates the full lifetime arc: accumulation up to [retirementAge]
+/// followed by annual drawdown through [lifeExpectancy] in real dollars.
+LifetimeTrajectoryResult computeLifetimeTrajectory({
+  required int currentAge,
+  required int retirementAge,
+  required int lifeExpectancy,
+  required double currentSavings,
+  required double monthlyContribution,
+  required double annualExpenses,
+  required double expectedNominalReturnPct,
+  required double inflationPct,
+  required double socialSecurityAnnual,
+  required int ssStartAge,
+  required double guardrailBandPct,
+  double annualVolPct = 13.0,
+  bool fatTails = false,
+  double healthcareShockAnnual = 0.0,
+  int healthcareStartOffsetYears = 20,
+  int simulations = 600,
+}) {
+  final totalYears = math.max(2, lifeExpectancy - currentAge);
+  final retIdx = (retirementAge - currentAge).clamp(1, totalYears - 1);
+  final realReturn =
+      ((1.0 + expectedNominalReturnPct / 100.0) / (1.0 + inflationPct / 100.0)) -
+          1.0;
+  final vol = (annualVolPct / 100.0).clamp(0.01, 0.45);
+  final annualSav = monthlyContribution * 12.0;
+
+  final rng = math.Random(77);
+  final baseByYr = List.generate(totalYears + 1, (_) => <double>[]);
+  final guardByYr = List.generate(totalYears + 1, (_) => <double>[]);
+
+  for (int s = 0; s < simulations; s++) {
+    double bBal = currentSavings;
+    double gBal = currentSavings;
+    double gWd = annualExpenses;
+    double? initGuardRate;
+
+    for (int y = 0; y <= totalYears; y++) {
+      baseByYr[y].add(bBal);
+      guardByYr[y].add(gBal);
+      if (y == totalYears) break;
+
+      final simR = _sampleAnnualReturn(rng, realReturn, vol, fatTails);
+      final ageNext = currentAge + y + 1;
+
+      if (y < retIdx) {
+        bBal = math.max(0.0, bBal * (1.0 + simR) + annualSav);
+        gBal = bBal;
+      } else {
+        initGuardRate ??= gBal > 0 ? annualExpenses / gBal : 0.04;
+        final ss = ageNext >= ssStartAge ? socialSecurityAnnual : 0.0;
+        final yrsInRet = y + 1 - retIdx;
+        final hc =
+            yrsInRet >= healthcareStartOffsetYears ? healthcareShockAnnual : 0.0;
+
+        final netBase = math.max(0.0, annualExpenses + hc - ss);
+        bBal = math.max(0.0, (bBal - netBase) * (1.0 + simR));
+
+        if (gBal > 0) {
+          final curRate = gWd / gBal;
+          if (curRate > initGuardRate * (1.0 + guardrailBandPct / 100.0)) {
+            gWd *= 0.90;
+          } else if (curRate < initGuardRate * (1.0 - guardrailBandPct / 100.0)) {
+            gWd *= 1.10;
+          }
+          final netG = math.max(0.0, gWd + hc - ss);
+          gBal = math.max(0.0, (gBal - netG) * (1.0 + simR));
+        }
+      }
+    }
+  }
+
+  final ages = <String>[];
+  final p10 = <double>[];
+  final p50 = <double>[];
+  final p90 = <double>[];
+  final gP50 = <double>[];
+  double peakVal = -1;
+  int peakAge = currentAge;
+
+  for (int y = 0; y <= totalYears; y++) {
+    final sb = List<double>.from(baseByYr[y])..sort();
+    final sg = List<double>.from(guardByYr[y])..sort();
+    final med = _percentile(sb, 0.50);
+    ages.add('Age ${currentAge + y}');
+    p10.add(_percentile(sb, 0.10));
+    p50.add(med);
+    p90.add(_percentile(sb, 0.90));
+    gP50.add(_percentile(sg, 0.50));
+    if (med > peakVal) {
+      peakVal = med;
+      peakAge = currentAge + y;
+    }
+  }
+
+  return LifetimeTrajectoryResult(
+    ages: ages,
+    p10Curve: p10,
+    p50Curve: p50,
+    p90Curve: p90,
+    guardrailP50Curve: gP50,
+    retirementIndex: retIdx,
+    peakWealthP50: peakVal,
+    peakAge: peakAge,
+    endingWealthP50: p50.last,
+    endingGuardrailP50: gP50.last,
+  );
+}

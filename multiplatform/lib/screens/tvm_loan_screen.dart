@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/tvm_loan_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
@@ -21,8 +22,9 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
   int _tvmYears = 15;
 
   // NPV/IRR
-  final TextEditingController _cfController =
-      TextEditingController(text: '-100000, 22000, 28000, 35000, 40000, 45000');
+  final TextEditingController _cfController = TextEditingController(
+    text: '-100000, 22000, 28000, 35000, 40000, 45000',
+  );
   double _waccPct = 10.0;
 
   // Loan & Refi
@@ -68,7 +70,8 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
 
     return StudioScaffold(
       title: 'TVM, Cash Flow & Loan Studio',
-      subtitle: 'Present Value · NPV / IRR / Payback · Amortization & Refinance',
+      subtitle:
+          'Present Value · NPV / IRR / Payback · Amortization & Refinance',
       headerActions: [
         SegmentedButton<int>(
           segments: const [
@@ -83,25 +86,29 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
       sidebar: _buildSidebar(),
       sections: [
         if (_tab == 0) ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'Total Present Value',
-              value: '\$${tvm.presentValue.toStringAsFixed(0)}',
-              subtitle: 'Required today at ${_tvmRatePct.toStringAsFixed(1)}%',
-              valueColor: AppColors.positive,
-            ),
-            ScorecardMetric(
-              title: 'PV of Lump Sum',
-              value: '\$${tvm.pvOfLumpSum.toStringAsFixed(0)}',
-              subtitle: 'Future target \$${_fvTarget.toStringAsFixed(0)}',
-              valueColor: AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'PV of Annuity',
-              value: '\$${tvm.pvOfAnnuity.toStringAsFixed(0)}',
-              subtitle: '\$${_annualPmt.toStringAsFixed(0)}/yr for $_tvmYears yrs',
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'Total Present Value',
+                value: '\$${tvm.presentValue.toStringAsFixed(0)}',
+                subtitle:
+                    'Required today at ${_tvmRatePct.toStringAsFixed(1)}%',
+                valueColor: AppColors.positive,
+              ),
+              ScorecardMetric(
+                title: 'PV of Lump Sum',
+                value: '\$${tvm.pvOfLumpSum.toStringAsFixed(0)}',
+                subtitle: 'Future target \$${_fvTarget.toStringAsFixed(0)}',
+                valueColor: AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'PV of Annuity',
+                value: '\$${tvm.pvOfAnnuity.toStringAsFixed(0)}',
+                subtitle:
+                    '\$${_annualPmt.toStringAsFixed(0)}/yr for $_tvmYears yrs',
+              ),
+            ],
+          ),
           ChartCard(
             title: 'Present Value Balance Drawdown Curve',
             child: MultiSeriesLineChart(
@@ -118,27 +125,33 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
             ),
           ),
         ] else if (_tab == 1) ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'Net Present Value (NPV)',
-              value: '\$${npvRes.npv.toStringAsFixed(0)}',
-              subtitle: 'At ${_waccPct.toStringAsFixed(1)}% hurdle rate',
-              valueColor: npvRes.npv >= 0 ? AppColors.positive : AppColors.negative,
-            ),
-            ScorecardMetric(
-              title: 'Internal Rate of Return',
-              value: npvRes.irrPct == null ? 'N/A' : '${npvRes.irrPct!.toStringAsFixed(2)}%',
-              subtitle: 'MIRR: ${npvRes.mirrPct.toStringAsFixed(2)}%',
-              valueColor: AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'Profitability Index',
-              value: '${npvRes.profitabilityIndex.toStringAsFixed(2)}x',
-              subtitle: npvRes.paybackYears == null
-                  ? 'No payback in window'
-                  : 'Payback: ${npvRes.paybackYears!.toStringAsFixed(1)} yrs',
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'Net Present Value (NPV)',
+                value: '\$${npvRes.npv.toStringAsFixed(0)}',
+                subtitle: 'At ${_waccPct.toStringAsFixed(1)}% hurdle rate',
+                valueColor: npvRes.npv >= 0
+                    ? AppColors.positive
+                    : AppColors.negative,
+              ),
+              ScorecardMetric(
+                title: 'Internal Rate of Return',
+                value: npvRes.irrPct == null
+                    ? 'N/A'
+                    : '${npvRes.irrPct!.toStringAsFixed(2)}%',
+                subtitle: 'MIRR: ${npvRes.mirrPct.toStringAsFixed(2)}%',
+                valueColor: AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'Profitability Index',
+                value: '${npvRes.profitabilityIndex.toStringAsFixed(2)}x',
+                subtitle: npvRes.paybackYears == null
+                    ? 'No payback in window'
+                    : 'Payback: ${npvRes.paybackYears!.toStringAsFixed(1)} yrs',
+              ),
+            ],
+          ),
           ChartCard(
             title: 'NPV Sensitivity Profile (Discount Rate 0% → 24%)',
             child: MultiSeriesLineChart(
@@ -155,33 +168,42 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
             ),
           ),
         ] else ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'Monthly P&I Payment',
-              value: '\$${loan.monthlyPayment.toStringAsFixed(0)}',
-              subtitle: '+\$${_extraMonthly.toStringAsFixed(0)}/mo extra principal',
-              valueColor: AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'Interest Saved',
-              value: '\$${(loan.interestSaved / 1000).toStringAsFixed(1)}k',
-              subtitle: '${loan.standardMonths - loan.acceleratedMonths} months shaved',
-              valueColor: AppColors.positive,
-            ),
-            ScorecardMetric(
-              title: 'Total Interest (Std vs Acc)',
-              value: '\$${(loan.totalInterestAccelerated / 1000).toStringAsFixed(1)}k',
-              subtitle: 'Standard: \$${(loan.totalInterestStandard / 1000).toStringAsFixed(1)}k',
-            ),
-            ScorecardMetric(
-              title: 'Refi Break-Even',
-              value: loan.refiBreakEvenMonths == null
-                  ? 'No Savings'
-                  : '${loan.refiBreakEvenMonths!.toStringAsFixed(0)} mos',
-              subtitle: 'New P&I: \$${loan.refiMonthlyPayment.toStringAsFixed(0)}/mo',
-              valueColor: loan.refiMonthlySavings > 0 ? AppColors.positive : AppColors.warning,
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'Monthly P&I Payment',
+                value: '\$${loan.monthlyPayment.toStringAsFixed(0)}',
+                subtitle:
+                    '+\$${_extraMonthly.toStringAsFixed(0)}/mo extra principal',
+                valueColor: AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'Interest Saved',
+                value: '\$${(loan.interestSaved / 1000).toStringAsFixed(1)}k',
+                subtitle:
+                    '${loan.standardMonths - loan.acceleratedMonths} months shaved',
+                valueColor: AppColors.positive,
+              ),
+              ScorecardMetric(
+                title: 'Total Interest (Std vs Acc)',
+                value:
+                    '\$${(loan.totalInterestAccelerated / 1000).toStringAsFixed(1)}k',
+                subtitle:
+                    'Standard: \$${(loan.totalInterestStandard / 1000).toStringAsFixed(1)}k',
+              ),
+              ScorecardMetric(
+                title: 'Refi Break-Even',
+                value: loan.refiBreakEvenMonths == null
+                    ? 'No Savings'
+                    : '${loan.refiBreakEvenMonths!.toStringAsFixed(0)} mos',
+                subtitle:
+                    'New P&I: \$${loan.refiMonthlyPayment.toStringAsFixed(0)}/mo',
+                valueColor: loan.refiMonthlySavings > 0
+                    ? AppColors.positive
+                    : AppColors.warning,
+              ),
+            ],
+          ),
           ChartCard(
             title: 'Principal Balance Paydown: Standard vs. Accelerated',
             child: MultiSeriesLineChart(
@@ -213,12 +235,16 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
             ],
             rows: loan.schedule
                 .take(15)
-                .map((r) => DataRow(cells: [
+                .map(
+                  (r) => DataRow(
+                    cells: [
                       DataCell(Text('${r.year}')),
                       DataCell(Text('\$${r.principalPaid.toStringAsFixed(0)}')),
                       DataCell(Text('\$${r.interestPaid.toStringAsFixed(0)}')),
                       DataCell(Text('\$${r.endingBalance.toStringAsFixed(0)}')),
-                    ]))
+                    ],
+                  ),
+                )
                 .toList(),
           ),
         ],
@@ -282,8 +308,14 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
                 }),
               )
             else if (_tab == 1) ...[
-              const Text('Cash Flows (Yr 0, Yr 1, ...)',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+              const Text(
+                'Cash Flows (Yr 0, Yr 1, ...)',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
               const SizedBox(height: 6),
               TextField(
                 controller: _cfController,

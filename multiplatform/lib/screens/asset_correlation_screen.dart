@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/factor_engine.dart';
 import '../engine/screener_engine.dart';
 import '../services/ticker_universe_store.dart';
@@ -8,7 +9,9 @@ import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/template_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class AssetCorrelationScreen extends StatefulWidget {
   const AssetCorrelationScreen({super.key});
@@ -93,7 +96,9 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -103,8 +108,10 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -157,31 +164,46 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
           ? 'Select at least 2 active tickers'
           : '${corrRes.tickers.length} assets · ${corrRes.sampleMonths}/${corrRes.fullSampleMonths}M (${_regime.label}) · ENB: ${corrRes.effectiveBets.toStringAsFixed(1)}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'asset_correlation',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'asset_correlation',
+            inputs: {'tickers': _ws.activeTickers},
+          ),
+          onImportEnvelope: (env) {
+            final raw = env.inputs['tickers'];
+            if (raw is List) {
+              _ws.setActiveTickers(
+                raw.map((e) => e.toString().toUpperCase()).toList(),
+              );
+            }
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: corrRes == null
               ? null
               : () => ExportPayload(
-                    baseFileName: 'asset_correlation_matrix',
-                    pngBoundaryKey: _pageCaptureKey,
-                    csvHeaders: ['Ticker', ...corrRes!.tickers],
-                    csvRows: [
-                      for (int i = 0; i < corrRes.tickers.length; i++)
-                        [
-                          corrRes.tickers[i],
-                          for (int j = 0; j < corrRes.tickers.length; j++)
-                            corrRes.corrMatrix[i][j].toStringAsFixed(3),
-                        ],
-                    ],
-                    jsonPayload: {
-                      'tickers': corrRes.tickers,
-                      'regime': _regime.name,
-                      'sampleMonths': corrRes.sampleMonths,
-                      'effectiveBets': corrRes.effectiveBets,
-                      'avgPairwiseCorr': corrRes.avgPairwiseCorr,
-                      'correlationMatrix': corrRes.corrMatrix,
-                    },
-                  ),
+                  baseFileName: 'asset_correlation_matrix',
+                  pngBoundaryKey: _pageCaptureKey,
+                  csvHeaders: ['Ticker', ...corrRes!.tickers],
+                  csvRows: [
+                    for (int i = 0; i < corrRes.tickers.length; i++)
+                      [
+                        corrRes.tickers[i],
+                        for (int j = 0; j < corrRes.tickers.length; j++)
+                          corrRes.corrMatrix[i][j].toStringAsFixed(3),
+                      ],
+                  ],
+                  jsonPayload: {
+                    'tickers': corrRes.tickers,
+                    'regime': _regime.name,
+                    'sampleMonths': corrRes.sampleMonths,
+                    'effectiveBets': corrRes.effectiveBets,
+                    'avgPairwiseCorr': corrRes.avgPairwiseCorr,
+                    'correlationMatrix': corrRes.corrMatrix,
+                  },
+                ),
         ),
       ],
       sidebar: _buildSidebar(allFunds),
@@ -190,7 +212,10 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(corrErr, style: const TextStyle(color: AppColors.negative)),
+              child: Text(
+                corrErr,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           )
         else if (corrRes != null) ...[
@@ -198,8 +223,7 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
           ChartCard(
             title:
                 'Pairwise Asset Correlation Heatmap (${corrRes.sampleMonths}M · ${_regime.label})',
-            infoText:
-                'Values range from -1.0 (inverse movement) to +1.0 (lockstep). Toggle Regime to inspect how correlations tighten in down/stress months, and enable Similarity Clustering to group co-moving assets together.',
+            infoText: 'Values range from -1.0 (inverse movement) to +1.0 (lockstep). Toggle Regime to inspect how correlations tighten in down/stress months, and enable Similarity Clustering to group co-moving assets together.',
             child: CorrelationHeatmapGrid(
               labels: corrRes.tickers,
               matrix: corrRes.corrMatrix,
@@ -208,8 +232,7 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
           if (corrRes.rollingDates.length >= 2)
             ChartCard(
               title: 'Rolling ${_rollingWindow}M Correlation Drift',
-              infoText:
-                  'Tracks how the basket average correlation and its best/worst pairs evolved over time. Spikes indicate macro regimes where diversification compressed.',
+              infoText: 'Tracks how the basket average correlation and its best/worst pairs evolved over time. Spikes indicate macro regimes where diversification compressed.',
               child: MultiSeriesLineChart(
                 unitSuffix: '',
                 series: [
@@ -219,7 +242,8 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
                     dates: corrRes.rollingDates,
                     values: corrRes.rollingAvgCorr,
                   ),
-                  if (corrRes.rollingBestPairCorr.length == corrRes.rollingDates.length &&
+                  if (corrRes.rollingBestPairCorr.length ==
+                          corrRes.rollingDates.length &&
                       corrRes.bestPairLabel != null)
                     OverlayLineSeries(
                       label: 'Best (${corrRes.bestPairLabel})',
@@ -227,7 +251,8 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
                       dates: corrRes.rollingDates,
                       values: corrRes.rollingBestPairCorr,
                     ),
-                  if (corrRes.rollingWorstPairCorr.length == corrRes.rollingDates.length &&
+                  if (corrRes.rollingWorstPairCorr.length ==
+                          corrRes.rollingDates.length &&
                       corrRes.worstPairLabel != null)
                     OverlayLineSeries(
                       label: 'Highest (${corrRes.worstPairLabel})',
@@ -280,13 +305,18 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
           children: [
             Row(
               children: [
-                const Text('Market Regime',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                const Text(
+                  'Market Regime',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
                 const SizedBox(width: 5),
                 const InfoBubbleIcon(
                   title: 'Regime Correlation',
-                  message:
-                      'All Months measures full-sample correlation. Down/Stress regimes filter for months when the benchmark declined or fell into its worst 25%, revealing whether diversifiers hold up in selloffs.',
+                  message: 'All Months measures full-sample correlation. Down/Stress regimes filter for months when the benchmark declined or fell into its worst 25%, revealing whether diversifiers hold up in selloffs.',
                   size: 13,
                 ),
               ],
@@ -298,7 +328,10 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: CorrelationRegime.values
                   .map((r) => DropdownMenuItem(value: r, child: Text(r.label)))
@@ -311,14 +344,26 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Cluster by Similarity',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+              title: const Text(
+                'Cluster by Similarity',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
               value: _clusterOrder,
               onChanged: (v) => setState(() => _clusterOrder = v),
             ),
             const SizedBox(height: 6),
-            const Text('Rolling Correlation Window',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+            const Text(
+              'Rolling Correlation Window',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -344,7 +389,9 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
                   )
                   .toList(),
               onSelectTicker: _ws.setFocusTicker,
-              onRemoveTicker: _ws.activeTickers.length > 2 ? _ws.removeActiveTicker : null,
+              onRemoveTicker: _ws.activeTickers.length > 2
+                  ? _ws.removeActiveTicker
+                  : null,
               onSelectAll: () {
                 _ws.setActiveTickers(
                   allFunds.map((f) => f.ticker).toList(),
@@ -374,21 +421,22 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
       metrics: [
         ScorecardMetric(
           title: 'Effective Bets (ENB)',
-          value: '${res.effectiveBets.toStringAsFixed(1)} / ${res.tickers.length}',
+          value:
+              '${res.effectiveBets.toStringAsFixed(1)} / ${res.tickers.length}',
           subtitle: 'Eigenvalue-entropy independence',
           valueColor: res.effectiveBets >= res.tickers.length * 0.65
               ? AppColors.positive
               : AppColors.accent,
-          infoText:
-              'Effective Number of Bets (ENB) uses correlation matrix eigenvalue entropy to measure how many truly independent risk drivers exist in your basket.',
+          infoText: 'Effective Number of Bets (ENB) uses correlation matrix eigenvalue entropy to measure how many truly independent risk drivers exist in your basket.',
         ),
         ScorecardMetric(
           title: 'Average Pairwise Corr',
           value: res.avgPairwiseCorr.toStringAsFixed(2),
           subtitle: '${res.sampleMonths}M (${_regime.label})',
-          valueColor: res.avgPairwiseCorr < 0.4 ? AppColors.positive : AppColors.accent,
-          infoText:
-              'Lower average pairwise correlation (< 0.40) means stronger portfolio-level diversification.',
+          valueColor: res.avgPairwiseCorr < 0.4
+              ? AppColors.positive
+              : AppColors.accent,
+          infoText: 'Lower average pairwise correlation (< 0.40) means stronger portfolio-level diversification.',
         ),
         if (low != null)
           ScorecardMetric(
@@ -402,7 +450,9 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
             title: 'Most Redundant Pair',
             value: '${high.assetA} / ${high.assetB}',
             subtitle: 'Correlation: ${high.correlation.toStringAsFixed(2)}',
-            valueColor: high.correlation > 0.85 ? AppColors.negative : AppColors.warning,
+            valueColor: high.correlation > 0.85
+                ? AppColors.negative
+                : AppColors.warning,
           ),
       ],
     );
@@ -430,24 +480,34 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
             : null;
         return DataRow(
           cells: [
-            DataCell(Text('${p.assetA} × ${p.assetB}',
-                style: const TextStyle(fontWeight: FontWeight.w600))),
-            DataCell(Text(
-              p.correlation.toStringAsFixed(3),
-              style: TextStyle(fontWeight: FontWeight.w700, color: col),
-            )),
+            DataCell(
+              Text(
+                '${p.assetA} × ${p.assetB}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            DataCell(
+              Text(
+                p.correlation.toStringAsFixed(3),
+                style: TextStyle(fontWeight: FontWeight.w700, color: col),
+              ),
+            ),
             if (showDelta)
-              DataCell(Text(
-                delta == null
-                    ? '—'
-                    : '${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(2)}',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: delta != null && delta > 0.10
-                      ? AppColors.negative
-                      : (delta != null && delta < -0.10 ? AppColors.positive : AppColors.textSecondary),
+              DataCell(
+                Text(
+                  delta == null
+                      ? '—'
+                      : '${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(2)}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: delta != null && delta > 0.10
+                        ? AppColors.negative
+                        : (delta != null && delta < -0.10
+                              ? AppColors.positive
+                              : AppColors.textSecondary),
+                  ),
                 ),
-              )),
+              ),
           ],
         );
       }).toList(),

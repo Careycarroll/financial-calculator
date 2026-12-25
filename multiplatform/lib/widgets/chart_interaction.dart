@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../theme/app_theme.dart';
 
 class ChartHoverResult {
@@ -78,7 +80,9 @@ class _InteractiveChartFrameState extends State<InteractiveChartFrame> {
     final left = placeLeft
         ? math.max(8.0, hover.anchor.dx - tooltipW - 12)
         : math.min(size.width - tooltipW - 8, hover.anchor.dx + 12);
-    final top = hover.anchor.dy.clamp(6.0, math.max(6.0, size.height - 96.0)).toDouble();
+    final top = hover.anchor.dy
+        .clamp(6.0, math.max(6.0, size.height - 96.0))
+        .toDouble();
 
     return Positioned(
       left: left,
@@ -92,7 +96,11 @@ class _InteractiveChartFrameState extends State<InteractiveChartFrame> {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: AppColors.border),
             boxShadow: const [
-              BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 4)),
+              BoxShadow(
+                color: Colors.black45,
+                blurRadius: 8,
+                offset: Offset(0, 4),
+              ),
             ],
           ),
           child: Column(
@@ -121,14 +129,20 @@ class _InteractiveChartFrameState extends State<InteractiveChartFrame> {
                             Container(
                               width: 7,
                               height: 7,
-                              decoration: BoxDecoration(color: r.color, shape: BoxShape.circle),
+                              decoration: BoxDecoration(
+                                color: r.color,
+                                shape: BoxShape.circle,
+                              ),
                             ),
                             const SizedBox(width: 5),
                             Flexible(
                               child: Text(
                                 r.label,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                             ),
                           ],

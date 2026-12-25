@@ -19,13 +19,27 @@ Rules for any AI agent working in `financial-calculator`.
   - Full builds & dev servers (`flutter build web`, `flutter build macos`, `flutter run ...`).
   - Full test suites (`flutter test`, `npm test`) — write tests and run targeted `flutter analyze` or filtered checks when needed; let the user run full suites and report failures.
   - Dependency/scaffolding commands (`flutter pub add/get`, `flutter create`, `flutter doctor`).
-  - `git` and `gh` branch/PR/issue workflows — provide ready-to-run commands for the user to execute in terminal.
+  - `git` and `gh` branch/PR/issue workflows — provide ready-to-run commands for the user to execute in terminal. When providing `gh` commands to review issues, always include comments (e.g., `gh issue view <num> --comments` or `--json number,title,body,comments`).
 
 ---
 
 ## Read Real Shapes Before Writing Code
 - Never infer a field name, DOM ID, JSON key, function signature, or file path from memory. Read the actual module or HTML file first.
 - Check both `portfolio-optimization/index.html` and `portfolio-optimization/efficient-frontier.html` when touching Efficient Frontier UI — they must stay in sync.
+
+---
+
+## Reusable Studio Patterns (`multiplatform/lib/`)
+- **Studio controls toggle:** `StudioScaffold` in `widgets/studio_templates.dart` owns the hover-reveal `_EdgeCollapseHandle` (`<` on the panel's right edge inside the corner curve; `>` flush to the left rail when collapsed, with `left: 0` on both `SingleChildScrollView` and `RepaintBoundary` padding).
+- **Ticker picker:** All 14 studios use `TickerUniverseBar` (including Monte Carlo's **Holdings** tab). Its `Icons.manage_search` button opens the dual-panel `TickerPickerDialog` (`widgets/ticker_picker_dialog.dart`): Market DB (`listMarketDbTickers()`) + loaded/imported/indexed multi-select search on the left (stays open after adding) and `PortfolioStore` saved portfolios on the right.
+- **JSON I/O & deterministic adapters:**
+  - Envelope schema: `models/tool_io_envelope.dart` (`ToolIoEnvelope`, `ToolWarning`, `ToolWarningCodes`, `schemaVersion: 1`, `engineVersion`, `runId` via pure-Dart 64-bit FNV-1a `computeRunId`, `canonicalJsonEncode`, optional `seed` / `dataSnapshotId`).
+  - Validation & limits: `models/tool_validation.dart` (`ToolErrorCodes`, `ToolValidationException`, `ToolValidation.normalizeRate` / `validateWeightsSum` / `validateDateRange` / `requirePositive` / `requireNonNegative`), `models/engine_execution_limits.dart` (`EngineExecutionLimits`), `models/market_data_snapshot.dart` (`MarketDataSnapshot.freeze` + `snap_<hex>` hashing).
+  - Run journal & diffing: `models/run_diff.dart` (`RunDiff.compare`) and `services/run_journal_service.dart` (`RunJournalService`, deduplicated by `runId`, `pinRun` + optional auto-log capped at 200 unpinned entries).
+  - Auto-import & fast sync skip: `features/investment_db/data/auto_import_service.dart` (`AutoImportService`, non-blocking startup sync wired in `main.dart` Settings) and `features/investment_db/data/sync_service.dart` (`skipRecent` / `recentThreshold`, `skipped` count).
+  - Engine adapters (`engine/adapters/`): `monte_carlo`, `dca`, `portfolio_backtest`, `black_litterman`, `portfolio_optimizer`, `capm`, `factor_regression` (all emit structured `ToolWarning`s; `black_litterman` and `dca` use `ToolValidation`).
+  - Shared UI: `ToolJsonIoButton` / `showToolJsonIoDialog` (`widgets/tool_json_io_dialog.dart`), wired into all 14 studios' `headerActions` (`⋮` menu) with `kToolExampleInputs` and a **Load Example** button.
+  - Tests: `test/tool_io_envelope_test.dart`, `test/monte_carlo_json_adapter_test.dart`, `test/tool_io_golden_test.dart`, `test/run_diff_test.dart` (use `package:financial_calculator/...` imports).
 
 ---
 

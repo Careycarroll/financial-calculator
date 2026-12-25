@@ -934,9 +934,10 @@ List<MonteCarloPoint> _computeMonteCarlo({
   required double cashflowPercentAnnual,
   int years = 10,
   int paths = 200,
+  int seed = 1337,
 }) {
   if (monthlyReturns.isEmpty || startBalance <= 0) return const [];
-  final rng = math.Random(1337);
+  final rng = math.Random(seed);
   final n = monthlyReturns.length;
   final yearlyVals = List.generate(years + 1, (_) => <double>[]);
 

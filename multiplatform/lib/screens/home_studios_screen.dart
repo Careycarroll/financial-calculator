@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../navigation/studio_registry.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
@@ -67,7 +68,10 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                       SizedBox(height: 4),
                       Text(
                         '5-domain workspace — select any studio below or use the primary rail.',
-                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -122,17 +126,25 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                             const SizedBox(height: 4),
                             Text(
                               wf.summary,
-                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
                             const SizedBox(height: 10),
                             Wrap(
                               spacing: 6,
                               runSpacing: 6,
                               children: wf.steps
-                                  .map((s) => Chip(
-                                        label: Text(s.label, style: const TextStyle(fontSize: 11)),
-                                        visualDensity: VisualDensity.compact,
-                                      ))
+                                  .map(
+                                    (s) => Chip(
+                                      label: Text(
+                                        s.label,
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  )
                                   .toList(),
                             ),
                             const SizedBox(height: 12),
@@ -184,11 +196,14 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Chip(
                                         label: Text(
-                                          tool.isReady ? 'Active' : tool.milestone,
+                                          tool.isReady
+                                              ? 'Active'
+                                              : tool.milestone,
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w600,
@@ -198,7 +213,9 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                                           ),
                                         ),
                                         backgroundColor: tool.isReady
-                                            ? AppColors.positive.withValues(alpha: 0.16)
+                                            ? AppColors.positive.withValues(
+                                                alpha: 0.16,
+                                              )
                                             : AppColors.surfaceElevated,
                                         visualDensity: VisualDensity.compact,
                                       ),

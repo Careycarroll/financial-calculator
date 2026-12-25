@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../theme/app_theme.dart';
 import 'chart_interaction.dart';
 
@@ -26,7 +28,10 @@ class ScreePlotChart extends StatelessWidget {
           spacing: 16,
           children: [
             _LegendDot(color: AppColors.accent, label: 'Individual Variance %'),
-            _LegendDot(color: AppColors.warning, label: 'Cumulative Variance %'),
+            _LegendDot(
+              color: AppColors.warning,
+              label: 'Cumulative Variance %',
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -76,9 +81,16 @@ class _LegendDot extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
       ],
     );
   }
@@ -102,7 +114,8 @@ class _ScreePainter extends CustomPainter {
     final h = math.max(10.0, size.height - topPad - bottomPad);
     final n = varianceRatios.length;
 
-    double yForPct(double pct) => topPad + h - (pct.clamp(0.0, 100.0) / 100.0) * h;
+    double yForPct(double pct) =>
+        topPad + h - (pct.clamp(0.0, 100.0) / 100.0) * h;
 
     drawChartGridAndAxes(
       canvas: canvas,
@@ -126,7 +139,12 @@ class _ScreePainter extends CustomPainter {
       final cumPct = cumulativeRatios[i] * 100.0;
 
       final barTop = yForPct(barPct);
-      final barRect = Rect.fromLTRB(cx - barW / 2, barTop, cx + barW / 2, topPad + h);
+      final barRect = Rect.fromLTRB(
+        cx - barW / 2,
+        barTop,
+        cx + barW / 2,
+        topPad + h,
+      );
       canvas.drawRRect(
         RRect.fromRectAndRadius(barRect, const Radius.circular(4)),
         Paint()..color = AppColors.accent.withValues(alpha: 0.85),
@@ -135,16 +153,30 @@ class _ScreePainter extends CustomPainter {
       final barLabel = TextPainter(
         text: TextSpan(
           text: '${barPct.toStringAsFixed(1)}%',
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 10, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      barLabel.paint(canvas, Offset(cx - barLabel.width / 2, math.max(0, barTop - barLabel.height - 2)));
+      barLabel.paint(
+        canvas,
+        Offset(
+          cx - barLabel.width / 2,
+          math.max(0, barTop - barLabel.height - 2),
+        ),
+      );
 
       final xLabel = TextPainter(
         text: TextSpan(
           text: 'PC${i + 1}',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

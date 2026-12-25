@@ -224,6 +224,26 @@ The price elasticity tab supports arbitrary linear demand/supply equations:
 
 ---
 
+## Multiplatform Flutter App (`multiplatform/`)
+
+The repo also includes a Flutter/Dart multiplatform workbench (macOS & Web) featuring 14 analytics studios built around pure Dart engines in `multiplatform/lib/engine/`:
+
+- **Hover-reveal studio controls toggle:** `StudioScaffold` (`multiplatform/lib/widgets/studio_templates.dart`) provides a hover-reveal `<` / `>` edge caret handle to collapse/expand the control panel without consuming permanent layout space (and flush to the left navigation rail when collapsed).
+- **Standardized ticker picker:** All 14 studios use `TickerUniverseBar` (including Monte Carlo's **Holdings** tab) with a centered dual-panel **Ticker Search & Saved Portfolios** dialog (`multiplatform/lib/widgets/ticker_picker_dialog.dart`) backed by the Market DB and `PortfolioStore`.
+- **JSON Import / Export (`ToolIoEnvelope`):** Versioned, reproducible JSON schema (`multiplatform/lib/models/tool_io_envelope.dart`) supporting `engineVersion`, content-hashed `runId` (64-bit FNV-1a), optional `seed` and `dataSnapshotId`, structured `warnings` (`ToolWarningCodes`), and canonical example inputs via the `⋮ → JSON I/O` button (**Load Example** tab) across all 14 studios. Deterministic engine adapters (`multiplatform/lib/engine/adapters/`) cover `monte_carlo`, `dca`, `portfolio_backtest`, `black_litterman`, `portfolio_optimizer`, `capm`, and `factor_regression`.
+- **Validation, snapshots & execution caps:** `ToolValidation` / `ToolErrorCodes` (`multiplatform/lib/models/tool_validation.dart`) enforce explicit rate units (`decimal` vs `percent`) and math invariants; `MarketDataSnapshot` (`multiplatform/lib/models/market_data_snapshot.dart`) pins market series to an `asOfDate` with deterministic `snap_<hex>` hashing; `EngineExecutionLimits` (`multiplatform/lib/models/engine_execution_limits.dart`) caps simulations, iterations, and asset counts.
+- **Run journal & diffing:** `RunJournalService` (`multiplatform/lib/services/run_journal_service.dart`) deduplicates runs by `runId` with permanent manual pins (optional thesis notes) and optional capped auto-logging; `RunDiff.compare` (`multiplatform/lib/models/run_diff.dart`) computes input/output numeric deltas and warning diffs.
+- **Startup auto-import (desktop/native):** `AutoImportService` (`multiplatform/lib/features/investment_db/data/auto_import_service.dart`) runs non-blocking ticker & FRED macro sync on launch (configurable in **Settings → Data & Auto-Import**) with fast-skipping for recently synced tickers and manual **Refresh Now / Stop Sync** controls.
+
+### Testing (from `multiplatform/`)
+
+```bash
+flutter analyze lib/models/ lib/engine/adapters/ lib/widgets/ lib/screens/
+flutter test test/tool_io_envelope_test.dart test/monte_carlo_json_adapter_test.dart test/tool_io_golden_test.dart test/run_diff_test.dart
+```
+
+---
+
 ## Future / Planned
 
 - **Cloudflare Worker proxy** — replace `proxy.js` with a hosted edge function so the 10-K Analyzer works on the live GitHub Pages site without any local setup required

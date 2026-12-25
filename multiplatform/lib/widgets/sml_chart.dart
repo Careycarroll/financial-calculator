@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/capm_engine.dart';
 import '../theme/app_theme.dart';
 import 'chart_interaction.dart';
@@ -53,7 +55,10 @@ class SmlScatterChart extends StatelessWidget {
           runSpacing: 6,
           children: [
             _legendItem(AppColors.accent, 'Theoretical SML'),
-            _legendItem(const Color(0xFFA855F7), '$benchmarkTicker (Benchmark)'),
+            _legendItem(
+              const Color(0xFFA855F7),
+              '$benchmarkTicker (Benchmark)',
+            ),
             _legendItem(AppColors.positive, 'Positive Alpha (+α)'),
             _legendItem(AppColors.negative, 'Negative Alpha (-α)'),
           ],
@@ -81,9 +86,12 @@ class SmlScatterChart extends StatelessWidget {
             final h = math.max(10.0, size.height - topPad - bottomPad);
 
             double xFor(double beta) =>
-                leftPad + ((beta - minBeta) / math.max(0.1, maxBeta - minBeta)) * w;
+                leftPad +
+                ((beta - minBeta) / math.max(0.1, maxBeta - minBeta)) * w;
             double yFor(double retPct) =>
-                topPad + h - ((retPct - minRet) / math.max(1.0, maxRet - minRet)) * h;
+                topPad +
+                h -
+                ((retPct - minRet) / math.max(1.0, maxRet - minRet)) * h;
 
             FundCapmAnalysis? best;
             double bestDist = 24.0;
@@ -97,19 +105,36 @@ class SmlScatterChart extends StatelessWidget {
               }
             }
             if (best == null) return null;
-            final alphaPct = (best.capm.annualizedAlpha * 100).toStringAsFixed(2);
+            final alphaPct = (best.capm.annualizedAlpha * 100).toStringAsFixed(
+              2,
+            );
             return ChartHoverResult(
               anchor: pos,
               title: best.fund.ticker,
               rows: [
-                (label: 'CAGR', value: '${(best.risk.cagr * 100).toStringAsFixed(2)}%', color: AppColors.accent),
-                (label: 'Beta (β)', value: best.capm.beta.toStringAsFixed(2), color: AppColors.textSecondary),
+                (
+                  label: 'CAGR',
+                  value: '${(best.risk.cagr * 100).toStringAsFixed(2)}%',
+                  color: AppColors.accent,
+                ),
+                (
+                  label: 'Beta (β)',
+                  value: best.capm.beta.toStringAsFixed(2),
+                  color: AppColors.textSecondary,
+                ),
                 (
                   label: 'Alpha',
-                  value: '${best.capm.annualizedAlpha >= 0 ? '+' : ''}$alphaPct%',
-                  color: best.capm.annualizedAlpha >= 0 ? AppColors.positive : AppColors.negative,
+                  value:
+                      '${best.capm.annualizedAlpha >= 0 ? '+' : ''}$alphaPct%',
+                  color: best.capm.annualizedAlpha >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
                 ),
-                (label: 'Sharpe', value: best.risk.sharpeRatio.toStringAsFixed(2), color: AppColors.warning),
+                (
+                  label: 'Sharpe',
+                  value: best.risk.sharpeRatio.toStringAsFixed(2),
+                  color: AppColors.warning,
+                ),
               ],
             );
           },
@@ -128,7 +153,10 @@ class SmlScatterChart extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
       ],
     );
   }
@@ -189,8 +217,14 @@ class _SmlPainter extends CustomPainter {
 
     final rfPct = annualRf * 100;
     final rmPct = benchmarkCagr * 100;
-    final smlStart = Offset(xFor(minBeta), yFor(rfPct + minBeta * (rmPct - rfPct)));
-    final smlEnd = Offset(xFor(maxBeta), yFor(rfPct + maxBeta * (rmPct - rfPct)));
+    final smlStart = Offset(
+      xFor(minBeta),
+      yFor(rfPct + minBeta * (rmPct - rfPct)),
+    );
+    final smlEnd = Offset(
+      xFor(maxBeta),
+      yFor(rfPct + maxBeta * (rmPct - rfPct)),
+    );
     canvas.drawLine(
       smlStart,
       smlEnd,
@@ -204,7 +238,11 @@ class _SmlPainter extends CustomPainter {
     final rfLabel = TextPainter(
       text: TextSpan(
         text: 'Rf: ${rfPct.toStringAsFixed(1)}%',
-        style: const TextStyle(color: AppColors.warning, fontSize: 10, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          color: AppColors.warning,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -217,7 +255,9 @@ class _SmlPainter extends CustomPainter {
 
       final dotColor = isBench
           ? const Color(0xFFA855F7)
-          : (a.capm.annualizedAlpha >= 0 ? AppColors.positive : AppColors.negative);
+          : (a.capm.annualizedAlpha >= 0
+                ? AppColors.positive
+                : AppColors.negative);
 
       if (isFocus) {
         canvas.drawCircle(

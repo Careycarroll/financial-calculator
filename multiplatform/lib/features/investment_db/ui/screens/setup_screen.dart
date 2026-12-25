@@ -1,0 +1,479 @@
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/api_keys.dart';
+import '../../data/market_db.dart';
+import '../../data/repositories/ticker_repository_impl.dart';
+import '../../data/sync_service.dart';
+
+class SetupScreen extends StatefulWidget {
+  final MarketDb db;
+  final TickerRepositoryImpl tickerRepo;
+  final ValueListenable<({bool syncing, SyncProgress? progress})> syncState;
+  final VoidCallback onStartSync;
+  final VoidCallback? onStopSync;
+  final VoidCallback onSummaryChanged;
+
+  const SetupScreen({
+    super.key,
+    required this.db,
+    required this.tickerRepo,
+    required this.syncState,
+    required this.onStartSync,
+    this.onStopSync,
+    required this.onSummaryChanged,
+  });
+
+  @override
+  State<SetupScreen> createState() => _SetupScreenState();
+}
+
+class _SetupScreenState extends State<SetupScreen> {
+  final _fredController = TextEditingController();
+  bool _obscureFred = true;
+  bool _loaded = false;
+
+  int _concurrency = 20;
+  double _minEquityVolM = 25.0;
+  double _minEtfVolM = 5.0;
+
+  bool _nasdaqBusy = false;
+  String _nasdaqStatus = '';
+  bool _edgarBusy = false;
+  String _edgarStatus = '';
+  bool _thresholdBusy = false;
+  String _thresholdStatus = '';
+  String _saveStatus = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrefs();
+  }
+
+  Future<void> _loadPrefs() async {
+    final fred = await ApiKeys.getFredKey();
+    final conc = await ApiKeys.getSyncConcurrency();
+    final eq = await ApiKeys.getMinEquityDollarVolM();
+    final etf = await ApiKeys.getMinEtfDollarVolM();
+    if (!mounted) return;
+    _fredController.text = fred;
+    setState(() {
+      _concurrency = conc;
+      _minEquityVolM = eq;
+      _minEtfVolM = etf;
+      _loaded = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _fredController.dispose();
+    super.dispose();
+  }
+
+  Widget _stepCard({
+    required int step,
+    required String title,
+    required String subtitle,
+    required Widget child,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF161B22),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF30363D)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1F6FEB).withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF58A6FF)),
+                ),
+                child: Text(
+                  '$step',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF58A6FF),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(fontSize: 12, color: Colors.white54),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Setup & Pipeline')),
+      body: !_loaded
+          ? const Center(child: LinearProgressIndicator())
+          : Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.98),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF161B22),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.storage_outlined, size: 16, color: Color(0xFF58A6FF)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: SelectableText(
+                              'DB Path: ${widget.db.dbPath ?? 'Not initialized'}',
+                              style: const TextStyle(fontSize: 12, color: Colors.white70),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _stepCard(
+                      step: 1,
+                      title: 'Universe',
+                      subtitle: 'Download reference symbol lists for equities, ETFs, and SEC EDGAR.',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _nasdaqBusy
+                                    ? null
+                                    : () async {
+                                        setState(() {
+                                          _nasdaqBusy = true;
+                                          _nasdaqStatus = 'Downloading Nasdaq Trader lists...';
+                                        });
+                                        try {
+                                          final res = await SyncService.importNasdaqUniverse(
+                                            db: widget.db.rawDb,
+                                          );
+                                          widget.onSummaryChanged();
+                                          if (!mounted) return;
+                                          setState(() {
+                                            _nasdaqBusy = false;
+                                            _nasdaqStatus =
+                                                'Added ${res.added} new (${res.totalParsed} total parsed)';
+                                          });
+                                        } catch (e) {
+                                          if (!mounted) return;
+                                          setState(() {
+                                            _nasdaqBusy = false;
+                                            _nasdaqStatus = 'Error: $e';
+                                          });
+                                        }
+                                      },
+                                icon: const Icon(Icons.cloud_download_outlined, size: 16),
+                                label: const Text('Import Nasdaq Universe'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: _edgarBusy
+                                    ? null
+                                    : () async {
+                                        setState(() {
+                                          _edgarBusy = true;
+                                          _edgarStatus = 'Refreshing SEC EDGAR...';
+                                        });
+                                        try {
+                                          final count = await widget.tickerRepo.forceRefresh();
+                                          if (!mounted) return;
+                                          setState(() {
+                                            _edgarBusy = false;
+                                            _edgarStatus = 'Loaded $count EDGAR tickers';
+                                          });
+                                        } catch (e) {
+                                          if (!mounted) return;
+                                          setState(() {
+                                            _edgarBusy = false;
+                                            _edgarStatus = 'Error: $e';
+                                          });
+                                        }
+                                      },
+                                icon: const Icon(Icons.refresh, size: 16),
+                                label: const Text('Refresh EDGAR Tickers'),
+                              ),
+                            ],
+                          ),
+                          if (_nasdaqStatus.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(_nasdaqStatus, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                          ],
+                          if (_edgarStatus.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(_edgarStatus, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                          ],
+                        ],
+                      ),
+                    ),
+                    _stepCard(
+                      step: 2,
+                      title: 'Liquidity Thresholds',
+                      subtitle: 'Promote tickers above 20-day avg dollar volume; keep history for demoted ones.',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Min Equity \$Vol: \$${_minEquityVolM.round()}M/day',
+                            style: const TextStyle(fontSize: 12, color: Colors.white70),
+                          ),
+                          Slider(
+                            value: _minEquityVolM,
+                            min: 1,
+                            max: 100,
+                            divisions: 99,
+                            label: '\$${_minEquityVolM.round()}M',
+                            onChanged: (v) => setState(() => _minEquityVolM = v.roundToDouble()),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Min ETF \$Vol: \$${_minEtfVolM.round()}M/day',
+                            style: const TextStyle(fontSize: 12, color: Colors.white70),
+                          ),
+                          Slider(
+                            value: _minEtfVolM,
+                            min: 1,
+                            max: 50,
+                            divisions: 49,
+                            label: '\$${_minEtfVolM.round()}M',
+                            onChanged: (v) => setState(() => _minEtfVolM = v.roundToDouble()),
+                          ),
+                          const SizedBox(height: 6),
+                          FilledButton.tonalIcon(
+                            onPressed: _thresholdBusy
+                                ? null
+                                : () async {
+                                    setState(() {
+                                      _thresholdBusy = true;
+                                      _thresholdStatus = 'Evaluating 20-day avg \$vol...';
+                                    });
+                                    try {
+                                      await ApiKeys.setMinEquityDollarVolM(_minEquityVolM);
+                                      await ApiKeys.setMinEtfDollarVolM(_minEtfVolM);
+                                      final res = await SyncService.applyLiquidityThresholds(
+                                        db: widget.db.rawDb,
+                                        minEquityDollarVolM: _minEquityVolM,
+                                        minEtfDollarVolM: _minEtfVolM,
+                                      );
+                                      widget.onSummaryChanged();
+                                      if (!mounted) return;
+                                      setState(() {
+                                        _thresholdBusy = false;
+                                        _thresholdStatus =
+                                            'Promoted ${res.promoted} • Demoted ${res.demoted} • Unchanged ${res.unchanged}';
+                                      });
+                                    } catch (e) {
+                                      if (!mounted) return;
+                                      setState(() {
+                                        _thresholdBusy = false;
+                                        _thresholdStatus = 'Error: $e';
+                                      });
+                                    }
+                                  },
+                            icon: const Icon(Icons.filter_alt_outlined, size: 16),
+                            label: const Text('Apply Liquidity Thresholds'),
+                          ),
+                          if (_thresholdStatus.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(_thresholdStatus, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                          ],
+                        ],
+                      ),
+                    ),
+                    _stepCard(
+                      step: 3,
+                      title: 'API Keys & Concurrency',
+                      subtitle: 'Stored locally on this device. Leave FRED blank to fall back to .env.',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextField(
+                            controller: _fredController,
+                            obscureText: _obscureFred,
+                            decoration: InputDecoration(
+                              labelText: 'FRED API Key',
+                              hintText: 'api.stlouisfed.org key',
+                              border: const OutlineInputBorder(),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscureFred ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                ),
+                                onPressed: () => setState(() => _obscureFred = !_obscureFred),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'Yahoo Concurrent Tasks: $_concurrency',
+                            style: const TextStyle(fontSize: 12, color: Colors.white70),
+                          ),
+                          Slider(
+                            value: _concurrency.toDouble(),
+                            min: 1,
+                            max: 30,
+                            divisions: 29,
+                            label: '$_concurrency',
+                            onChanged: (v) => setState(() => _concurrency = v.round()),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              FilledButton(
+                                onPressed: () async {
+                                  await ApiKeys.setFredKey(_fredController.text);
+                                  await ApiKeys.setSyncConcurrency(_concurrency);
+                                  await ApiKeys.setMinEquityDollarVolM(_minEquityVolM);
+                                  await ApiKeys.setMinEtfDollarVolM(_minEtfVolM);
+                                  if (!mounted) return;
+                                  setState(() => _saveStatus = 'Saved locally');
+                                },
+                                child: const Text('Save Settings'),
+                              ),
+                              const SizedBox(width: 12),
+                              TextButton(
+                                onPressed: () async {
+                                  _fredController.clear();
+                                  await ApiKeys.setFredKey('');
+                                  if (!mounted) return;
+                                  setState(() => _saveStatus = 'FRED key cleared');
+                                },
+                                child: const Text('Clear FRED Key'),
+                              ),
+                            ],
+                          ),
+                          if (_saveStatus.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(_saveStatus, style: const TextStyle(fontSize: 12, color: Color(0xFF3FB950))),
+                          ],
+                        ],
+                      ),
+                    ),
+                    _stepCard(
+                      step: 4,
+                      title: 'Sync Database',
+                      subtitle: 'Runs Yahoo Finance and FRED in parallel. Automatically trues up gaps >25 days.',
+                      child: ValueListenableBuilder<({bool syncing, SyncProgress? progress})>(
+                        valueListenable: widget.syncState,
+                        builder: (context, s, _) {
+                          final p = s.progress;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: s.syncing
+                                    ? widget.onStopSync
+                                    : widget.onStartSync,
+                                icon: Icon(
+                                  s.syncing ? Icons.stop_circle_outlined : Icons.sync,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  s.syncing ? 'Stop Sync' : 'Run Yahoo + FRED Sync',
+                                ),
+                                style: s.syncing
+                                    ? FilledButton.styleFrom(
+                                        backgroundColor: const Color(0xFFF85149),
+                                        foregroundColor: Colors.white,
+                                      )
+                                    : null,
+                              ),
+                              if (p != null) ...[
+                                const SizedBox(height: 14),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text('Yahoo Finance', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                    Text(
+                                      p.yahooTotal > 0 ? '${p.yahooDone}/${p.yahooTotal}  ${p.yahooCurrent}' : 'Starting...',
+                                      style: const TextStyle(fontSize: 11.5, color: Colors.white70),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                LinearProgressIndicator(
+                                  value: p.yahooTotal > 0 ? (p.yahooDone / p.yahooTotal).clamp(0.0, 1.0) : null,
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text('FRED Macro', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                    Text(
+                                      p.fredTotal > 0
+                                          ? (p.fredDone >= p.fredTotal ? '${p.fredDone}/${p.fredTotal}  Done' : '${p.fredDone}/${p.fredTotal}  ${p.fredCurrent}')
+                                          : 'Waiting / no key',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: p.fredTotal > 0 && p.fredDone >= p.fredTotal
+                                            ? const Color(0xFF3FB950)
+                                            : Colors.white70,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                LinearProgressIndicator(
+                                  color: p.fredTotal > 0 && p.fredDone >= p.fredTotal
+                                      ? const Color(0xFF3FB950)
+                                      : const Color(0xFF56D4DD),
+                                  value: p.fredTotal > 0 ? (p.fredDone / p.fredTotal).clamp(0.0, 1.0) : 0.0,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  '${p.rowsUpserted} rows upserted • ${p.errors} errors${s.syncing ? "" : " • Complete"}',
+                                  style: const TextStyle(fontSize: 11, color: Colors.white54),
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}

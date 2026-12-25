@@ -1,7 +1,10 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../theme/app_theme.dart';
 import 'chart_interaction.dart';
+import 'customizable_dashboard_grid.dart';
 
 class FrontierPoint {
   final String label;
@@ -50,9 +53,15 @@ class EfficientFrontierChart extends StatelessWidget {
     minY = math.max(0.0, minY - 2.0);
     maxY += 2.0;
 
+    final scope = DashboardCardSizeScope.maybeOf(context);
+    final chartHeight = scope != null
+        ? math.max(110.0, scope.height - 56.0)
+        : 320.0;
+
     return InteractiveChartFrame(
-      height: 280,
-      painterBuilder: (_) => _FrontierPainter(frontierCurve, assets, minX, maxX, minY, maxY),
+      height: chartHeight,
+      painterBuilder: (_) =>
+          _FrontierPainter(frontierCurve, assets, minX, maxX, minY, maxY),
       hitTest: (pos, size) {
         const leftPad = 52.0;
         const rightPad = 24.0;
@@ -61,8 +70,10 @@ class EfficientFrontierChart extends StatelessWidget {
         final w = math.max(10.0, size.width - leftPad - rightPad);
         final h = math.max(10.0, size.height - topPad - bottomPad);
 
-        double xFor(double x) => leftPad + ((x - minX) / math.max(0.1, maxX - minX)) * w;
-        double yFor(double y) => topPad + h - ((y - minY) / math.max(0.1, maxY - minY)) * h;
+        double xFor(double x) =>
+            leftPad + ((x - minX) / math.max(0.1, maxX - minX)) * w;
+        double yFor(double y) =>
+            topPad + h - ((y - minY) / math.max(0.1, maxY - minY)) * h;
 
         FrontierPoint? best;
         double bestDist = 24.0;
@@ -124,8 +135,10 @@ class _FrontierPainter extends CustomPainter {
     final w = math.max(10.0, size.width - leftPad - rightPad);
     final h = math.max(10.0, size.height - topPad - bottomPad);
 
-    double xFor(double x) => leftPad + ((x - minX) / math.max(0.1, maxX - minX)) * w;
-    double yFor(double y) => topPad + h - ((y - minY) / math.max(0.1, maxY - minY)) * h;
+    double xFor(double x) =>
+        leftPad + ((x - minX) / math.max(0.1, maxX - minX)) * w;
+    double yFor(double y) =>
+        topPad + h - ((y - minY) / math.max(0.1, maxY - minY)) * h;
 
     drawChartGridAndAxes(
       canvas: canvas,
@@ -145,7 +158,10 @@ class _FrontierPainter extends CustomPainter {
     if (frontierCurve.length >= 2) {
       final path = Path();
       for (int i = 0; i < frontierCurve.length; i++) {
-        final pt = Offset(xFor(frontierCurve[i].risk), yFor(frontierCurve[i].ret));
+        final pt = Offset(
+          xFor(frontierCurve[i].risk),
+          yFor(frontierCurve[i].ret),
+        );
         if (i == 0) {
           path.moveTo(pt.dx, pt.dy);
         } else {
@@ -229,7 +245,7 @@ class PercentileFanChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 240,
+      height: 280,
       width: double.infinity,
       child: CustomPaint(painter: _FanChartPainter(points)),
     );
@@ -258,7 +274,11 @@ class _FanChartPainter extends CustomPainter {
     double xFor(int idx) => leftPad + (idx / (points.length - 1)) * w;
     double yFor(double val) => topPad + h - (val / maxY) * h;
 
-    void drawBand(double Function(FanBandPoint) low, double Function(FanBandPoint) high, double alpha) {
+    void drawBand(
+      double Function(FanBandPoint) low,
+      double Function(FanBandPoint) high,
+      double alpha,
+    ) {
       final path = Path();
       for (int i = 0; i < points.length; i++) {
         final x = xFor(i);
@@ -273,7 +293,10 @@ class _FanChartPainter extends CustomPainter {
         path.lineTo(xFor(i), yFor(low(points[i])));
       }
       path.close();
-      canvas.drawPath(path, Paint()..color = AppColors.accent.withValues(alpha: alpha));
+      canvas.drawPath(
+        path,
+        Paint()..color = AppColors.accent.withValues(alpha: alpha),
+      );
     }
 
     drawBand((p) => p.p10, (p) => p.p90, 0.14);
@@ -337,11 +360,20 @@ class CorrelationHeatmapGrid extends StatelessWidget {
     required this.matrix,
   });
 
-  Color _cellColor(double v) {
-    if (v >= 0.75) return AppColors.accent.withValues(alpha: 0.45);
-    if (v >= 0.30) return AppColors.positive.withValues(alpha: 0.30);
-    if (v <= -0.15) return AppColors.negative.withValues(alpha: 0.35);
-    return AppColors.surfaceElevated;
+  Color _cellColor(double v, {required bool isDiagonal}) {
+    if (isDiagonal) return const Color(0xFF343A46);
+    if (v >= 0) {
+      return Color.lerp(
+        const Color(0xFF1A221E),
+        const Color(0xFF2E7D32),
+        v.clamp(0.0, 1.0),
+      )!;
+    }
+    return Color.lerp(
+      const Color(0xFF261C1E),
+      const Color(0xFF8E2B2E),
+      (-v).clamp(0.0, 1.0),
+    )!;
   }
 
   @override
@@ -360,7 +392,10 @@ class CorrelationHeatmapGrid extends StatelessWidget {
                   child: Center(
                     child: Text(
                       l,
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ),
@@ -377,7 +412,10 @@ class CorrelationHeatmapGrid extends StatelessWidget {
                     width: 64,
                     child: Text(
                       labels[r],
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                   for (int c = 0; c < labels.length; c++)
@@ -386,16 +424,18 @@ class CorrelationHeatmapGrid extends StatelessWidget {
                       height: 36,
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       decoration: BoxDecoration(
-                        color: _cellColor(matrix[r][c]),
+                        color: _cellColor(matrix[r][c], isDiagonal: r == c),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         matrix[r][c].toStringAsFixed(2),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+                          color: r == c
+                              ? const Color(0xFFA9B1BC)
+                              : const Color(0xFFE6EDF3),
                         ),
                       ),
                     ),

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/dca_engine.dart';
 import '../engine/factor_engine.dart';
 import '../services/ticker_universe_store.dart';
@@ -7,7 +8,9 @@ import '../theme/app_theme.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class DcaComparatorScreen extends StatefulWidget {
   const DcaComparatorScreen({super.key});
@@ -92,7 +95,9 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -102,8 +107,10 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -147,29 +154,74 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
           ? 'Select at least 1 active ticker'
           : '\$${(_totalCapital / 1000).toStringAsFixed(0)}k deployed over ${_dcaMonths}M vs. Lump Sum · ${res.dates.length}M window',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'dca',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'dca',
+            inputs: {
+              'totalCapital': _totalCapital,
+              'dcaMonths': _dcaMonths,
+              'cashEarnsRf': _cashEarnsRf,
+            },
+            outputs: res == null
+                ? null
+                : {
+                    'tickers': res.tickers,
+                    'months': res.dates.length,
+                    'lumpSumEnd': res.lumpSumEnd,
+                    'dcaEnd': res.dcaEnd,
+                    'lsAdvantageDollars': res.lsAdvantageDollars,
+                    'lsAdvantagePct': res.lsAdvantagePct,
+                    'lumpSumCagr': res.lumpSumCagr,
+                    'dcaIrr': res.dcaIrr,
+                    'lumpSumMaxDd': res.lumpSumMaxDd,
+                    'dcaMaxDd': res.dcaMaxDd,
+                    'cashInterestEarned': res.cashInterestEarned,
+                  },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              if (inp['totalCapital'] is num) {
+                _totalCapital = (inp['totalCapital'] as num).toDouble();
+              }
+              if (inp['dcaMonths'] is num) {
+                _dcaMonths = (inp['dcaMonths'] as num).toInt();
+              }
+              if (inp['cashEarnsRf'] is bool) {
+                _cashEarnsRf = inp['cashEarnsRf'] as bool;
+              }
+            });
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: res == null
               ? null
               : () => ExportPayload(
-                    baseFileName: 'dca_vs_lumpsum_${_dcaMonths}m',
-                    pngBoundaryKey: _pageCaptureKey,
-                    csvHeaders: const ['Date', 'LumpSum_Value', 'DCA_Total_Value', 'DCA_Invested'],
-                    csvRows: [
-                      for (int i = 0; i < res!.dates.length; i++)
-                        [
-                          res.dates[i],
-                          res.lumpSumCurve[i].toStringAsFixed(2),
-                          res.dcaTotalCurve[i].toStringAsFixed(2),
-                          res.dcaInvestedCurve[i].toStringAsFixed(2),
-                        ],
-                    ],
-                    jsonPayload: {
-                      'lumpSumEnd': res.lumpSumEnd,
-                      'dcaEnd': res.dcaEnd,
-                      'lumpSumWinRatePct': res.rollingStats.lumpSumWinRatePct,
-                    },
-                  ),
+                  baseFileName: 'dca_vs_lumpsum_${_dcaMonths}m',
+                  pngBoundaryKey: _pageCaptureKey,
+                  csvHeaders: const [
+                    'Date',
+                    'LumpSum_Value',
+                    'DCA_Total_Value',
+                    'DCA_Invested',
+                  ],
+                  csvRows: [
+                    for (int i = 0; i < res!.dates.length; i++)
+                      [
+                        res.dates[i],
+                        res.lumpSumCurve[i].toStringAsFixed(2),
+                        res.dcaTotalCurve[i].toStringAsFixed(2),
+                        res.dcaInvestedCurve[i].toStringAsFixed(2),
+                      ],
+                  ],
+                  jsonPayload: {
+                    'lumpSumEnd': res.lumpSumEnd,
+                    'dcaEnd': res.dcaEnd,
+                    'lumpSumWinRatePct': res.rollingStats.lumpSumWinRatePct,
+                  },
+                ),
         ),
       ],
       sidebar: _buildSidebar(allFunds),
@@ -178,7 +230,10 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(err, style: const TextStyle(color: AppColors.negative)),
+              child: Text(
+                err,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           )
         else if (res != null) ...[
@@ -275,8 +330,14 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Uninvested Cash Earns RF',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+              title: const Text(
+                'Uninvested Cash Earns RF',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
               value: _cashEarnsRf,
               onChanged: (v) => setState(() => _cashEarnsRf = v),
             ),
@@ -284,15 +345,19 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
             TickerUniverseBar(
               label: 'Workspace Holdings',
               items: allFunds
-                  .map((f) => UniverseTickerItem(
-                        ticker: f.ticker,
-                        name: f.name,
-                        isActive: _ws.activeTickers.contains(f.ticker),
-                        isFocused: f.ticker == _ws.focusTicker,
-                      ))
+                  .map(
+                    (f) => UniverseTickerItem(
+                      ticker: f.ticker,
+                      name: f.name,
+                      isActive: _ws.activeTickers.contains(f.ticker),
+                      isFocused: f.ticker == _ws.focusTicker,
+                    ),
+                  )
                   .toList(),
               onSelectTicker: _ws.setFocusTicker,
-              onRemoveTicker: _ws.activeTickers.length > 1 ? _ws.removeActiveTicker : null,
+              onRemoveTicker: _ws.activeTickers.length > 1
+                  ? _ws.removeActiveTicker
+                  : null,
               bulkController: _bulkController,
               onLoadBulk: _applyBulkTickers,
               onBulkInputChanged: _onBulkInputChanged,
@@ -315,25 +380,30 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
         ScorecardMetric(
           title: 'Lump Sum Ending Value',
           value: '\$${(res.lumpSumEnd / 1000).toStringAsFixed(1)}k',
-          subtitle: 'CAGR: ${(res.lumpSumCagr * 100).toStringAsFixed(2)}% · Max DD: ${(res.lumpSumMaxDd * 100).toStringAsFixed(1)}%',
+          subtitle:
+              'CAGR: ${(res.lumpSumCagr * 100).toStringAsFixed(2)}% · Max DD: ${(res.lumpSumMaxDd * 100).toStringAsFixed(1)}%',
           valueColor: lsAhead ? AppColors.positive : AppColors.accent,
         ),
         ScorecardMetric(
           title: '${res.dcaMonths}M DCA Ending Value',
           value: '\$${(res.dcaEnd / 1000).toStringAsFixed(1)}k',
-          subtitle: 'IRR: ${(res.dcaIrr * 100).toStringAsFixed(2)}% · Cash int: \$${res.cashInterestEarned.toStringAsFixed(0)}',
+          subtitle:
+              'IRR: ${(res.dcaIrr * 100).toStringAsFixed(2)}% · Cash int: \$${res.cashInterestEarned.toStringAsFixed(0)}',
           valueColor: !lsAhead ? AppColors.positive : AppColors.accent,
         ),
         ScorecardMetric(
           title: 'Lump Sum vs. DCA Edge',
-          value: '${lsAhead ? '+' : ''}${res.lsAdvantagePct.toStringAsFixed(1)}%',
-          subtitle: '${lsAhead ? '+' : ''}\$${(res.lsAdvantageDollars / 1000).toStringAsFixed(1)}k (${lsAhead ? 'LS wins' : 'DCA wins'})',
+          value:
+              '${lsAhead ? '+' : ''}${res.lsAdvantagePct.toStringAsFixed(1)}%',
+          subtitle:
+              '${lsAhead ? '+' : ''}\$${(res.lsAdvantageDollars / 1000).toStringAsFixed(1)}k (${lsAhead ? 'LS wins' : 'DCA wins'})',
           valueColor: lsAhead ? AppColors.positive : AppColors.warning,
         ),
         ScorecardMetric(
           title: 'Rolling LS Win Rate',
           value: '${res.rollingStats.lumpSumWinRatePct.toStringAsFixed(0)}%',
-          subtitle: 'Across ${res.rollingStats.windowCount} rolling starts · Med: ${res.rollingStats.medianLsAdvantagePct.toStringAsFixed(1)}%',
+          subtitle:
+              'Across ${res.rollingStats.windowCount} rolling starts · Med: ${res.rollingStats.medianLsAdvantagePct.toStringAsFixed(1)}%',
           infoText:
               'Percentage of historical start dates where Lump Sum outperformed ${res.dcaMonths}M DCA over an equal evaluation horizon.',
         ),
@@ -356,24 +426,41 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
       ],
       rows: res.perFundRows.map((r) {
         final pos = r.advantagePct >= 0;
-        return DataRow(cells: [
-          DataCell(Text(r.ticker, style: const TextStyle(fontWeight: FontWeight.w700))),
-          DataCell(Text('\$${(r.lumpSumEnd / 1000).toStringAsFixed(1)}k')),
-          DataCell(Text('\$${(r.dcaEnd / 1000).toStringAsFixed(1)}k')),
-          DataCell(Text(
-            '${pos ? '+' : ''}${r.advantagePct.toStringAsFixed(1)}%',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: pos ? AppColors.positive : AppColors.warning,
+        return DataRow(
+          cells: [
+            DataCell(
+              Text(
+                r.ticker,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
-          )),
-          DataCell(Text('${(r.lumpSumCagr * 100).toStringAsFixed(2)}%')),
-          DataCell(Text('${(r.dcaIrr * 100).toStringAsFixed(2)}%')),
-          DataCell(Text('${(r.lumpSumMaxDd * 100).toStringAsFixed(1)}%',
-              style: const TextStyle(color: AppColors.negative))),
-          DataCell(Text('${(r.dcaMaxDd * 100).toStringAsFixed(1)}%',
-              style: const TextStyle(color: AppColors.negative))),
-        ]);
+            DataCell(Text('\$${(r.lumpSumEnd / 1000).toStringAsFixed(1)}k')),
+            DataCell(Text('\$${(r.dcaEnd / 1000).toStringAsFixed(1)}k')),
+            DataCell(
+              Text(
+                '${pos ? '+' : ''}${r.advantagePct.toStringAsFixed(1)}%',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: pos ? AppColors.positive : AppColors.warning,
+                ),
+              ),
+            ),
+            DataCell(Text('${(r.lumpSumCagr * 100).toStringAsFixed(2)}%')),
+            DataCell(Text('${(r.dcaIrr * 100).toStringAsFixed(2)}%')),
+            DataCell(
+              Text(
+                '${(r.lumpSumMaxDd * 100).toStringAsFixed(1)}%',
+                style: const TextStyle(color: AppColors.negative),
+              ),
+            ),
+            DataCell(
+              Text(
+                '${(r.dcaMaxDd * 100).toStringAsFixed(1)}%',
+                style: const TextStyle(color: AppColors.negative),
+              ),
+            ),
+          ],
+        );
       }).toList(),
     );
   }

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/black_litterman_engine.dart';
 import '../engine/factor_engine.dart';
 import '../models/saved_portfolio.dart';
@@ -10,7 +11,9 @@ import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class BlackLittermanScreen extends StatefulWidget {
   const BlackLittermanScreen({super.key});
@@ -103,7 +106,8 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
       if (res.found.isNotEmpty) {
         final foundTickers = res.found.map((f) => f.ticker).toList();
         _ws.setActiveTickers(foundTickers, focus: foundTickers.first);
-        _bulkStatus = 'Loaded ${res.found.length} asset(s)'
+        _bulkStatus =
+            'Loaded ${res.found.length} asset(s)'
             '${res.missing.isNotEmpty ? ' · Not found: ${res.missing.join(', ')}' : ''}';
       } else {
         _bulkStatus = 'No matching funds for: ${res.missing.join(', ')}';
@@ -115,7 +119,9 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -125,8 +131,10 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -150,12 +158,14 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
 
     if (!_viewsSeeded && activeFunds.isNotEmpty) {
       _viewsSeeded = true;
-      _views.add(BlInvestorView(
-        type: BlViewType.absolute,
-        assetA: activeFunds.first.ticker,
-        expectedReturnPct: 14.0,
-        confidencePct: 65.0,
-      ));
+      _views.add(
+        BlInvestorView(
+          type: BlViewType.absolute,
+          assetA: activeFunds.first.ticker,
+          expectedReturnPct: 14.0,
+          confidencePct: 65.0,
+        ),
+      );
     }
 
     final priorWeights = [
@@ -185,8 +195,17 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
       _autoEmpiricalPct.toStringAsFixed(0),
       _ws.riskFreeRateAnnual.toStringAsFixed(4),
       _ws.dateWindow.name,
-      _views.map((v) => '${v.type.name}:${v.assetA}:${v.assetB}:${v.expectedReturnPct}:${v.confidencePct}').join('|'),
-      _factorViews.map((f) => '${f.factorKey}:${f.expectedPremiumPct}:${f.confidencePct}').join('|'),
+      _views
+          .map(
+            (v) =>
+                '${v.type.name}:${v.assetA}:${v.assetB}:${v.expectedReturnPct}:${v.confidencePct}',
+          )
+          .join('|'),
+      _factorViews
+          .map(
+            (f) => '${f.factorKey}:${f.expectedPremiumPct}:${f.confidencePct}',
+          )
+          .join('|'),
     ].join('#');
 
     if (_cachedKey == cacheKey && _cachedRes != null) {
@@ -197,7 +216,9 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
       autoRows = _cachedAutoRows;
     } else {
       try {
-        final targetRet = _calibrateDelta ? (_targetMarketReturnPct / 100.0) : null;
+        final targetRet = _calibrateDelta
+            ? (_targetMarketReturnPct / 100.0)
+            : null;
         res = runBlackLitterman(
           funds: activeFunds,
           priorWeights: priorWeights,
@@ -287,43 +308,90 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
       subtitle:
           '${activeFunds.length} assets · δ: ${(res?.effectiveRiskAversion ?? _riskAversion).toStringAsFixed(2)} · τ: ${_tau.toStringAsFixed(2)} · ${_views.length + _factorViews.length} active view(s)',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'black_litterman',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'black_litterman',
+            inputs: {
+              'riskAversion': _riskAversion,
+              'tau': _tau,
+              'minWeight': _minWeightPct / 100.0,
+              'maxWeight': _maxWeightPct / 100.0,
+            },
+            outputs: res == null
+                ? null
+                : {
+                    'sampleMonths': res.sampleMonths,
+                    'effectiveRiskAversion': res.effectiveRiskAversion,
+                    'trackingErrorVsPrior': res.trackingErrorVsPrior,
+                    'informationRatioVsPrior': res.informationRatioVsPrior,
+                    'assets': [
+                      for (final a in res.assets)
+                        {
+                          'ticker': a.ticker,
+                          'priorWeight': a.priorWeight,
+                          'blWeight': a.blWeight,
+                          'impliedReturn': a.impliedReturn,
+                          'posteriorReturn': a.posteriorReturn,
+                        },
+                    ],
+                  },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              if (inp['riskAversion'] is num) {
+                _riskAversion = (inp['riskAversion'] as num).toDouble();
+              }
+              if (inp['tau'] is num) {
+                _tau = (inp['tau'] as num).toDouble();
+              }
+              if (inp['minWeight'] is num) {
+                _minWeightPct = (inp['minWeight'] as num).toDouble() * 100.0;
+              }
+              if (inp['maxWeight'] is num) {
+                _maxWeightPct = (inp['maxWeight'] as num).toDouble() * 100.0;
+              }
+            });
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: res == null
               ? null
               : () => ExportPayload(
-                    baseFileName: 'black_litterman_posterior',
-                    pngBoundaryKey: _pageCaptureKey,
-                    csvHeaders: const [
-                      'Ticker',
-                      'Prior_Weight_%',
-                      'BL_Weight_%',
-                      'Implied_Return_%',
-                      'Posterior_Return_%',
-                      'Volatility_%',
-                    ],
-                    csvRows: [
-                      for (final a in res!.assets)
-                        [
-                          a.ticker,
-                          (a.priorWeight * 100).toStringAsFixed(2),
-                          (a.blWeight * 100).toStringAsFixed(2),
-                          (a.impliedReturn * 100).toStringAsFixed(2),
-                          (a.posteriorReturn * 100).toStringAsFixed(2),
-                          (a.volatility * 100).toStringAsFixed(2),
-                        ],
-                    ],
-                    jsonPayload: {
-                      'riskAversion': _riskAversion,
-                      'tau': _tau,
-                      'posteriorReturn': res.posteriorPortfolio.expectedReturn,
-                      'posteriorVolatility': res.posteriorPortfolio.volatility,
-                      'posteriorSharpe': res.posteriorPortfolio.sharpeRatio,
-                      'weights': {
-                        for (final a in res.assets) a.ticker: a.blWeight,
-                      },
+                  baseFileName: 'black_litterman_posterior',
+                  pngBoundaryKey: _pageCaptureKey,
+                  csvHeaders: const [
+                    'Ticker',
+                    'Prior_Weight_%',
+                    'BL_Weight_%',
+                    'Implied_Return_%',
+                    'Posterior_Return_%',
+                    'Volatility_%',
+                  ],
+                  csvRows: [
+                    for (final a in res!.assets)
+                      [
+                        a.ticker,
+                        (a.priorWeight * 100).toStringAsFixed(2),
+                        (a.blWeight * 100).toStringAsFixed(2),
+                        (a.impliedReturn * 100).toStringAsFixed(2),
+                        (a.posteriorReturn * 100).toStringAsFixed(2),
+                        (a.volatility * 100).toStringAsFixed(2),
+                      ],
+                  ],
+                  jsonPayload: {
+                    'riskAversion': _riskAversion,
+                    'tau': _tau,
+                    'posteriorReturn': res.posteriorPortfolio.expectedReturn,
+                    'posteriorVolatility': res.posteriorPortfolio.volatility,
+                    'posteriorSharpe': res.posteriorPortfolio.sharpeRatio,
+                    'weights': {
+                      for (final a in res.assets) a.ticker: a.blWeight,
                     },
-                  ),
+                  },
+                ),
         ),
         PortfolioPickerButton(
           label: 'Save / Load Optimal',
@@ -357,7 +425,10 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(blError, style: const TextStyle(color: AppColors.negative)),
+              child: Text(
+                blError,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           )
         else if (res != null) ...[
@@ -366,8 +437,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             builder: (context, constraints) {
               final priorCard = ChartCard(
                 title: 'Equilibrium Prior Allocation',
-                infoText:
-                    'Starting market/benchmark weights before blending your views. Represents the neutral anchor.',
+                infoText: 'Starting market/benchmark weights before blending your views. Represents the neutral anchor.',
                 subtitle:
                     'Return: ${(res!.priorPortfolio.expectedReturn * 100).toStringAsFixed(2)}% · Vol: ${(res.priorPortfolio.volatility * 100).toStringAsFixed(2)}%',
                 child: AllocationDonutChart(
@@ -384,8 +454,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               );
               final postCard = ChartCard(
                 title: 'Black-Litterman Posterior Allocation',
-                infoText:
-                    'Optimal weights after Bayesian blending of the equilibrium prior with your directional/relative views.',
+                infoText: 'Optimal weights after Bayesian blending of the equilibrium prior with your directional/relative views.',
                 subtitle:
                     'Return: ${(res.posteriorPortfolio.expectedReturn * 100).toStringAsFixed(2)}% · Vol: ${(res.posteriorPortfolio.volatility * 100).toStringAsFixed(2)}% · Sharpe: ${res.posteriorPortfolio.sharpeRatio.toStringAsFixed(2)}',
                 child: AllocationDonutChart(
@@ -416,8 +485,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             },
           ),
           _buildInlineViewsCard(activeFunds),
-          if (autoRows.isNotEmpty)
-            _buildAutoComparisonCard(res, autoRows),
+          if (autoRows.isNotEmpty) _buildAutoComparisonCard(res, autoRows),
           _buildPosteriorTable(res),
           if (sweepPoints.length >= 2)
             _buildConfidenceSweepCard(res, sweepPoints),
@@ -431,7 +499,10 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
     );
   }
 
-  Widget _buildSidebar(List<FactorFund> allFunds, List<FactorFund> activeFunds) {
+  Widget _buildSidebar(
+    List<FactorFund> allFunds,
+    List<FactorFund> activeFunds,
+  ) {
     final indexed = TickerUniverseStore.instance.indexedCount;
     return Card(
       child: Padding(
@@ -452,13 +523,16 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               children: [
                 const Text(
                   'Prior Weights',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(width: 5),
                 const InfoBubbleIcon(
                   title: 'Equilibrium Prior Weights',
-                  message:
-                      'Equal Weight (1/N) starts neutral across assets; Workspace Weights uses your currently configured portfolio weights as the equilibrium anchor.',
+                  message: 'Equal Weight (1/N) starts neutral across assets; Workspace Weights uses your currently configured portfolio weights as the equilibrium anchor.',
                   size: 13,
                 ),
               ],
@@ -470,11 +544,20 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: const [
-                DropdownMenuItem(value: false, child: Text('Equal Weight (1/N)')),
-                DropdownMenuItem(value: true, child: Text('Current Workspace Weights')),
+                DropdownMenuItem(
+                  value: false,
+                  child: Text('Equal Weight (1/N)'),
+                ),
+                DropdownMenuItem(
+                  value: true,
+                  child: Text('Current Workspace Weights'),
+                ),
               ],
               onChanged: (v) {
                 if (v != null) setState(() => _useWorkspacePrior = v);
@@ -485,13 +568,16 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               children: [
                 const Text(
                   'Calibrate δ from Target Return',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(width: 5),
                 const InfoBubbleIcon(
                   title: 'Risk Aversion Calibration',
-                  message:
-                      'Yes derives Risk Aversion (δ) automatically from your Target Market Return % and prior portfolio variance. No lets you set δ manually.',
+                  message: 'Yes derives Risk Aversion (δ) automatically from your Target Market Return % and prior portfolio variance. No lets you set δ manually.',
                   size: 13,
                 ),
               ],
@@ -503,10 +589,16 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               dropdownColor: AppColors.surfaceElevated,
               decoration: const InputDecoration(
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               items: const [
-                DropdownMenuItem(value: true, child: Text('Yes (Target Market Return)')),
+                DropdownMenuItem(
+                  value: true,
+                  child: Text('Yes (Target Market Return)'),
+                ),
                 DropdownMenuItem(value: false, child: Text('No (Manual δ)')),
               ],
               onChanged: (v) {
@@ -516,8 +608,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             const SizedBox(height: 14),
             ParameterSliderGroup(
               title: 'Bayesian Parameters',
-              infoText:
-                  'Risk Aversion (δ) scales implied equilibrium returns (Π = δΣw). Tau (τ) controls how much weight your views carry vs. the prior (higher τ = stronger tilt toward views).',
+              infoText: 'Risk Aversion (δ) scales implied equilibrium returns (Π = δΣw). Tau (τ) controls how much weight your views carry vs. the prior (higher τ = stronger tilt toward views).',
               items: [
                 if (_calibrateDelta)
                   ParameterSliderItem(
@@ -583,13 +674,15 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                   children: [
                     const Text(
                       'Investor Views',
-                      style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     const InfoBubbleIcon(
                       title: 'Investor Views (P·μ = Q)',
-                      message:
-                          'Add Absolute views (e.g. "SMH returns 15%/yr") or Relative views (e.g. "DXJ beats XLE by +4%/yr") with a Confidence % (10%–95%).',
+                      message: 'Add Absolute views (e.g. "SMH returns 15%/yr") or Relative views (e.g. "DXJ beats XLE by +4%/yr") with a Confidence % (10%–95%).',
                     ),
                   ],
                 ),
@@ -598,7 +691,11 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                   onPressed: activeFunds.isEmpty
                       ? null
                       : () => _showAddViewDialog(activeFunds),
-                  icon: const Icon(Icons.add_circle_outline, color: AppColors.accent, size: 20),
+                  icon: const Icon(
+                    Icons.add_circle_outline,
+                    color: AppColors.accent,
+                    size: 20,
+                  ),
                 ),
               ],
             ),
@@ -607,7 +704,10 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                 padding: EdgeInsets.symmetric(vertical: 6),
                 child: Text(
                   'No views active — using pure equilibrium prior.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               )
             else ...[
@@ -630,7 +730,9 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                   )
                   .toList(),
               onSelectTicker: _ws.setFocusTicker,
-              onRemoveTicker: _ws.activeTickers.length > 2 ? _ws.removeActiveTicker : null,
+              onRemoveTicker: _ws.activeTickers.length > 2
+                  ? _ws.removeActiveTicker
+                  : null,
               bulkController: _bulkController,
               onLoadBulk: _applyBulkTickers,
               onBulkInputChanged: _onBulkInputChanged,
@@ -664,17 +766,30 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(desc, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(
+                  desc,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 Text(
                   '${v.type.label} · Conf ${v.confidencePct.toStringAsFixed(0)}%',
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.close, size: 15, color: AppColors.textSecondary),
+            icon: const Icon(
+              Icons.close,
+              size: 15,
+              color: AppColors.textSecondary,
+            ),
             onPressed: () => setState(() => _views.removeAt(index)),
           ),
         ],
@@ -699,18 +814,29 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               children: [
                 Text(
                   'Factor ${fv.factorSymbol}: ${fv.expectedPremiumPct >= 0 ? '+' : ''}${fv.expectedPremiumPct.toStringAsFixed(1)}%/yr',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.accent),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.accent,
+                  ),
                 ),
                 Text(
                   'Factor-Implied View · Conf ${fv.confidencePct.toStringAsFixed(0)}%',
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.close, size: 15, color: AppColors.textSecondary),
+            icon: const Icon(
+              Icons.close,
+              size: 15,
+              color: AppColors.textSecondary,
+            ),
             onPressed: () => setState(() => _factorViews.removeAt(index)),
           ),
         ],
@@ -745,9 +871,14 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                 DropdownButtonFormField<String>(
                   initialValue: selected.key,
                   dropdownColor: AppColors.surfaceElevated,
-                  decoration: const InputDecoration(labelText: 'Fama-French Factor'),
+                  decoration: const InputDecoration(
+                    labelText: 'Fama-French Factor',
+                  ),
                   items: factors
-                      .map((f) => DropdownMenuItem(value: f.key, child: Text(f.sym)))
+                      .map(
+                        (f) =>
+                            DropdownMenuItem(value: f.key, child: Text(f.sym)),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
@@ -760,7 +891,10 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Expected Factor Premium: ${premPct >= 0 ? '+' : ''}${premPct.toStringAsFixed(1)}%/yr',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 Slider(
                   value: premPct,
@@ -771,7 +905,10 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                 ),
                 Text(
                   'Confidence: ${confPct.toStringAsFixed(0)}%',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 Slider(
                   value: confPct,
@@ -784,16 +921,21 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
               onPressed: () {
                 setState(() {
-                  _factorViews.add(BlFactorView(
-                    factorKey: selected.key,
-                    factorSymbol: selected.sym.split(' ').first,
-                    expectedPremiumPct: premPct,
-                    confidencePct: confPct,
-                  ));
+                  _factorViews.add(
+                    BlFactorView(
+                      factorKey: selected.key,
+                      factorSymbol: selected.sym.split(' ').first,
+                      expectedPremiumPct: premPct,
+                      confidencePct: confPct,
+                    ),
+                  );
                 });
                 Navigator.of(ctx).pop();
               },
@@ -808,7 +950,9 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
   Future<void> _showAddViewDialog(List<FactorFund> activeFunds) async {
     var type = BlViewType.absolute;
     var assetA = activeFunds.first.ticker;
-    var assetB = activeFunds.length > 1 ? activeFunds[1].ticker : activeFunds.first.ticker;
+    var assetB = activeFunds.length > 1
+        ? activeFunds[1].ticker
+        : activeFunds.first.ticker;
     double retPct = 12.0;
     double confPct = 65.0;
 
@@ -828,7 +972,9 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                   initialValue: type,
                   dropdownColor: AppColors.surfaceElevated,
                   items: BlViewType.values
-                      .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
+                      .map(
+                        (t) => DropdownMenuItem(value: t, child: Text(t.label)),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
@@ -844,10 +990,17 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                   initialValue: assetA,
                   dropdownColor: AppColors.surfaceElevated,
                   decoration: InputDecoration(
-                    labelText: type == BlViewType.absolute ? 'Asset' : 'Outperforming Asset (A)',
+                    labelText: type == BlViewType.absolute
+                        ? 'Asset'
+                        : 'Outperforming Asset (A)',
                   ),
                   items: activeFunds
-                      .map((f) => DropdownMenuItem(value: f.ticker, child: Text(f.ticker)))
+                      .map(
+                        (f) => DropdownMenuItem(
+                          value: f.ticker,
+                          child: Text(f.ticker),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) setDlgState(() => assetA = v);
@@ -858,9 +1011,16 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                   DropdownButtonFormField<String>(
                     initialValue: assetB,
                     dropdownColor: AppColors.surfaceElevated,
-                    decoration: const InputDecoration(labelText: 'Underperforming Asset (B)'),
+                    decoration: const InputDecoration(
+                      labelText: 'Underperforming Asset (B)',
+                    ),
                     items: activeFunds
-                        .map((f) => DropdownMenuItem(value: f.ticker, child: Text(f.ticker)))
+                        .map(
+                          (f) => DropdownMenuItem(
+                            value: f.ticker,
+                            child: Text(f.ticker),
+                          ),
+                        )
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setDlgState(() => assetB = v);
@@ -872,7 +1032,10 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                   type == BlViewType.absolute
                       ? 'Expected Return: ${retPct.toStringAsFixed(1)}%/yr'
                       : 'Expected Outperformance: +${retPct.toStringAsFixed(1)}%/yr',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 Slider(
                   value: retPct,
@@ -883,7 +1046,10 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                 ),
                 Text(
                   'View Confidence: ${confPct.toStringAsFixed(0)}%',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 Slider(
                   value: confPct,
@@ -896,17 +1062,22 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
               onPressed: () {
                 setState(() {
-                  _views.add(BlInvestorView(
-                    type: type,
-                    assetA: assetA,
-                    assetB: type == BlViewType.relative ? assetB : null,
-                    expectedReturnPct: retPct,
-                    confidencePct: confPct,
-                  ));
+                  _views.add(
+                    BlInvestorView(
+                      type: type,
+                      assetA: assetA,
+                      assetB: type == BlViewType.relative ? assetB : null,
+                      expectedReturnPct: retPct,
+                      confidencePct: confPct,
+                    ),
+                  );
                 });
                 Navigator.of(ctx).pop();
               },
@@ -919,29 +1090,33 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
   }
 
   Widget _buildScorecards(BlackLittermanResult res) {
-    final activeTilt = res.assets.fold<double>(
-      0.0,
-      (s, a) => s + a.weightDelta.abs(),
-    ) * 50.0; // one-way turnover %
+    final activeTilt =
+        res.assets.fold<double>(0.0, (s, a) => s + a.weightDelta.abs()) *
+        50.0; // one-way turnover %
     return ScorecardGrid(
       metrics: [
         ScorecardMetric(
           title: 'Posterior Return',
-          value: '${(res.posteriorPortfolio.expectedReturn * 100).toStringAsFixed(2)}%',
-          subtitle: 'Prior: ${(res.priorPortfolio.expectedReturn * 100).toStringAsFixed(2)}%',
+          value:
+              '${(res.posteriorPortfolio.expectedReturn * 100).toStringAsFixed(2)}%',
+          subtitle:
+              'Prior: ${(res.priorPortfolio.expectedReturn * 100).toStringAsFixed(2)}%',
           valueColor: AppColors.positive,
           infoText: 'Expected annual return of the Black-Litterman optimal portfolio after blending prior and views.',
         ),
         ScorecardMetric(
           title: 'Posterior Volatility',
-          value: '${(res.posteriorPortfolio.volatility * 100).toStringAsFixed(2)}%',
-          subtitle: 'Prior: ${(res.priorPortfolio.volatility * 100).toStringAsFixed(2)}%',
+          value:
+              '${(res.posteriorPortfolio.volatility * 100).toStringAsFixed(2)}%',
+          subtitle:
+              'Prior: ${(res.priorPortfolio.volatility * 100).toStringAsFixed(2)}%',
           valueColor: AppColors.accent,
         ),
         ScorecardMetric(
           title: 'Posterior Sharpe',
           value: res.posteriorPortfolio.sharpeRatio.toStringAsFixed(2),
-          subtitle: 'Prior: ${res.priorPortfolio.sharpeRatio.toStringAsFixed(2)}',
+          subtitle:
+              'Prior: ${res.priorPortfolio.sharpeRatio.toStringAsFixed(2)}',
           valueColor: AppColors.warning,
         ),
         ScorecardMetric(
@@ -960,28 +1135,39 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
     List<BlAutoComparisonRow> rows,
   ) {
     return AnalyticsTableCard(
-      title: 'Auto-Generated Assumption Portfolios (Blend: ${_autoEmpiricalPct.toInt()}% Empirical)',
-      infoText:
-          'Computes Sharpe Ratio, 12M Momentum, and Full CAGR views simultaneously so you can compare resulting portfolios side-by-side and load any view set with one click.',
+      title:
+          'Auto-Generated Assumption Portfolios (Blend: ${_autoEmpiricalPct.toInt()}% Empirical)',
+      infoText: 'Computes Sharpe Ratio, 12M Momentum, and Full CAGR views simultaneously so you can compare resulting portfolios side-by-side and load any view set with one click.',
       columns: [
         const DataColumn(label: Text('Assumption Basis')),
         const DataColumn(label: Text('Exp Ret'), numeric: true),
         const DataColumn(label: Text('Vol'), numeric: true),
         const DataColumn(label: Text('Sharpe'), numeric: true),
         const DataColumn(label: Text('Track Err'), numeric: true),
-        for (final a in res.assets) DataColumn(label: Text(a.ticker), numeric: true),
+        for (final a in res.assets)
+          DataColumn(label: Text(a.ticker), numeric: true),
         const DataColumn(label: Text('Action')),
       ],
       rows: rows.map((r) {
         return DataRow(
           cells: [
-            DataCell(Text(r.basis.label, style: const TextStyle(fontWeight: FontWeight.w600))),
+            DataCell(
+              Text(
+                r.basis.label,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
             DataCell(Text('${(r.expectedReturn * 100).toStringAsFixed(2)}%')),
             DataCell(Text('${(r.volatility * 100).toStringAsFixed(2)}%')),
-            DataCell(Text(
-              r.sharpeRatio.toStringAsFixed(2),
-              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent),
-            )),
+            DataCell(
+              Text(
+                r.sharpeRatio.toStringAsFixed(2),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accent,
+                ),
+              ),
+            ),
             DataCell(Text('${(r.trackingError * 100).toStringAsFixed(2)}%')),
             for (int i = 0; i < res.assets.length; i++)
               DataCell(Text('${(r.weights[i] * 100).toStringAsFixed(1)}%')),
@@ -1008,8 +1194,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
   Widget _buildPosteriorTable(BlackLittermanResult res) {
     return AnalyticsTableCard(
       title: 'Implied Prior (Π) vs. Posterior (μ_BL) & Weight Shifts',
-      infoText:
-          'Compares market-implied equilibrium returns against Black-Litterman posterior returns, and shows how each weight shifts from Prior to Optimal.',
+      infoText: 'Compares market-implied equilibrium returns against Black-Litterman posterior returns, and shows how each weight shifts from Prior to Optimal.',
       trailing: Wrap(
         spacing: 8,
         runSpacing: 6,
@@ -1019,16 +1204,17 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               final nextWeights = {
                 for (final a in res.assets) a.ticker: a.blWeight * 100.0,
               };
-              _ws.setActiveTickers(
-                [for (final a in res.assets) a.ticker],
-                weightsPct: nextWeights,
-              );
+              _ws.setActiveTickers([
+                for (final a in res.assets) a.ticker,
+              ], weightsPct: nextWeights);
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
                   const SnackBar(
                     duration: Duration(seconds: 2),
-                    content: Text('Applied Black-Litterman weights to Workspace.'),
+                    content: Text(
+                      'Applied Black-Litterman weights to Workspace.',
+                    ),
                   ),
                 );
             },
@@ -1040,10 +1226,9 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               final nextWeights = {
                 for (final a in res.assets) a.ticker: a.blWeight * 100.0,
               };
-              _ws.setActiveTickers(
-                [for (final a in res.assets) a.ticker],
-                weightsPct: nextWeights,
-              );
+              _ws.setActiveTickers([
+                for (final a in res.assets) a.ticker,
+              ], weightsPct: nextWeights);
               _ws.requestOpenTool('portfolio-backtest');
             },
             icon: const Icon(Icons.play_arrow, size: 16),
@@ -1063,29 +1248,47 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
         final wShift = a.weightDelta * 100.0;
         return DataRow(
           cells: [
-            DataCell(Text(a.ticker, style: const TextStyle(fontWeight: FontWeight.w700))),
+            DataCell(
+              Text(
+                a.ticker,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
             DataCell(Text('${(a.priorWeight * 100).toStringAsFixed(1)}%')),
-            DataCell(Text(
-              '${(a.blWeight * 100).toStringAsFixed(1)}%',
-              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent),
-            )),
-            DataCell(Text(
-              '${wShift >= 0 ? '+' : ''}${wShift.toStringAsFixed(1)}%',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: wShift > 0.05
-                    ? AppColors.positive
-                    : (wShift < -0.05 ? AppColors.negative : AppColors.textSecondary),
+            DataCell(
+              Text(
+                '${(a.blWeight * 100).toStringAsFixed(1)}%',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accent,
+                ),
               ),
-            )),
+            ),
+            DataCell(
+              Text(
+                '${wShift >= 0 ? '+' : ''}${wShift.toStringAsFixed(1)}%',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: wShift > 0.05
+                      ? AppColors.positive
+                      : (wShift < -0.05
+                            ? AppColors.negative
+                            : AppColors.textSecondary),
+                ),
+              ),
+            ),
             DataCell(Text('${(a.impliedReturn * 100).toStringAsFixed(2)}%')),
-            DataCell(Text(
-              '${(a.posteriorReturn * 100).toStringAsFixed(2)}%',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: a.returnDelta >= 0 ? AppColors.positive : AppColors.negative,
+            DataCell(
+              Text(
+                '${(a.posteriorReturn * 100).toStringAsFixed(2)}%',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: a.returnDelta >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
+                ),
               ),
-            )),
+            ),
           ],
         );
       }).toList(),
@@ -1118,8 +1321,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                     const SizedBox(width: 6),
                     const InfoBubbleIcon(
                       title: 'Investor Views & Confidence',
-                      message:
-                          'Edit views inline: pick an asset, choose "will return" (absolute) or "will outperform" (relative spread), set the expected % and Confidence %. Higher confidence pulls posterior weights closer to your view.',
+                      message: 'Edit views inline: pick an asset, choose "will return" (absolute) or "will outperform" (relative spread), set the expected % and Confidence %. Higher confidence pulls posterior weights closer to your view.',
                     ),
                   ],
                 ),
@@ -1137,7 +1339,8 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                                   final auto = generateAutoBlViews(
                                     activeFunds,
                                     impliedReturns: [
-                                      for (final a in _cachedRes?.assets ?? const [])
+                                      for (final a
+                                          in _cachedRes?.assets ?? const [])
                                         a.impliedReturn,
                                     ],
                                     empiricalWeight: _autoEmpiricalPct / 100.0,
@@ -1167,7 +1370,9 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                       ],
                     ),
                     FilledButton.tonalIcon(
-                      onPressed: activeFunds.isEmpty ? null : _showAddFactorViewDialog,
+                      onPressed: activeFunds.isEmpty
+                          ? null
+                          : _showAddFactorViewDialog,
                       icon: const Icon(Icons.auto_graph, size: 16),
                       label: const Text('Factor View'),
                     ),
@@ -1176,12 +1381,14 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                           ? null
                           : () {
                               setState(() {
-                                _views.add(BlInvestorView(
-                                  type: BlViewType.absolute,
-                                  assetA: tickers.first,
-                                  expectedReturnPct: 12.0,
-                                  confidencePct: 65.0,
-                                ));
+                                _views.add(
+                                  BlInvestorView(
+                                    type: BlViewType.absolute,
+                                    assetA: tickers.first,
+                                    expectedReturnPct: 12.0,
+                                    confidencePct: 65.0,
+                                  ),
+                                );
                               });
                             },
                       icon: const Icon(Icons.add, size: 16),
@@ -1206,10 +1413,16 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                     decoration: const InputDecoration(
                       isDense: true,
                       labelText: 'Auto-View Basis',
-                      contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
                     ),
                     items: BlAutoViewBasis.values
-                        .map((b) => DropdownMenuItem(value: b, child: Text(b.label)))
+                        .map(
+                          (b) =>
+                              DropdownMenuItem(value: b, child: Text(b.label)),
+                        )
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setState(() => _autoBasis = v);
@@ -1222,7 +1435,10 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                     children: [
                       Text(
                         'Empirical Blend: ${_autoEmpiricalPct.toInt()}%',
-                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                       Expanded(
                         child: Slider(
@@ -1230,7 +1446,8 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                           min: 0,
                           max: 100,
                           divisions: 20,
-                          onChanged: (v) => setState(() => _autoEmpiricalPct = v),
+                          onChanged: (v) =>
+                              setState(() => _autoEmpiricalPct = v),
                         ),
                       ),
                     ],
@@ -1263,10 +1480,16 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                           dropdownColor: AppColors.surfaceElevated,
                           decoration: const InputDecoration(
                             isDense: true,
-                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 8,
+                            ),
                           ),
                           items: tickers
-                              .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                              .map(
+                                (t) =>
+                                    DropdownMenuItem(value: t, child: Text(t)),
+                              )
                               .toList(),
                           onChanged: (v) {
                             if (v == null) return;
@@ -1291,7 +1514,10 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                           dropdownColor: AppColors.surfaceElevated,
                           decoration: const InputDecoration(
                             isDense: true,
-                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 8,
+                            ),
                           ),
                           items: const [
                             DropdownMenuItem(
@@ -1311,9 +1537,14 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                                 type: v,
                                 assetA: cur.assetA,
                                 assetB: v == BlViewType.relative
-                                    ? (cur.assetB ?? (tickers.length > 1 ? tickers[1] : tickers.first))
+                                    ? (cur.assetB ??
+                                          (tickers.length > 1
+                                              ? tickers[1]
+                                              : tickers.first))
                                     : null,
-                                expectedReturnPct: v == BlViewType.relative ? 4.0 : 12.0,
+                                expectedReturnPct: v == BlViewType.relative
+                                    ? 4.0
+                                    : 12.0,
                                 confidencePct: cur.confidencePct,
                               );
                             });
@@ -1327,14 +1558,24 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                             isExpanded: true,
                             initialValue: tickers.contains(_views[i].assetB)
                                 ? _views[i].assetB!
-                                : (tickers.length > 1 ? tickers[1] : tickers.first),
+                                : (tickers.length > 1
+                                      ? tickers[1]
+                                      : tickers.first),
                             dropdownColor: AppColors.surfaceElevated,
                             decoration: const InputDecoration(
                               isDense: true,
-                              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 8,
+                              ),
                             ),
                             items: tickers
-                                .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                                .map(
+                                  (t) => DropdownMenuItem(
+                                    value: t,
+                                    child: Text(t),
+                                  ),
+                                )
                                 .toList(),
                             onChanged: (v) {
                               if (v == null) return;
@@ -1354,13 +1595,22 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                       SizedBox(
                         width: 105,
                         child: TextFormField(
-                          key: ValueKey('bl_ret_${i}_${_views[i].type.name}_$_viewsVersion'),
-                          initialValue: _views[i].expectedReturnPct.toStringAsFixed(1),
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                          key: ValueKey(
+                            'bl_ret_${i}_${_views[i].type.name}_$_viewsVersion',
+                          ),
+                          initialValue: _views[i].expectedReturnPct
+                              .toStringAsFixed(1),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
                           decoration: const InputDecoration(
                             isDense: true,
                             suffixText: '%',
-                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 8,
+                            ),
                           ),
                           onChanged: (raw) {
                             final val = double.tryParse(raw.trim());
@@ -1383,10 +1633,12 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                         width: 115,
                         child: DropdownButtonFormField<double>(
                           isExpanded: true,
-                          initialValue: confOptions.contains(_views[i].confidencePct)
+                          initialValue:
+                              confOptions.contains(_views[i].confidencePct)
                               ? _views[i].confidencePct
                               : confOptions.reduce(
-                                  (a, b) => (a - _views[i].confidencePct).abs() <
+                                  (a, b) =>
+                                      (a - _views[i].confidencePct).abs() <
                                           (b - _views[i].confidencePct).abs()
                                       ? a
                                       : b,
@@ -1395,13 +1647,18 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                           decoration: const InputDecoration(
                             isDense: true,
                             labelText: 'Confidence',
-                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 8,
+                            ),
                           ),
                           items: confOptions
-                              .map((c) => DropdownMenuItem(
-                                    value: c,
-                                    child: Text('${c.toInt()}%'),
-                                  ))
+                              .map(
+                                (c) => DropdownMenuItem(
+                                  value: c,
+                                  child: Text('${c.toInt()}%'),
+                                ),
+                              )
                               .toList(),
                           onChanged: (v) {
                             if (v == null) return;
@@ -1420,7 +1677,11 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                       ),
                       IconButton(
                         tooltip: 'Remove view',
-                        icon: const Icon(Icons.close, size: 18, color: AppColors.textSecondary),
+                        icon: const Icon(
+                          Icons.close,
+                          size: 18,
+                          color: AppColors.textSecondary,
+                        ),
                         onPressed: () => setState(() => _views.removeAt(i)),
                       ),
                     ],
@@ -1439,8 +1700,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
     final labels = [for (final s in sweep) s.label];
     return ChartCard(
       title: 'Weight Sensitivity Curve — View Confidence Sweep (10% → 95%)',
-      infoText:
-          'Sweeps view confidence from 10% to 95% while holding views fixed. Smooth curves indicate robust allocations; steep jumps reveal fragile corner solutions.',
+      infoText: 'Sweeps view confidence from 10% to 95% while holding views fixed. Smooth curves indicate robust allocations; steep jumps reveal fragile corner solutions.',
       child: MultiSeriesLineChart(
         unitSuffix: '%',
         sortDates: false,
@@ -1464,8 +1724,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
     final labels = [for (final s in sweep) s.label];
     return ChartCard(
       title: 'Weight Sensitivity Curve — Return Assumption Sweep (-10% → +15%)',
-      infoText:
-          'Sweeps your expected return assumptions from -10% below to +15% above your current views. Shows exactly how bullish or bearish your return assumption must be to tilt each weight.',
+      infoText: 'Sweeps your expected return assumptions from -10% below to +15% above your current views. Shows exactly how bullish or bearish your return assumption must be to tilt each weight.',
       child: MultiSeriesLineChart(
         unitSuffix: '%',
         sortDates: false,
@@ -1488,26 +1747,36 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
   ) {
     return AnalyticsTableCard(
       title: 'Bear / Base / Bull Scenario Matrix',
-      infoText:
-          'Compares Black-Litterman optimal portfolios across Bear (-6% view shock), Base, and Bull (+6% view shock) regimes to stress-test your conviction.',
+      infoText: 'Compares Black-Litterman optimal portfolios across Bear (-6% view shock), Base, and Bull (+6% view shock) regimes to stress-test your conviction.',
       columns: [
         const DataColumn(label: Text('Scenario')),
         const DataColumn(label: Text('Exp Ret'), numeric: true),
         const DataColumn(label: Text('Vol'), numeric: true),
         const DataColumn(label: Text('Sharpe'), numeric: true),
         const DataColumn(label: Text('Track Err'), numeric: true),
-        for (final a in res.assets) DataColumn(label: Text(a.ticker), numeric: true),
+        for (final a in res.assets)
+          DataColumn(label: Text(a.ticker), numeric: true),
       ],
       rows: scenarios.map((sc) {
         return DataRow(
           cells: [
-            DataCell(Text(sc.scenario, style: const TextStyle(fontWeight: FontWeight.w600))),
+            DataCell(
+              Text(
+                sc.scenario,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
             DataCell(Text('${(sc.expectedReturn * 100).toStringAsFixed(2)}%')),
             DataCell(Text('${(sc.volatility * 100).toStringAsFixed(2)}%')),
-            DataCell(Text(
-              sc.sharpeRatio.toStringAsFixed(2),
-              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent),
-            )),
+            DataCell(
+              Text(
+                sc.sharpeRatio.toStringAsFixed(2),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accent,
+                ),
+              ),
+            ),
             DataCell(Text('${(sc.trackingError * 100).toStringAsFixed(2)}%')),
             for (int i = 0; i < res.assets.length; i++)
               DataCell(Text('${(sc.weights[i] * 100).toStringAsFixed(1)}%')),
@@ -1519,9 +1788,9 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
 
   Widget _buildRollingDriftCard(BlackLittermanResult res) {
     return ChartCard(
-      title: 'Rolling ${_rollingLookback}M Black-Litterman Allocation Drift (%)',
-      infoText:
-          'Tracks how optimal Black-Litterman weights evolve as the trailing covariance matrix shifts through different market regimes.',
+      title:
+          'Rolling ${_rollingLookback}M Black-Litterman Allocation Drift (%)',
+      infoText: 'Tracks how optimal Black-Litterman weights evolve as the trailing covariance matrix shifts through different market regimes.',
       trailing: Wrap(
         spacing: 6,
         children: [
@@ -1549,7 +1818,9 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                     label: res.assets[i].ticker,
                     color: paletteColor(i),
                     dates: [for (final p in res.rollingWeights) p.date],
-                    values: [for (final p in res.rollingWeights) p.weights[i] * 100.0],
+                    values: [
+                      for (final p in res.rollingWeights) p.weights[i] * 100.0,
+                    ],
                   ),
               ],
             ),

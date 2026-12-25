@@ -1,9 +1,12 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/optimization_engine.dart';
 import '../engine/portfolio_backtest_engine.dart';
 import '../theme/app_theme.dart';
 import 'chart_interaction.dart';
+import 'customizable_dashboard_grid.dart';
 import 'factor_charts.dart';
 
 class DonutSlice {
@@ -31,11 +34,19 @@ class AllocationDonutChart extends StatelessWidget {
       return const SizedBox(
         height: 180,
         child: Center(
-          child: Text('No positive weights to plot.',
-              style: TextStyle(color: AppColors.textSecondary)),
+          child: Text(
+            'No positive weights to plot.',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
       );
     }
+
+    final scope = DashboardCardSizeScope.maybeOf(context);
+    final donutSize = scope != null
+        ? math.min(scope.width * 0.48, math.max(88.0, scope.height - 96.0))
+            .clamp(88.0, 220.0)
+        : 210.0;
 
     return Wrap(
       spacing: 24,
@@ -43,9 +54,9 @@ class AllocationDonutChart extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         SizedBox(
-          width: 210,
+          width: donutSize,
           child: InteractiveChartFrame(
-            height: 210,
+            height: donutSize,
             painterBuilder: (_) => _DonutPainter(positiveSlices),
             hitTest: (pos, size) {
               final center = Offset(size.width / 2, size.height / 2);
@@ -58,7 +69,10 @@ class AllocationDonutChart extends StatelessWidget {
               var angle = math.atan2(dy, dx) + math.pi / 2;
               if (angle < 0) angle += 2 * math.pi;
 
-              final total = positiveSlices.fold<double>(0.0, (s, e) => s + e.valuePct);
+              final total = positiveSlices.fold<double>(
+                0.0,
+                (s, e) => s + e.valuePct,
+              );
               double acc = 0.0;
               for (final s in positiveSlices) {
                 final sweep = (s.valuePct / total) * 2 * math.pi;
@@ -93,13 +107,16 @@ class AllocationDonutChart extends StatelessWidget {
                   Container(
                     width: 10,
                     height: 10,
-                    decoration: BoxDecoration(color: s.color, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: s.color,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 64,
+                  const SizedBox(width: 6),
+                  Flexible(
                     child: Text(
                       s.label,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -107,9 +124,16 @@ class AllocationDonutChart extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(
-                    '${s.valuePct.toStringAsFixed(1)}%',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      '${s.valuePct.toStringAsFixed(1)}%',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -185,16 +209,19 @@ class AnnualComparisonBarChart extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         InteractiveChartFrame(
-          height: 230,
+          height: DashboardCardSizeScope.maybeOf(context) != null
+              ? math.max(100.0, DashboardCardSizeScope.maybeOf(context)!.height - 76.0)
+              : 260,
           painterBuilder: (hoverPos) => _AnnualBarPainter(rows, hoverPos),
           hitTest: (pos, size) {
             const leftPad = 50.0;
             const rightPad = 16.0;
             final w = math.max(10.0, size.width - leftPad - rightPad);
             if (pos.dx < leftPad || pos.dx > leftPad + w) return null;
-            final idx = (((pos.dx - leftPad) / w) * rows.length)
-                .floor()
-                .clamp(0, rows.length - 1);
+            final idx = (((pos.dx - leftPad) / w) * rows.length).floor().clamp(
+              0,
+              rows.length - 1,
+            );
             final r = rows[idx];
             return ChartHoverResult(
               anchor: pos,
@@ -212,8 +239,11 @@ class AnnualComparisonBarChart extends StatelessWidget {
                 ),
                 (
                   label: 'Excess',
-                  value: '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(2)}%',
-                  color: r.excessReturn >= 0 ? AppColors.positive : AppColors.negative,
+                  value:
+                      '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(2)}%',
+                  color: r.excessReturn >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
                 ),
               ],
             );
@@ -227,9 +257,19 @@ class AnnualComparisonBarChart extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Flexible(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          ),
+        ),
       ],
     );
   }
@@ -253,8 +293,14 @@ class _AnnualBarPainter extends CustomPainter {
     double minY = 0.0;
     double maxY = 0.0;
     for (final r in rows) {
-      minY = math.min(minY, math.min(r.portfolioReturn * 100, r.benchmarkReturn * 100));
-      maxY = math.max(maxY, math.max(r.portfolioReturn * 100, r.benchmarkReturn * 100));
+      minY = math.min(
+        minY,
+        math.min(r.portfolioReturn * 100, r.benchmarkReturn * 100),
+      );
+      maxY = math.max(
+        maxY,
+        math.max(r.portfolioReturn * 100, r.benchmarkReturn * 100),
+      );
     }
     final pad = math.max(5.0, (maxY - minY) * 0.10);
     minY -= pad;
@@ -286,11 +332,21 @@ class _AnnualBarPainter extends CustomPainter {
       final by = yFor(rows[i].benchmarkReturn * 100);
 
       canvas.drawRect(
-        Rect.fromLTRB(cx - barW - 1, math.min(zeroY, fy), cx - 1, math.max(zeroY, fy)),
+        Rect.fromLTRB(
+          cx - barW - 1,
+          math.min(zeroY, fy),
+          cx - 1,
+          math.max(zeroY, fy),
+        ),
         Paint()..color = AppColors.accent,
       );
       canvas.drawRect(
-        Rect.fromLTRB(cx + 1, math.min(zeroY, by), cx + barW + 1, math.max(zeroY, by)),
+        Rect.fromLTRB(
+          cx + 1,
+          math.min(zeroY, by),
+          cx + barW + 1,
+          math.max(zeroY, by),
+        ),
         Paint()..color = AppColors.warning,
       );
     }
@@ -319,16 +375,17 @@ class ReturnHistogramChart extends StatelessWidget {
   Widget build(BuildContext context) {
     if (bins.isEmpty) return const SizedBox(height: 160);
     return InteractiveChartFrame(
-      height: 200,
+      height: 240,
       painterBuilder: (hoverPos) => _HistogramPainter(bins, hoverPos),
       hitTest: (pos, size) {
         const leftPad = 42.0;
         const rightPad = 16.0;
         final w = math.max(10.0, size.width - leftPad - rightPad);
         if (pos.dx < leftPad || pos.dx > leftPad + w) return null;
-        final idx = (((pos.dx - leftPad) / w) * bins.length)
-            .floor()
-            .clamp(0, bins.length - 1);
+        final idx = (((pos.dx - leftPad) / w) * bins.length).floor().clamp(
+          0,
+          bins.length - 1,
+        );
         final b = bins[idx];
         return ChartHoverResult(
           anchor: pos,
@@ -337,7 +394,9 @@ class ReturnHistogramChart extends StatelessWidget {
             (
               label: 'Months',
               value: '${b.count}',
-              color: b.midpointPct >= 0 ? AppColors.positive : AppColors.negative,
+              color: b.midpointPct >= 0
+                  ? AppColors.positive
+                  : AppColors.negative,
             ),
           ],
         );
@@ -387,7 +446,12 @@ class _HistogramPainter extends CustomPainter {
           : AppColors.negative.withValues(alpha: 0.85);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTRB(cx - barW / 2, topPad + h - barH, cx + barW / 2, topPad + h),
+          Rect.fromLTRB(
+            cx - barW / 2,
+            topPad + h - barH,
+            cx + barW / 2,
+            topPad + h,
+          ),
           const Radius.circular(3),
         ),
         Paint()..color = color,
@@ -445,11 +509,14 @@ class FrontierTransitionChart extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 5),
-                  Text(
-                    tickers[i],
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textSecondary,
+                  Flexible(
+                    child: Text(
+                      tickers[i],
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 ],
@@ -458,7 +525,7 @@ class FrontierTransitionChart extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         InteractiveChartFrame(
-          height: 240,
+          height: 280,
           painterBuilder: (hoverPos) =>
               _FrontierTransitionPainter(tickers, frontier, hoverPos),
           hitTest: (pos, size) {
@@ -559,9 +626,10 @@ class _FrontierTransitionPainter extends CustomPainter {
     }
 
     if (hoverPos != null) {
-      final idx = (((hoverPos!.dx - leftPad) / w) * (nPts - 1))
-          .round()
-          .clamp(0, nPts - 1);
+      final idx = (((hoverPos!.dx - leftPad) / w) * (nPts - 1)).round().clamp(
+        0,
+        nPts - 1,
+      );
       final hx = xAt(idx);
       canvas.drawLine(
         Offset(hx, topPad),

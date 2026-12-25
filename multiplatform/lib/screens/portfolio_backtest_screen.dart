@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/capm_engine.dart';
 import '../engine/factor_engine.dart';
 import '../engine/manager_matching_engine.dart';
@@ -13,7 +14,9 @@ import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
+import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
 
 class PortfolioBacktestScreen extends StatefulWidget {
   const PortfolioBacktestScreen({super.key});
@@ -55,8 +58,9 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
   RegimeMode _regimeMode = RegimeMode.volatility;
 
   int _sidebarTab = 0; // 0 = Settings, 1 = Portfolio Assets
-  final TextEditingController _initialAmtCtrl =
-      TextEditingController(text: '10000');
+  final TextEditingController _initialAmtCtrl = TextEditingController(
+    text: '10000',
+  );
   final TextEditingController _bulkController = TextEditingController();
   final GlobalKey _pageCaptureKey = GlobalKey();
   String _bulkStatus = '';
@@ -115,7 +119,8 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       if (res.found.isNotEmpty) {
         final foundTickers = res.found.map((f) => f.ticker).toList();
         _ws.setActiveTickers(foundTickers, focus: foundTickers.first);
-        _bulkStatus = 'Loaded ${res.found.length} holding(s)'
+        _bulkStatus =
+            'Loaded ${res.found.length} holding(s)'
             '${res.missing.isNotEmpty ? ' · Not found: ${res.missing.join(', ')}' : ''}';
       } else {
         _bulkStatus = 'No matching funds for: ${res.missing.join(', ')}';
@@ -127,7 +132,9 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     final tokens = raw.trim().split(RegExp(r'[,\s]+'));
     final lastToken = tokens.isNotEmpty ? tokens.last : '';
     setState(() {
-      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(lastToken);
+      _suggestions = TickerUniverseStore.instance.searchIndexedTickers(
+        lastToken,
+      );
     });
   }
 
@@ -137,8 +144,10 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Failed to load dataset:\n$_loadError',
-              style: const TextStyle(color: AppColors.negative)),
+          child: Text(
+            'Failed to load dataset:\n$_loadError',
+            style: const TextStyle(color: AppColors.negative),
+          ),
         ),
       );
     }
@@ -181,12 +190,12 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     final availableYears = _computeAvailableYears(activeHoldings, benchFund);
     final effectiveStartYear =
         (_startYear != null && availableYears.contains(_startYear))
-            ? _startYear!
-            : (availableYears.isNotEmpty ? availableYears.first : '1985');
+        ? _startYear!
+        : (availableYears.isNotEmpty ? availableYears.first : '1985');
     final effectiveEndYear =
         (_endYear != null && availableYears.contains(_endYear))
-            ? _endYear!
-            : (availableYears.isNotEmpty ? availableYears.last : '2026');
+        ? _endYear!
+        : (availableYears.isNotEmpty ? availableYears.last : '2026');
 
     final startYm = _timePeriod == TimePeriodMode.monthToMonth
         ? '$effectiveStartYear-${_startMonth.toString().padLeft(2, '0')}'
@@ -238,22 +247,25 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       );
       if (_styleAnalysis) {
         try {
-          styleReg = runMultivariateRegression(
-            aligned,
-            const ['mkt_rf', 'smb', 'hml'],
-            definitions: ds.definitions,
-          );
+          styleReg = runMultivariateRegression(aligned, const [
+            'mkt_rf',
+            'smb',
+            'hml',
+          ], definitions: ds.definitions);
         } catch (e) {
           factorNote = 'Style Analysis: $e';
         }
       }
       if (_factorRegression) {
         try {
-          fullFactorReg = runMultivariateRegression(
-            aligned,
-            const ['mkt_rf', 'smb', 'hml', 'rmw', 'cma', 'mom'],
-            definitions: ds.definitions,
-          );
+          fullFactorReg = runMultivariateRegression(aligned, const [
+            'mkt_rf',
+            'smb',
+            'hml',
+            'rmw',
+            'cma',
+            'mom',
+          ], definitions: ds.definitions);
         } catch (e) {
           factorNote ??= 'Factor Regression: $e';
         }
@@ -266,47 +278,103 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       subtitle:
           '${activeHoldings.length} holdings vs. ${benchFund.ticker} · Rebalance: ${_rebalance.label} · Window: ${_ws.dateWindow.label}',
       headerActions: [
+        ToolJsonIoButton(
+          toolId: 'portfolio_backtest',
+          buildExportEnvelope: () => ToolIoEnvelope.now(
+            tool: 'portfolio_backtest',
+            inputs: {
+              'initialBalance': _initialBalance,
+              'rebalance': _rebalance.name,
+              'reinvestDividends': _reinvestDividends,
+              'expenseRatioAnnual': _expenseRatioPct / 100.0,
+              'rebalanceCostBps': _rebalanceCostBps,
+              'includeYtd': _includeYtd,
+              'benchmarkTicker': benchFund.ticker,
+            },
+            outputs: result == null
+                ? null
+                : {
+                    'months': result.months,
+                    'cagr': result.portfolioStats.cagr,
+                    'finalBalance': result.portfolioStats.finalBalance,
+                    'annualVolatility': result.portfolioStats.annualVolatility,
+                    'sharpeRatio': result.portfolioStats.sharpeRatio,
+                    'sortinoRatio': result.portfolioStats.sortinoRatio,
+                    'maxDrawdown': result.portfolioStats.maxDrawdown,
+                    'benchmarkCagr': result.benchmarkStats.cagr,
+                  },
+          ),
+          onImportEnvelope: (env) {
+            final inp = env.inputs;
+            setState(() {
+              if (inp['initialBalance'] is num) {
+                _initialBalance = (inp['initialBalance'] as num).toDouble();
+              }
+              if (inp['rebalance'] is String) {
+                final name = inp['rebalance'] as String;
+                _rebalance = RebalanceFrequency.values.firstWhere(
+                  (r) => r.name == name,
+                  orElse: () => _rebalance,
+                );
+              }
+              if (inp['reinvestDividends'] is bool) {
+                _reinvestDividends = inp['reinvestDividends'] as bool;
+              }
+              if (inp['expenseRatioAnnual'] is num) {
+                _expenseRatioPct =
+                    (inp['expenseRatioAnnual'] as num).toDouble() * 100.0;
+              }
+              if (inp['rebalanceCostBps'] is num) {
+                _rebalanceCostBps =
+                    (inp['rebalanceCostBps'] as num).toDouble();
+              }
+              if (inp['includeYtd'] is bool) {
+                _includeYtd = inp['includeYtd'] as bool;
+              }
+            });
+          },
+        ),
         TickerImportButton(onImported: () => setState(() {})),
         ExportMenuButton(
           buildPayload: result == null
               ? null
               : () => ExportPayload(
-                    baseFileName: 'backtest_vs_${benchFund.ticker}',
-                    pngBoundaryKey: _pageCaptureKey,
-                    csvHeaders: const [
-                      'Date',
-                      'Portfolio_Value',
-                      'Benchmark_Value',
-                      'Portfolio_Return_%',
-                      'Benchmark_Return_%',
-                      'Portfolio_DD_%',
-                    ],
-                    csvRows: [
-                      for (final pt in result!.trajectory)
-                        [
-                          pt.date,
-                          pt.portfolioValue.toStringAsFixed(2),
-                          pt.benchmarkValue.toStringAsFixed(2),
-                          (pt.portfolioReturn * 100).toStringAsFixed(3),
-                          (pt.benchmarkReturn * 100).toStringAsFixed(3),
-                          (pt.portfolioDrawdown * 100).toStringAsFixed(2),
-                        ],
-                    ],
-                    jsonPayload: {
-                      'benchmark': benchFund.ticker,
-                      'rebalance': _rebalance.name,
-                      'initialBalance': _initialBalance,
-                      'cashflowMode': _cashflowMode.name,
-                      'cashflowAmount': _cashflowAmount,
-                      'leverageType': _leverageType.name,
-                      'reinvestDividends': _reinvestDividends,
-                      'weightsPct': weightsMap,
-                      'portfolioCagr': result.portfolioStats.cagr,
-                      'benchmarkCagr': result.benchmarkStats.cagr,
-                      'maxDrawdown': result.portfolioStats.maxDrawdown,
-                      'sharpe': result.portfolioStats.sharpeRatio,
-                    },
-                  ),
+                  baseFileName: 'backtest_vs_${benchFund.ticker}',
+                  pngBoundaryKey: _pageCaptureKey,
+                  csvHeaders: const [
+                    'Date',
+                    'Portfolio_Value',
+                    'Benchmark_Value',
+                    'Portfolio_Return_%',
+                    'Benchmark_Return_%',
+                    'Portfolio_DD_%',
+                  ],
+                  csvRows: [
+                    for (final pt in result!.trajectory)
+                      [
+                        pt.date,
+                        pt.portfolioValue.toStringAsFixed(2),
+                        pt.benchmarkValue.toStringAsFixed(2),
+                        (pt.portfolioReturn * 100).toStringAsFixed(3),
+                        (pt.benchmarkReturn * 100).toStringAsFixed(3),
+                        (pt.portfolioDrawdown * 100).toStringAsFixed(2),
+                      ],
+                  ],
+                  jsonPayload: {
+                    'benchmark': benchFund.ticker,
+                    'rebalance': _rebalance.name,
+                    'initialBalance': _initialBalance,
+                    'cashflowMode': _cashflowMode.name,
+                    'cashflowAmount': _cashflowAmount,
+                    'leverageType': _leverageType.name,
+                    'reinvestDividends': _reinvestDividends,
+                    'weightsPct': weightsMap,
+                    'portfolioCagr': result.portfolioStats.cagr,
+                    'benchmarkCagr': result.benchmarkStats.cagr,
+                    'maxDrawdown': result.portfolioStats.maxDrawdown,
+                    'sharpe': result.portfolioStats.sharpeRatio,
+                  },
+                ),
         ),
         PortfolioPickerButton(
           currentHoldings: () => [
@@ -319,10 +387,10 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           ],
           currentBenchmark: () => _ws.benchmarkTicker,
           onLoadPortfolio: (pf) async {
-            final res = await TickerUniverseStore.instance.resolveTickers(
-              [...pf.holdings.map((h) => h.ticker), pf.benchmarkTicker],
-              ds.preloadedFunds,
-            );
+            final res = await TickerUniverseStore.instance.resolveTickers([
+              ...pf.holdings.map((h) => h.ticker),
+              pf.benchmarkTicker,
+            ], ds.preloadedFunds);
             if (!mounted) return;
             final loadedTickers = <String>[];
             final loadedWeights = <String, double>{};
@@ -358,7 +426,10 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(btError, style: const TextStyle(color: AppColors.negative)),
+              child: Text(
+                btError,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           )
         else if (result != null) ...[
@@ -392,13 +463,19 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                   label: 'Portfolio',
                   color: AppColors.accent,
                   dates: [for (final p in result.trajectory) p.date],
-                  values: [for (final p in result.trajectory) p.portfolioValue / 1000.0],
+                  values: [
+                    for (final p in result.trajectory)
+                      p.portfolioValue / 1000.0,
+                  ],
                 ),
                 OverlayLineSeries(
                   label: benchFund.ticker,
                   color: AppColors.warning,
                   dates: [for (final p in result.trajectory) p.date],
-                  values: [for (final p in result.trajectory) p.benchmarkValue / 1000.0],
+                  values: [
+                    for (final p in result.trajectory)
+                      p.benchmarkValue / 1000.0,
+                  ],
                 ),
               ],
             ),
@@ -424,7 +501,10 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                   for (int i = 0; i < result.holdingContributions.length; i++)
                     DonutSlice(
                       label: result.holdingContributions[i].ticker,
-                      valuePct: result.holdingContributions[i].riskContributionPct.clamp(0.0, 100.0),
+                      valuePct: result
+                          .holdingContributions[i]
+                          .riskContributionPct
+                          .clamp(0.0, 100.0),
                       color: paletteColor(i),
                     ),
                 ],
@@ -441,13 +521,19 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                   label: 'Portfolio DD',
                   color: AppColors.negative,
                   dates: [for (final p in result.trajectory) p.date],
-                  values: [for (final p in result.trajectory) p.portfolioDrawdown * 100.0],
+                  values: [
+                    for (final p in result.trajectory)
+                      p.portfolioDrawdown * 100.0,
+                  ],
                 ),
                 OverlayLineSeries(
                   label: '${benchFund.ticker} DD',
                   color: AppColors.textSecondary,
                   dates: [for (final p in result.trajectory) p.date],
-                  values: [for (final p in result.trajectory) p.benchmarkDrawdown * 100.0],
+                  values: [
+                    for (final p in result.trajectory)
+                      p.benchmarkDrawdown * 100.0,
+                  ],
                 ),
               ],
             ),
@@ -472,13 +558,19 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                     label: 'Portfolio 3Y CAGR',
                     color: AppColors.accent,
                     dates: [for (final r in result.rolling36M) r.date],
-                    values: [for (final r in result.rolling36M) r.portfolioCagr * 100.0],
+                    values: [
+                      for (final r in result.rolling36M)
+                        r.portfolioCagr * 100.0,
+                    ],
                   ),
                   OverlayLineSeries(
                     label: '${benchFund.ticker} 3Y CAGR',
                     color: AppColors.warning,
                     dates: [for (final r in result.rolling36M) r.date],
-                    values: [for (final r in result.rolling36M) r.benchmarkCagr * 100.0],
+                    values: [
+                      for (final r in result.rolling36M)
+                        r.benchmarkCagr * 100.0,
+                    ],
                   ),
                 ],
               ),
@@ -510,7 +602,10 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                 padding: const EdgeInsets.all(14),
                 child: Text(
                   factorNote,
-                  style: const TextStyle(color: AppColors.warning, fontSize: 13),
+                  style: const TextStyle(
+                    color: AppColors.warning,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ),
@@ -538,13 +633,14 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       for (final h in activeHoldings) {for (final r in h.returns) r.date},
     ];
     final common = maps.first
-        .where((d) => benchDates.contains(d) && maps.every((m) => m.contains(d)))
+        .where(
+          (d) => benchDates.contains(d) && maps.every((m) => m.contains(d)),
+        )
         .toList();
     final yrs = {
       for (final d in common)
         if (d.length >= 4) d.substring(0, 4),
-    }.toList()
-      ..sort();
+    }.toList()..sort();
     return yrs;
   }
 
@@ -616,13 +712,15 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                     : allFunds.first.ticker,
                 dropdownColor: AppColors.surfaceElevated,
                 items: allFunds
-                    .map((f) => DropdownMenuItem(
-                          value: f.ticker,
-                          child: Text(
-                            '${f.ticker} — ${f.name}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ))
+                    .map(
+                      (f) => DropdownMenuItem(
+                        value: f.ticker,
+                        child: Text(
+                          '${f.ticker} — ${f.name}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
                     .toList(),
                 onChanged: (val) {
                   if (val != null) _ws.setBenchmarkTicker(val);
@@ -639,14 +737,19 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                     ),
                 ],
                 onWeightChanged: (ticker, val) {
-                  final next = Map<String, double>.from(weightsMap)..[ticker] = val;
+                  final next = Map<String, double>.from(weightsMap)
+                    ..[ticker] = val;
                   _ws.setActiveTickers(_ws.activeTickers, weightsPct: next);
                 },
                 onNormalize: () {
-                  final total = weightsMap.values.fold<double>(0.0, (a, b) => a + b);
+                  final total = weightsMap.values.fold<double>(
+                    0.0,
+                    (a, b) => a + b,
+                  );
                   if (total <= 0) return;
                   final next = {
-                    for (final e in weightsMap.entries) e.key: (e.value / total) * 100.0,
+                    for (final e in weightsMap.entries)
+                      e.key: (e.value / total) * 100.0,
                   };
                   _ws.setActiveTickers(_ws.activeTickers, weightsPct: next);
                 },
@@ -665,7 +768,9 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                     )
                     .toList(),
                 onSelectTicker: _ws.setFocusTicker,
-                onRemoveTicker: _ws.activeTickers.length > 1 ? _ws.removeActiveTicker : null,
+                onRemoveTicker: _ws.activeTickers.length > 1
+                    ? _ws.removeActiveTicker
+                    : null,
                 bulkController: _bulkController,
                 onLoadBulk: _applyBulkTickers,
                 onBulkInputChanged: _onBulkInputChanged,
@@ -688,8 +793,18 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     String effectiveEndYear,
   ) {
     const monthNames = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
 
     return Column(
@@ -762,7 +877,11 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           children: [
             const Text(
               'Initial Amount (\$)',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(width: 5),
             const InfoBubbleIcon(
@@ -1094,7 +1213,10 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
               width: 100,
               child: Text(
                 label,
-                style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
             Expanded(
@@ -1109,7 +1231,11 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
             ),
             Text(
               delta,
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
           ],
         ),
@@ -1135,9 +1261,13 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          outperformed ? Icons.check_circle : Icons.warning_amber_rounded,
+                          outperformed
+                              ? Icons.check_circle
+                              : Icons.warning_amber_rounded,
                           size: 22,
-                          color: outperformed ? AppColors.positive : AppColors.warning,
+                          color: outperformed
+                              ? AppColors.positive
+                              : AppColors.warning,
                         ),
                         const SizedBox(width: 10),
                         Text(
@@ -1147,14 +1277,19 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
-                            color: outperformed ? AppColors.positive : AppColors.negative,
+                            color: outperformed
+                                ? AppColors.positive
+                                : AppColors.negative,
                           ),
                         ),
                       ],
                     ),
                     Text(
                       '$startDate → $endDate (${res.months}M)',
-                      style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -1163,29 +1298,39 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                   icon: Icons.trending_up,
                   color: outperformed ? AppColors.positive : AppColors.negative,
                   label: 'Growth',
-                  value: '\$${(p.finalBalance / 1000).toStringAsFixed(1)}k vs. \$${(b.finalBalance / 1000).toStringAsFixed(1)}k',
-                  delta: '${p.finalBalance >= b.finalBalance ? '+' : ''}\$${((p.finalBalance - b.finalBalance) / 1000).toStringAsFixed(1)}k',
+                  value:
+                      '\$${(p.finalBalance / 1000).toStringAsFixed(1)}k vs. \$${(b.finalBalance / 1000).toStringAsFixed(1)}k',
+                  delta:
+                      '${p.finalBalance >= b.finalBalance ? '+' : ''}\$${((p.finalBalance - b.finalBalance) / 1000).toStringAsFixed(1)}k',
                 ),
                 insightRow(
                   icon: Icons.show_chart,
                   color: lowerRisk ? AppColors.positive : AppColors.warning,
                   label: 'Volatility',
-                  value: '${(p.annualVolatility * 100).toStringAsFixed(2)}% vs. ${(b.annualVolatility * 100).toStringAsFixed(2)}%',
-                  delta: '${volDelta >= 0 ? '+' : ''}${volDelta.toStringAsFixed(2)}%',
+                  value:
+                      '${(p.annualVolatility * 100).toStringAsFixed(2)}% vs. ${(b.annualVolatility * 100).toStringAsFixed(2)}%',
+                  delta:
+                      '${volDelta >= 0 ? '+' : ''}${volDelta.toStringAsFixed(2)}%',
                 ),
                 insightRow(
                   icon: Icons.shield_outlined,
                   color: shallowerDd ? AppColors.positive : AppColors.negative,
                   label: 'Drawdown',
-                  value: '${(p.maxDrawdown * 100).toStringAsFixed(1)}% vs. ${(b.maxDrawdown * 100).toStringAsFixed(1)}%',
-                  delta: '${ddDelta >= 0 ? '+' : ''}${ddDelta.toStringAsFixed(1)}% ${shallowerDd ? 'shallower' : 'deeper'}',
+                  value:
+                      '${(p.maxDrawdown * 100).toStringAsFixed(1)}% vs. ${(b.maxDrawdown * 100).toStringAsFixed(1)}%',
+                  delta:
+                      '${ddDelta >= 0 ? '+' : ''}${ddDelta.toStringAsFixed(1)}% ${shallowerDd ? 'shallower' : 'deeper'}',
                 ),
                 insightRow(
                   icon: Icons.speed,
-                  color: sharpeDelta >= 0 ? AppColors.positive : AppColors.negative,
+                  color: sharpeDelta >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
                   label: 'Sharpe',
-                  value: '${p.sharpeRatio.toStringAsFixed(2)} vs. ${b.sharpeRatio.toStringAsFixed(2)}',
-                  delta: '${sharpeDelta >= 0 ? '+' : ''}${sharpeDelta.toStringAsFixed(2)}',
+                  value:
+                      '${p.sharpeRatio.toStringAsFixed(2)} vs. ${b.sharpeRatio.toStringAsFixed(2)}',
+                  delta:
+                      '${sharpeDelta >= 0 ? '+' : ''}${sharpeDelta.toStringAsFixed(2)}',
                 ),
               ],
             ),
@@ -1197,7 +1342,8 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
             ScorecardMetric(
               title: 'Final Portfolio Balance',
               value: '\$${(p.finalBalance / 1000).toStringAsFixed(1)}k',
-              subtitle: '$benchTicker: \$${(b.finalBalance / 1000).toStringAsFixed(1)}k',
+              subtitle:
+                  '$benchTicker: \$${(b.finalBalance / 1000).toStringAsFixed(1)}k',
               valueColor: AppColors.accent,
             ),
             ScorecardMetric(
@@ -1214,7 +1360,8 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
             ScorecardMetric(
               title: 'Max Drawdown',
               value: '${(p.maxDrawdown * 100).toStringAsFixed(1)}%',
-              subtitle: '$benchTicker: ${(b.maxDrawdown * 100).toStringAsFixed(1)}%',
+              subtitle:
+                  '$benchTicker: ${(b.maxDrawdown * 100).toStringAsFixed(1)}%',
               valueColor: AppColors.negative,
             ),
           ],
@@ -1230,16 +1377,65 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     String money(double v) => '\$${v.toStringAsFixed(0)}';
 
     final rows = [
-      ('Initial Balance', money(p.initialBalance), money(b.initialBalance), AppColors.textPrimary),
-      ('Total Contributed', money(p.totalContributed), money(b.totalContributed), AppColors.textPrimary),
-      ('Final Balance', money(p.finalBalance), money(b.finalBalance), benchmarkCompareColor(p.finalBalance, b.finalBalance)),
+      (
+        'Initial Balance',
+        money(p.initialBalance),
+        money(b.initialBalance),
+        AppColors.textPrimary,
+      ),
+      (
+        'Total Contributed',
+        money(p.totalContributed),
+        money(b.totalContributed),
+        AppColors.textPrimary,
+      ),
+      (
+        'Final Balance',
+        money(p.finalBalance),
+        money(b.finalBalance),
+        benchmarkCompareColor(p.finalBalance, b.finalBalance),
+      ),
       ('CAGR', pct(p.cagr), pct(b.cagr), benchmarkCompareColor(p.cagr, b.cagr)),
-      ('Volatility (Stdev)', pct(p.annualVolatility), pct(b.annualVolatility), benchmarkCompareColor(p.annualVolatility, b.annualVolatility, higherIsBetter: false)),
-      ('Best Year', '${p.bestYear.year}: ${pct(p.bestYear.ret)}', '${b.bestYear.year}: ${pct(b.bestYear.ret)}', benchmarkCompareColor(p.bestYear.ret, b.bestYear.ret)),
-      ('Worst Year', '${p.worstYear.year}: ${pct(p.worstYear.ret)}', '${b.worstYear.year}: ${pct(b.worstYear.ret)}', benchmarkCompareColor(p.worstYear.ret, b.worstYear.ret)),
-      ('Max Drawdown', pct(p.maxDrawdown), pct(b.maxDrawdown), benchmarkCompareColor(p.maxDrawdown, b.maxDrawdown)),
-      ('Sharpe Ratio', p.sharpeRatio.toStringAsFixed(2), b.sharpeRatio.toStringAsFixed(2), benchmarkCompareColor(p.sharpeRatio, b.sharpeRatio)),
-      ('Sortino Ratio', p.sortinoRatio.toStringAsFixed(2), b.sortinoRatio.toStringAsFixed(2), benchmarkCompareColor(p.sortinoRatio, b.sortinoRatio)),
+      (
+        'Volatility (Stdev)',
+        pct(p.annualVolatility),
+        pct(b.annualVolatility),
+        benchmarkCompareColor(
+          p.annualVolatility,
+          b.annualVolatility,
+          higherIsBetter: false,
+        ),
+      ),
+      (
+        'Best Year',
+        '${p.bestYear.year}: ${pct(p.bestYear.ret)}',
+        '${b.bestYear.year}: ${pct(b.bestYear.ret)}',
+        benchmarkCompareColor(p.bestYear.ret, b.bestYear.ret),
+      ),
+      (
+        'Worst Year',
+        '${p.worstYear.year}: ${pct(p.worstYear.ret)}',
+        '${b.worstYear.year}: ${pct(b.worstYear.ret)}',
+        benchmarkCompareColor(p.worstYear.ret, b.worstYear.ret),
+      ),
+      (
+        'Max Drawdown',
+        pct(p.maxDrawdown),
+        pct(b.maxDrawdown),
+        benchmarkCompareColor(p.maxDrawdown, b.maxDrawdown),
+      ),
+      (
+        'Sharpe Ratio',
+        p.sharpeRatio.toStringAsFixed(2),
+        b.sharpeRatio.toStringAsFixed(2),
+        benchmarkCompareColor(p.sharpeRatio, b.sharpeRatio),
+      ),
+      (
+        'Sortino Ratio',
+        p.sortinoRatio.toStringAsFixed(2),
+        b.sortinoRatio.toStringAsFixed(2),
+        benchmarkCompareColor(p.sortinoRatio, b.sortinoRatio),
+      ),
     ];
 
     return AnalyticsTableCard(
@@ -1253,9 +1449,24 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           .map(
             (r) => DataRow(
               cells: [
-                DataCell(Text(r.$1, style: const TextStyle(fontWeight: FontWeight.w500))),
-                DataCell(Text(r.$2, style: TextStyle(fontWeight: FontWeight.w600, color: r.$4))),
-                DataCell(Text(r.$3, style: const TextStyle(color: AppColors.textSecondary))),
+                DataCell(
+                  Text(
+                    r.$1,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    r.$2,
+                    style: TextStyle(fontWeight: FontWeight.w600, color: r.$4),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    r.$3,
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
               ],
             ),
           )
@@ -1263,7 +1474,10 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     );
   }
 
-  Widget _buildTrailingTable(List<BacktestTrailingRow> rows, String benchTicker) {
+  Widget _buildTrailingTable(
+    List<BacktestTrailingRow> rows,
+    String benchTicker,
+  ) {
     String pct(double v) => '${(v * 100).toStringAsFixed(2)}%';
     return AnalyticsTableCard(
       title: 'Trailing Returns vs. $benchTicker',
@@ -1276,13 +1490,21 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       rows: rows.map((r) {
         return DataRow(
           cells: [
-            DataCell(Text(r.label, style: const TextStyle(fontWeight: FontWeight.w600))),
+            DataCell(
+              Text(
+                r.label,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
             DataCell(
               Text(
                 pct(r.portfolioCagr),
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: benchmarkCompareColor(r.portfolioCagr, r.benchmarkCagr),
+                  color: benchmarkCompareColor(
+                    r.portfolioCagr,
+                    r.benchmarkCagr,
+                  ),
                 ),
               ),
             ),
@@ -1292,7 +1514,9 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                 '${r.excess >= 0 ? '+' : ''}${pct(r.excess)}',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: r.excess >= 0 ? AppColors.positive : AppColors.negative,
+                  color: r.excess >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
                 ),
               ),
             ),
@@ -1317,7 +1541,12 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       rows: rows.map((r) {
         return DataRow(
           cells: [
-            DataCell(Text(r.ticker, style: const TextStyle(fontWeight: FontWeight.w700))),
+            DataCell(
+              Text(
+                r.ticker,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
             DataCell(Text('${r.weightPct.toStringAsFixed(1)}%')),
             DataCell(Text(pct(r.cagr))),
             DataCell(Text(pct(r.volatility))),
@@ -1329,16 +1558,29 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     );
   }
 
-  Widget _buildRiskAndReturnTable(PortfolioBacktestResult res, String benchTicker) {
+  Widget _buildRiskAndReturnTable(
+    PortfolioBacktestResult res,
+    String benchTicker,
+  ) {
     final pRets = [for (final t in res.trajectory) t.portfolioReturn];
     final bRets = [for (final t in res.trajectory) t.benchmarkReturn];
     final pairs = [
       for (final t in res.trajectory)
-        AlignedReturnPair(date: t.date, rFund: t.portfolioReturn, rBench: t.benchmarkReturn),
+        AlignedReturnPair(
+          date: t.date,
+          rFund: t.portfolioReturn,
+          rBench: t.benchmarkReturn,
+        ),
     ];
 
-    final pTail = computeTailRiskMetrics(pRets, annualRf: _ws.riskFreeRateAnnual);
-    final bTail = computeTailRiskMetrics(bRets, annualRf: _ws.riskFreeRateAnnual);
+    final pTail = computeTailRiskMetrics(
+      pRets,
+      annualRf: _ws.riskFreeRateAnnual,
+    );
+    final bTail = computeTailRiskMetrics(
+      bRets,
+      annualRf: _ws.riskFreeRateAnnual,
+    );
     final capm = runCapmRegression(pairs, annualRf: _ws.riskFreeRateAnnual);
     final capture = computeDualBetaAndCapture(pairs);
 
@@ -1346,20 +1588,105 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     String num2(double v) => v.toStringAsFixed(2);
 
     final rows = [
-      ('Arithmetic Mean (Annualized)', pct(pTail.arithmeticMeanAnnual), pct(bTail.arithmeticMeanAnnual), benchmarkCompareColor(pTail.arithmeticMeanAnnual, bTail.arithmeticMeanAnnual)),
-      ('Geometric Mean (CAGR)', pct(pTail.geometricMeanAnnual), pct(bTail.geometricMeanAnnual), benchmarkCompareColor(pTail.geometricMeanAnnual, bTail.geometricMeanAnnual)),
-      ('Downside Deviation (Annualized)', pct(pTail.downsideDeviationAnnual), pct(bTail.downsideDeviationAnnual), benchmarkCompareColor(pTail.downsideDeviationAnnual, bTail.downsideDeviationAnnual, higherIsBetter: false)),
-      ('Skewness', num2(pTail.skewness), num2(bTail.skewness), AppColors.textPrimary),
-      ('Excess Kurtosis', num2(pTail.excessKurtosis), num2(bTail.excessKurtosis), AppColors.textPrimary),
-      ('Historical VaR (5% Monthly)', pct(pTail.historicalVar95Monthly), pct(bTail.historicalVar95Monthly), benchmarkCompareColor(pTail.historicalVar95Monthly, bTail.historicalVar95Monthly)),
-      ('Conditional VaR / CVaR (5% Monthly)', pct(pTail.cvar95Monthly), pct(bTail.cvar95Monthly), benchmarkCompareColor(pTail.cvar95Monthly, bTail.cvar95Monthly)),
-      ('Beta (vs. $benchTicker)', num2(capm.beta), '1.00', AppColors.textPrimary),
-      ('CAPM Alpha (Annualized)', pct(capm.annualizedAlpha), '0.00%', benchmarkCompareColor(capm.annualizedAlpha, 0.0)),
+      (
+        'Arithmetic Mean (Annualized)',
+        pct(pTail.arithmeticMeanAnnual),
+        pct(bTail.arithmeticMeanAnnual),
+        benchmarkCompareColor(
+          pTail.arithmeticMeanAnnual,
+          bTail.arithmeticMeanAnnual,
+        ),
+      ),
+      (
+        'Geometric Mean (CAGR)',
+        pct(pTail.geometricMeanAnnual),
+        pct(bTail.geometricMeanAnnual),
+        benchmarkCompareColor(
+          pTail.geometricMeanAnnual,
+          bTail.geometricMeanAnnual,
+        ),
+      ),
+      (
+        'Downside Deviation (Annualized)',
+        pct(pTail.downsideDeviationAnnual),
+        pct(bTail.downsideDeviationAnnual),
+        benchmarkCompareColor(
+          pTail.downsideDeviationAnnual,
+          bTail.downsideDeviationAnnual,
+          higherIsBetter: false,
+        ),
+      ),
+      (
+        'Skewness',
+        num2(pTail.skewness),
+        num2(bTail.skewness),
+        AppColors.textPrimary,
+      ),
+      (
+        'Excess Kurtosis',
+        num2(pTail.excessKurtosis),
+        num2(bTail.excessKurtosis),
+        AppColors.textPrimary,
+      ),
+      (
+        'Historical VaR (5% Monthly)',
+        pct(pTail.historicalVar95Monthly),
+        pct(bTail.historicalVar95Monthly),
+        benchmarkCompareColor(
+          pTail.historicalVar95Monthly,
+          bTail.historicalVar95Monthly,
+        ),
+      ),
+      (
+        'Conditional VaR / CVaR (5% Monthly)',
+        pct(pTail.cvar95Monthly),
+        pct(bTail.cvar95Monthly),
+        benchmarkCompareColor(pTail.cvar95Monthly, bTail.cvar95Monthly),
+      ),
+      (
+        'Beta (vs. $benchTicker)',
+        num2(capm.beta),
+        '1.00',
+        AppColors.textPrimary,
+      ),
+      (
+        'CAPM Alpha (Annualized)',
+        pct(capm.annualizedAlpha),
+        '0.00%',
+        benchmarkCompareColor(capm.annualizedAlpha, 0.0),
+      ),
       ('R²', pct(capm.rSquared), '100.00%', AppColors.textPrimary),
-      ('Upside Capture', '${capture.upCapture.toStringAsFixed(1)}%', '100.0%', benchmarkCompareColor(capture.upCapture, 100.0)),
-      ('Downside Capture', '${capture.downCapture.toStringAsFixed(1)}%', '100.0%', benchmarkCompareColor(capture.downCapture, 100.0, higherIsBetter: false)),
-      ('Positive Months', '${pTail.positiveMonthsPct.toStringAsFixed(1)}%', '${bTail.positiveMonthsPct.toStringAsFixed(1)}%', benchmarkCompareColor(pTail.positiveMonthsPct, bTail.positiveMonthsPct)),
-      ('Calmar Ratio (CAGR / |MaxDD|)', num2(res.portfolioStats.calmarRatio), num2(res.benchmarkStats.calmarRatio), benchmarkCompareColor(res.portfolioStats.calmarRatio, res.benchmarkStats.calmarRatio)),
+      (
+        'Upside Capture',
+        '${capture.upCapture.toStringAsFixed(1)}%',
+        '100.0%',
+        benchmarkCompareColor(capture.upCapture, 100.0),
+      ),
+      (
+        'Downside Capture',
+        '${capture.downCapture.toStringAsFixed(1)}%',
+        '100.0%',
+        benchmarkCompareColor(
+          capture.downCapture,
+          100.0,
+          higherIsBetter: false,
+        ),
+      ),
+      (
+        'Positive Months',
+        '${pTail.positiveMonthsPct.toStringAsFixed(1)}%',
+        '${bTail.positiveMonthsPct.toStringAsFixed(1)}%',
+        benchmarkCompareColor(pTail.positiveMonthsPct, bTail.positiveMonthsPct),
+      ),
+      (
+        'Calmar Ratio (CAGR / |MaxDD|)',
+        num2(res.portfolioStats.calmarRatio),
+        num2(res.benchmarkStats.calmarRatio),
+        benchmarkCompareColor(
+          res.portfolioStats.calmarRatio,
+          res.benchmarkStats.calmarRatio,
+        ),
+      ),
     ];
 
     return AnalyticsTableCard(
@@ -1373,9 +1700,24 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           .map(
             (r) => DataRow(
               cells: [
-                DataCell(Text(r.$1, style: const TextStyle(fontWeight: FontWeight.w500))),
-                DataCell(Text(r.$2, style: TextStyle(fontWeight: FontWeight.w600, color: r.$4))),
-                DataCell(Text(r.$3, style: const TextStyle(color: AppColors.textSecondary))),
+                DataCell(
+                  Text(
+                    r.$1,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    r.$2,
+                    style: TextStyle(fontWeight: FontWeight.w600, color: r.$4),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    r.$3,
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
               ],
             ),
           )
@@ -1398,7 +1740,20 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     }
     final annMap = {for (final a in annuals) a.year: a.portfolioReturn};
     final years = byYearMonth.keys.toList()..sort((a, b) => b.compareTo(a));
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
 
     return AnalyticsTableCard(
       title: 'Monthly Returns Calendar (%)',
@@ -1412,7 +1767,9 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
         final ann = annMap[yr] ?? 0.0;
         return DataRow(
           cells: [
-            DataCell(Text(yr, style: const TextStyle(fontWeight: FontWeight.w700))),
+            DataCell(
+              Text(yr, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
             for (int m = 1; m <= 12; m++)
               DataCell(
                 mMap.containsKey(m)
@@ -1420,10 +1777,15 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                         '${(mMap[m]! * 100).toStringAsFixed(1)}%',
                         style: TextStyle(
                           fontSize: 12,
-                          color: mMap[m]! >= 0 ? AppColors.positive : AppColors.negative,
+                          color: mMap[m]! >= 0
+                              ? AppColors.positive
+                              : AppColors.negative,
                         ),
                       )
-                    : const Text('—', style: TextStyle(color: AppColors.textSecondary)),
+                    : const Text(
+                        '—',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
               ),
             DataCell(
               Text(
@@ -1481,16 +1843,23 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
               .map(
                 (r) => DataRow(
                   cells: [
-                    DataCell(Text(r.year, style: const TextStyle(fontWeight: FontWeight.w600))),
-                    DataCell(Text(
-                      '\$${r.portfolioIncome.toStringAsFixed(0)}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: r.portfolioIncome >= r.benchmarkIncome
-                            ? AppColors.positive
-                            : AppColors.negative,
+                    DataCell(
+                      Text(
+                        r.year,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                    )),
+                    ),
+                    DataCell(
+                      Text(
+                        '\$${r.portfolioIncome.toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: r.portfolioIncome >= r.benchmarkIncome
+                              ? AppColors.positive
+                              : AppColors.negative,
+                        ),
+                      ),
+                    ),
                     DataCell(Text('\$${r.benchmarkIncome.toStringAsFixed(0)}')),
                     DataCell(Text('\$${r.endingValue.toStringAsFixed(0)}')),
                   ],
@@ -1506,8 +1875,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     return ChartCard(
       title:
           'Style Analysis (FF 3-Factor · R² ${(reg.rSquared * 100).toStringAsFixed(1)}% · α ${(reg.alpha.annualized * 100).toStringAsFixed(2)}%/yr)',
-      infoText:
-          'Decomposes your backtested portfolio into Market (MKT-RF), Size (SMB), and Value (HML) factor exposures.',
+      infoText: 'Decomposes your backtested portfolio into Market (MKT-RF), Size (SMB), and Value (HML) factor exposures.',
       child: FactorLoadingsChart(loadings: reg.loadings),
     );
   }
@@ -1516,8 +1884,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     return AnalyticsTableCard(
       title:
           'Portfolio Factor Regression (FF 6-Factor · R² ${(reg.rSquared * 100).toStringAsFixed(1)}% · α ${(reg.alpha.annualized * 100).toStringAsFixed(2)}%/yr)',
-      infoText:
-          'Full 6-Factor OLS regression (Market, Size, Value, Profitability, Investment, Momentum) on your backtested portfolio returns.',
+      infoText: 'Full 6-Factor OLS regression (Market, Size, Value, Profitability, Investment, Momentum) on your backtested portfolio returns.',
       columns: const [
         DataColumn(label: Text('Factor')),
         DataColumn(label: Text('Beta'), numeric: true),
@@ -1530,15 +1897,25 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           .map(
             (l) => DataRow(
               cells: [
-                DataCell(Text(l.symbol, style: const TextStyle(fontWeight: FontWeight.w600))),
+                DataCell(
+                  Text(
+                    l.symbol,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
                 DataCell(Text(l.beta.toStringAsFixed(3))),
                 DataCell(Text(l.stdError.toStringAsFixed(3))),
                 DataCell(Text(l.tStat.toStringAsFixed(2))),
                 DataCell(Text(l.pVal.toStringAsFixed(4))),
-                DataCell(Text(
-                  l.stars,
-                  style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w700),
-                )),
+                DataCell(
+                  Text(
+                    l.stars,
+                    style: const TextStyle(
+                      color: AppColors.warning,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ],
             ),
           )
@@ -1546,7 +1923,10 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     );
   }
 
-  Widget _buildRegimeTable(List<RegimePerformanceRow> rows, String benchTicker) {
+  Widget _buildRegimeTable(
+    List<RegimePerformanceRow> rows,
+    String benchTicker,
+  ) {
     return AnalyticsTableCard(
       title: 'Regime Performance (${_regimeMode.label})',
       columns: [
@@ -1561,26 +1941,41 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           .map(
             (r) => DataRow(
               cells: [
-                DataCell(Text(r.regime, style: const TextStyle(fontWeight: FontWeight.w600))),
+                DataCell(
+                  Text(
+                    r.regime,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
                 DataCell(Text('${r.months}')),
-                DataCell(Text(
-                  '${(r.portfolioAnnReturn * 100).toStringAsFixed(2)}%',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: r.portfolioAnnReturn >= r.benchmarkAnnReturn
-                        ? AppColors.positive
-                        : AppColors.negative,
+                DataCell(
+                  Text(
+                    '${(r.portfolioAnnReturn * 100).toStringAsFixed(2)}%',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: r.portfolioAnnReturn >= r.benchmarkAnnReturn
+                          ? AppColors.positive
+                          : AppColors.negative,
+                    ),
                   ),
-                )),
-                DataCell(Text('${(r.benchmarkAnnReturn * 100).toStringAsFixed(2)}%')),
-                DataCell(Text(
-                  '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(2)}%',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: r.excessReturn >= 0 ? AppColors.positive : AppColors.negative,
+                ),
+                DataCell(
+                  Text('${(r.benchmarkAnnReturn * 100).toStringAsFixed(2)}%'),
+                ),
+                DataCell(
+                  Text(
+                    '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(2)}%',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: r.excessReturn >= 0
+                          ? AppColors.positive
+                          : AppColors.negative,
+                    ),
                   ),
-                )),
-                DataCell(Text('${(r.portfolioAnnVol * 100).toStringAsFixed(2)}%')),
+                ),
+                DataCell(
+                  Text('${(r.portfolioAnnVol * 100).toStringAsFixed(2)}%'),
+                ),
               ],
             ),
           )
@@ -1588,7 +1983,10 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     );
   }
 
-  Widget _buildCrisisReplayTable(List<CrisisReplayRow> rows, String benchTicker) {
+  Widget _buildCrisisReplayTable(
+    List<CrisisReplayRow> rows,
+    String benchTicker,
+  ) {
     return AnalyticsTableCard(
       title: 'Historical Crisis Replay (vs. $benchTicker)',
       columns: [
@@ -1602,29 +2000,47 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       rows: rows.map((r) {
         return DataRow(
           cells: [
-            DataCell(Text(r.name, style: const TextStyle(fontWeight: FontWeight.w600))),
-            DataCell(Text(r.period, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary))),
-            DataCell(Text(
-              '${(r.portfolioReturn * 100).toStringAsFixed(1)}%',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: r.portfolioReturn >= r.benchmarkReturn
-                    ? AppColors.positive
-                    : AppColors.negative,
+            DataCell(
+              Text(r.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            DataCell(
+              Text(
+                r.period,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
               ),
-            )),
+            ),
+            DataCell(
+              Text(
+                '${(r.portfolioReturn * 100).toStringAsFixed(1)}%',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: r.portfolioReturn >= r.benchmarkReturn
+                      ? AppColors.positive
+                      : AppColors.negative,
+                ),
+              ),
+            ),
             DataCell(Text('${(r.benchmarkReturn * 100).toStringAsFixed(1)}%')),
-            DataCell(Text(
-              '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(1)}%',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: r.excessReturn >= 0 ? AppColors.positive : AppColors.negative,
+            DataCell(
+              Text(
+                '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(1)}%',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: r.excessReturn >= 0
+                      ? AppColors.positive
+                      : AppColors.negative,
+                ),
               ),
-            )),
-            DataCell(Text(
-              '${(r.portfolioMaxDd * 100).toStringAsFixed(1)}%',
-              style: const TextStyle(color: AppColors.negative),
-            )),
+            ),
+            DataCell(
+              Text(
+                '${(r.portfolioMaxDd * 100).toStringAsFixed(1)}%',
+                style: const TextStyle(color: AppColors.negative),
+              ),
+            ),
           ],
         );
       }).toList(),
@@ -1684,7 +2100,9 @@ class _SidebarTabButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
         decoration: BoxDecoration(
-          color: selected ? AppColors.accent.withValues(alpha: 0.16) : AppColors.surfaceElevated,
+          color: selected
+              ? AppColors.accent.withValues(alpha: 0.16)
+              : AppColors.surfaceElevated,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: selected ? AppColors.accent : AppColors.border,

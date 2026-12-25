@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/factor_engine.dart';
 import '../models/saved_portfolio.dart';
 import '../theme/app_theme.dart';
@@ -8,12 +10,7 @@ import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
 
-enum PageTemplateKind {
-  analytics,
-  portfolio,
-  simulation,
-  screener,
-}
+enum PageTemplateKind { analytics, portfolio, simulation, screener }
 
 /// Interactive preview gallery for the 4 full-page studio templates.
 class TemplateGalleryScreen extends StatefulWidget {
@@ -54,7 +51,14 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
   static const _catalog = [
     ('VOO', 'Vanguard S&P 500 ETF', 'US Large Cap', 12.8, 15.1, 0.78),
     ('QQQ', 'Invesco QQQ Trust', 'US Large Growth', 17.4, 20.6, 0.81),
-    ('IJS', 'iShares S&P Small-Cap 600 Value', 'US Small Value', 11.2, 19.4, 0.56),
+    (
+      'IJS',
+      'iShares S&P Small-Cap 600 Value',
+      'US Small Value',
+      11.2,
+      19.4,
+      0.56,
+    ),
     ('SCHD', 'Schwab U.S. Dividend Equity', 'US Value', 11.9, 14.3, 0.74),
     ('BND', 'Vanguard Total Bond Market', 'Fixed Income', 3.4, 5.1, 0.28),
   ];
@@ -131,7 +135,8 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
       if (valid.isNotEmpty) {
         _active = valid;
         _focused = valid.first;
-        _bulkStatus = 'Preview loaded ${valid.length} ticker(s)'
+        _bulkStatus =
+            'Preview loaded ${valid.length} ticker(s)'
             '${unknown.isNotEmpty ? ' · Unknown: ${unknown.join(', ')}' : ''}';
       } else {
         _bulkStatus = 'No matching sample tickers: ${unknown.join(', ')}';
@@ -158,7 +163,10 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
             children: [
               const Text(
                 'Page Template Preview:',
-                style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
               ),
               SegmentedButton<PageTemplateKind>(
                 segments: const [
@@ -184,7 +192,8 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
                   ),
                 ],
                 selected: {_selectedTemplate},
-                onSelectionChanged: (s) => setState(() => _selectedTemplate = s.first),
+                onSelectionChanged: (s) =>
+                    setState(() => _selectedTemplate = s.first),
               ),
             ],
           ),
@@ -289,11 +298,21 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
           rows: _sampleLoadings.map((l) {
             return DataRow(
               cells: [
-                DataCell(Text(l.symbol, style: const TextStyle(fontWeight: FontWeight.w600))),
+                DataCell(
+                  Text(
+                    l.symbol,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
                 DataCell(Text(l.beta.toStringAsFixed(2))),
                 DataCell(Text(l.stdError.toStringAsFixed(2))),
                 DataCell(Text(l.tStat.toStringAsFixed(2))),
-                DataCell(Text(l.stars, style: const TextStyle(color: AppColors.warning))),
+                DataCell(
+                  Text(
+                    l.stars,
+                    style: const TextStyle(color: AppColors.warning),
+                  ),
+                ),
               ],
             );
           }).toList(),
@@ -310,33 +329,40 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
       final found = _catalog.firstWhere((c) => c.$1 == w.ticker);
       return s + (w.weightPct * normFactor / 100.0) * found.$4;
     });
-    final weightedRisk = _weights.fold<double>(0.0, (s, w) {
-      final found = _catalog.firstWhere((c) => c.$1 == w.ticker);
-      return s + (w.weightPct * normFactor / 100.0) * found.$5;
-    }) * 0.88;
+    final weightedRisk =
+        _weights.fold<double>(0.0, (s, w) {
+          final found = _catalog.firstWhere((c) => c.$1 == w.ticker);
+          return s + (w.weightPct * normFactor / 100.0) * found.$5;
+        }) *
+        0.88;
 
     return StudioScaffold(
       title: 'Template 2: Portfolio Builder & Backtest Page',
-      subtitle: 'WeightAllocationEditor + EfficientFrontierChart + Holdings Summary',
+      subtitle:
+          'WeightAllocationEditor + EfficientFrontierChart + Holdings Summary',
       headerActions: [
         PortfolioPickerButton(
           label: 'Save / Load Portfolio',
           currentHoldings: () => _weights
-              .map((w) => PortfolioHolding(
-                    ticker: w.ticker,
-                    name: w.name,
-                    weightPct: w.weightPct,
-                  ))
+              .map(
+                (w) => PortfolioHolding(
+                  ticker: w.ticker,
+                  name: w.name,
+                  weightPct: w.weightPct,
+                ),
+              )
               .toList(),
           onLoadPortfolio: (pf) {
             final known = _catalog.map((c) => c.$1).toSet();
             final loaded = pf.holdings
                 .where((h) => known.contains(h.ticker))
-                .map((h) => WeightAllocationItem(
-                      ticker: h.ticker,
-                      name: h.name,
-                      weightPct: h.weightPct,
-                    ))
+                .map(
+                  (h) => WeightAllocationItem(
+                    ticker: h.ticker,
+                    name: h.name,
+                    weightPct: h.weightPct,
+                  ),
+                )
                 .toList();
             if (loaded.isNotEmpty) {
               setState(() => _weights = loaded);
@@ -352,9 +378,15 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
             onWeightChanged: (ticker, val) {
               setState(() {
                 _weights = _weights
-                    .map((w) => w.ticker == ticker
-                        ? WeightAllocationItem(ticker: w.ticker, name: w.name, weightPct: val)
-                        : w)
+                    .map(
+                      (w) => w.ticker == ticker
+                          ? WeightAllocationItem(
+                              ticker: w.ticker,
+                              name: w.name,
+                              weightPct: val,
+                            )
+                          : w,
+                    )
                     .toList();
               });
             },
@@ -362,11 +394,13 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
               if (totalW <= 0) return;
               setState(() {
                 _weights = _weights
-                    .map((w) => WeightAllocationItem(
-                          ticker: w.ticker,
-                          name: w.name,
-                          weightPct: (w.weightPct / totalW) * 100.0,
-                        ))
+                    .map(
+                      (w) => WeightAllocationItem(
+                        ticker: w.ticker,
+                        name: w.name,
+                        weightPct: (w.weightPct / totalW) * 100.0,
+                      ),
+                    )
                     .toList();
               });
             },
@@ -390,7 +424,8 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
             ),
             ScorecardMetric(
               title: 'Sharpe Ratio',
-              value: ((weightedRet - 3.0) / math.max(0.1, weightedRisk)).toStringAsFixed(2),
+              value: ((weightedRet - 3.0) / math.max(0.1, weightedRisk))
+                  .toStringAsFixed(2),
               subtitle: 'Rf = 3.0%',
             ),
             const ScorecardMetric(
@@ -452,7 +487,8 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
     final end = fanPoints.last;
     return StudioScaffold(
       title: 'Template 3: Simulation & Calculator Page',
-      subtitle: 'ParameterSliderGroup + Outcome Scorecards + PercentileFanChart',
+      subtitle:
+          'ParameterSliderGroup + Outcome Scorecards + PercentileFanChart',
       sidebar: Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -530,13 +566,15 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
             ),
             ScorecardMetric(
               title: 'Total Contributed',
-              value: '\$${((_initialBalance + _monthlyContrib * 12 * years) / 1000).toStringAsFixed(0)}k',
+              value:
+                  '\$${((_initialBalance + _monthlyContrib * 12 * years) / 1000).toStringAsFixed(0)}k',
               subtitle: 'Principal invested',
             ),
           ],
         ),
         ChartCard(
-          title: 'Wealth Trajectory Percentile Fan (P10 / P25 / P50 / P75 / P90)',
+          title:
+              'Wealth Trajectory Percentile Fan (P10 / P25 / P50 / P75 / P90)',
           child: PercentileFanChart(points: fanPoints),
         ),
       ],
@@ -560,13 +598,15 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
         FilterToolbar(
           searchController: _screenerSearchCtrl,
           onSearchChanged: (v) => setState(() => _screenerQuery = v),
-          filters: ['All', 'US Large Cap', 'US Small Value', 'Fixed Income'].map((cat) {
-            return ChoiceChip(
-              label: Text(cat),
-              selected: _assetClassFilter == cat,
-              onSelected: (_) => setState(() => _assetClassFilter = cat),
-            );
-          }).toList(),
+          filters: ['All', 'US Large Cap', 'US Small Value', 'Fixed Income']
+              .map((cat) {
+                return ChoiceChip(
+                  label: Text(cat),
+                  selected: _assetClassFilter == cat,
+                  onSelected: (_) => setState(() => _assetClassFilter = cat),
+                );
+              })
+              .toList(),
         ),
         AnalyticsTableCard(
           title: 'Screener Results (${filtered.length} funds)',
@@ -581,7 +621,15 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
           rows: filtered.map((c) {
             return DataRow(
               cells: [
-                DataCell(Text(c.$1, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent))),
+                DataCell(
+                  Text(
+                    c.$1,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                ),
                 DataCell(Text(c.$2)),
                 DataCell(Text(c.$3)),
                 DataCell(Text('${c.$4.toStringAsFixed(1)}%')),

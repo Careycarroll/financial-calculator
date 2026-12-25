@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../engine/econ_cost_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
@@ -57,7 +58,8 @@ class _EconCostScreenState extends State<EconCostScreen> {
 
     return StudioScaffold(
       title: 'Econ & Managerial Cost Studio',
-      subtitle: 'Contribution Margin & Break-Even · Supply/Demand · Consumer Utility',
+      subtitle:
+          'Contribution Margin & Break-Even · Supply/Demand · Consumer Utility',
       headerActions: [
         SegmentedButton<int>(
           segments: const [
@@ -72,31 +74,38 @@ class _EconCostScreenState extends State<EconCostScreen> {
       sidebar: _buildSidebar(),
       sections: [
         if (_tab == 0) ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'Break-Even Volume',
-              value: '${be.breakEvenUnits.toStringAsFixed(0)} units',
-              subtitle: 'Revenue: \$${(be.breakEvenRevenue / 1000).toStringAsFixed(1)}k',
-              valueColor: AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'Contribution Margin',
-              value: '\$${be.cmPerUnit.toStringAsFixed(2)} / u',
-              subtitle: 'CM Ratio: ${be.cmRatioPct.toStringAsFixed(1)}%',
-            ),
-            ScorecardMetric(
-              title: 'Operating Income (EBIT)',
-              value: '\$${(be.operatingIncome / 1000).toStringAsFixed(1)}k',
-              subtitle: 'DOL: ${be.operatingLeverage.toStringAsFixed(2)}x',
-              valueColor: be.operatingIncome >= 0 ? AppColors.positive : AppColors.negative,
-            ),
-            ScorecardMetric(
-              title: 'Margin of Safety',
-              value: '${be.marginOfSafetyPct.toStringAsFixed(1)}%',
-              subtitle: 'Buffer above break-even',
-              valueColor: be.marginOfSafetyPct >= 20 ? AppColors.positive : AppColors.warning,
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'Break-Even Volume',
+                value: '${be.breakEvenUnits.toStringAsFixed(0)} units',
+                subtitle:
+                    'Revenue: \$${(be.breakEvenRevenue / 1000).toStringAsFixed(1)}k',
+                valueColor: AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'Contribution Margin',
+                value: '\$${be.cmPerUnit.toStringAsFixed(2)} / u',
+                subtitle: 'CM Ratio: ${be.cmRatioPct.toStringAsFixed(1)}%',
+              ),
+              ScorecardMetric(
+                title: 'Operating Income (EBIT)',
+                value: '\$${(be.operatingIncome / 1000).toStringAsFixed(1)}k',
+                subtitle: 'DOL: ${be.operatingLeverage.toStringAsFixed(2)}x',
+                valueColor: be.operatingIncome >= 0
+                    ? AppColors.positive
+                    : AppColors.negative,
+              ),
+              ScorecardMetric(
+                title: 'Margin of Safety',
+                value: '${be.marginOfSafetyPct.toStringAsFixed(1)}%',
+                subtitle: 'Buffer above break-even',
+                valueColor: be.marginOfSafetyPct >= 20
+                    ? AppColors.positive
+                    : AppColors.warning,
+              ),
+            ],
+          ),
           ChartCard(
             title: 'CVP Chart: Total Revenue vs. Total Cost (\$)',
             child: MultiSeriesLineChart(
@@ -119,31 +128,38 @@ class _EconCostScreenState extends State<EconCostScreen> {
             ),
           ),
         ] else if (_tab == 1) ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'Equilibrium (P* / Q*)',
-              value: '\$${sd.eqPrice.toStringAsFixed(2)} / ${sd.eqQuantity.toStringAsFixed(1)}',
-              subtitle: 'With Tax Q: ${sd.taxQuantity.toStringAsFixed(1)}',
-              valueColor: AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'Consumer Surplus',
-              value: '\$${sd.consumerSurplus.toStringAsFixed(0)}',
-              subtitle: 'Buyer P: \$${sd.buyerPriceWithTax.toStringAsFixed(2)}',
-              valueColor: AppColors.positive,
-            ),
-            ScorecardMetric(
-              title: 'Producer Surplus',
-              value: '\$${sd.producerSurplus.toStringAsFixed(0)}',
-              subtitle: 'Seller P: \$${sd.sellerPriceWithTax.toStringAsFixed(2)}',
-            ),
-            ScorecardMetric(
-              title: 'Deadweight Loss',
-              value: '\$${sd.deadweightLoss.toStringAsFixed(1)}',
-              subtitle: 'From \$${_unitTax.toStringAsFixed(0)}/unit tax',
-              valueColor: sd.deadweightLoss > 0 ? AppColors.negative : AppColors.positive,
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'Equilibrium (P* / Q*)',
+                value:
+                    '\$${sd.eqPrice.toStringAsFixed(2)} / ${sd.eqQuantity.toStringAsFixed(1)}',
+                subtitle: 'With Tax Q: ${sd.taxQuantity.toStringAsFixed(1)}',
+                valueColor: AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'Consumer Surplus',
+                value: '\$${sd.consumerSurplus.toStringAsFixed(0)}',
+                subtitle:
+                    'Buyer P: \$${sd.buyerPriceWithTax.toStringAsFixed(2)}',
+                valueColor: AppColors.positive,
+              ),
+              ScorecardMetric(
+                title: 'Producer Surplus',
+                value: '\$${sd.producerSurplus.toStringAsFixed(0)}',
+                subtitle:
+                    'Seller P: \$${sd.sellerPriceWithTax.toStringAsFixed(2)}',
+              ),
+              ScorecardMetric(
+                title: 'Deadweight Loss',
+                value: '\$${sd.deadweightLoss.toStringAsFixed(1)}',
+                subtitle: 'From \$${_unitTax.toStringAsFixed(0)}/unit tax',
+                valueColor: sd.deadweightLoss > 0
+                    ? AppColors.negative
+                    : AppColors.positive,
+              ),
+            ],
+          ),
           ChartCard(
             title: 'Market Equilibrium: Demand vs. Supply Curves',
             child: MultiSeriesLineChart(
@@ -173,25 +189,28 @@ class _EconCostScreenState extends State<EconCostScreen> {
             ),
           ),
         ] else ...[
-          ScorecardGrid(metrics: [
-            ScorecardMetric(
-              title: 'Optimal Bundle (X*, Y*)',
-              value: '(${ct.optimalX.toStringAsFixed(1)}, ${ct.optimalY.toStringAsFixed(1)})',
-              subtitle: 'Income \$${_income.toStringAsFixed(0)}',
-              valueColor: AppColors.positive,
-            ),
-            ScorecardMetric(
-              title: 'Max Utility U(X*, Y*)',
-              value: ct.maxUtility.toStringAsFixed(2),
-              subtitle: 'Cobb-Douglas α=${_alpha.toStringAsFixed(2)}',
-              valueColor: AppColors.accent,
-            ),
-            ScorecardMetric(
-              title: 'MRS (= Px / Py)',
-              value: ct.priceRatio.toStringAsFixed(2),
-              subtitle: 'Tangency slope at optimum',
-            ),
-          ]),
+          ScorecardGrid(
+            metrics: [
+              ScorecardMetric(
+                title: 'Optimal Bundle (X*, Y*)',
+                value:
+                    '(${ct.optimalX.toStringAsFixed(1)}, ${ct.optimalY.toStringAsFixed(1)})',
+                subtitle: 'Income \$${_income.toStringAsFixed(0)}',
+                valueColor: AppColors.positive,
+              ),
+              ScorecardMetric(
+                title: 'Max Utility U(X*, Y*)',
+                value: ct.maxUtility.toStringAsFixed(2),
+                subtitle: 'Cobb-Douglas α=${_alpha.toStringAsFixed(2)}',
+                valueColor: AppColors.accent,
+              ),
+              ScorecardMetric(
+                title: 'MRS (= Px / Py)',
+                value: ct.priceRatio.toStringAsFixed(2),
+                subtitle: 'Tangency slope at optimum',
+              ),
+            ],
+          ),
           ChartCard(
             title: 'Budget Constraint vs. Indifference Curve (U*)',
             child: MultiSeriesLineChart(
@@ -271,110 +290,110 @@ class _EconCostScreenState extends State<EconCostScreen> {
                 }),
               )
             : _tab == 1
-                ? ParameterSliderGroup(
-                    title: 'Supply & Demand Inputs',
-                    items: [
-                      ParameterSliderItem(
-                        id: 'di',
-                        label: 'Demand Intercept (a)',
-                        value: _demInt,
-                        min: 30,
-                        max: 200,
-                        divisions: 34,
-                        formatValue: (v) => '\$${v.toStringAsFixed(0)}',
-                      ),
-                      ParameterSliderItem(
-                        id: 'ds',
-                        label: 'Demand Slope (b)',
-                        value: _demSlope,
-                        min: 0.2,
-                        max: 4.0,
-                        divisions: 38,
-                        formatValue: (v) => v.toStringAsFixed(1),
-                      ),
-                      ParameterSliderItem(
-                        id: 'si',
-                        label: 'Supply Intercept (c)',
-                        value: _supInt,
-                        min: 0,
-                        max: 80,
-                        divisions: 16,
-                        formatValue: (v) => '\$${v.toStringAsFixed(0)}',
-                      ),
-                      ParameterSliderItem(
-                        id: 'ss',
-                        label: 'Supply Slope (d)',
-                        value: _supSlope,
-                        min: 0.2,
-                        max: 4.0,
-                        divisions: 38,
-                        formatValue: (v) => v.toStringAsFixed(1),
-                      ),
-                      ParameterSliderItem(
-                        id: 'tax',
-                        label: 'Per-Unit Tax',
-                        value: _unitTax,
-                        min: 0,
-                        max: 40,
-                        divisions: 40,
-                        formatValue: (v) => '\$${v.toStringAsFixed(0)}',
-                      ),
-                    ],
-                    onChanged: (id, val) => setState(() {
-                      if (id == 'di') _demInt = val;
-                      if (id == 'ds') _demSlope = val;
-                      if (id == 'si') _supInt = val;
-                      if (id == 'ss') _supSlope = val;
-                      if (id == 'tax') _unitTax = val;
-                    }),
-                  )
-                : ParameterSliderGroup(
-                    title: 'Consumer Choice Inputs',
-                    items: [
-                      ParameterSliderItem(
-                        id: 'inc',
-                        label: 'Budget Income (M)',
-                        value: _income,
-                        min: 100,
-                        max: 5000,
-                        divisions: 49,
-                        formatValue: (v) => '\$${v.toStringAsFixed(0)}',
-                      ),
-                      ParameterSliderItem(
-                        id: 'px',
-                        label: 'Price of Good X',
-                        value: _priceX,
-                        min: 5,
-                        max: 100,
-                        divisions: 19,
-                        formatValue: (v) => '\$${v.toStringAsFixed(0)}',
-                      ),
-                      ParameterSliderItem(
-                        id: 'py',
-                        label: 'Price of Good Y',
-                        value: _priceY,
-                        min: 5,
-                        max: 100,
-                        divisions: 19,
-                        formatValue: (v) => '\$${v.toStringAsFixed(0)}',
-                      ),
-                      ParameterSliderItem(
-                        id: 'alp',
-                        label: 'Preference Weight (α)',
-                        value: _alpha,
-                        min: 0.1,
-                        max: 0.9,
-                        divisions: 16,
-                        formatValue: (v) => v.toStringAsFixed(2),
-                      ),
-                    ],
-                    onChanged: (id, val) => setState(() {
-                      if (id == 'inc') _income = val;
-                      if (id == 'px') _priceX = val;
-                      if (id == 'py') _priceY = val;
-                      if (id == 'alp') _alpha = val;
-                    }),
+            ? ParameterSliderGroup(
+                title: 'Supply & Demand Inputs',
+                items: [
+                  ParameterSliderItem(
+                    id: 'di',
+                    label: 'Demand Intercept (a)',
+                    value: _demInt,
+                    min: 30,
+                    max: 200,
+                    divisions: 34,
+                    formatValue: (v) => '\$${v.toStringAsFixed(0)}',
                   ),
+                  ParameterSliderItem(
+                    id: 'ds',
+                    label: 'Demand Slope (b)',
+                    value: _demSlope,
+                    min: 0.2,
+                    max: 4.0,
+                    divisions: 38,
+                    formatValue: (v) => v.toStringAsFixed(1),
+                  ),
+                  ParameterSliderItem(
+                    id: 'si',
+                    label: 'Supply Intercept (c)',
+                    value: _supInt,
+                    min: 0,
+                    max: 80,
+                    divisions: 16,
+                    formatValue: (v) => '\$${v.toStringAsFixed(0)}',
+                  ),
+                  ParameterSliderItem(
+                    id: 'ss',
+                    label: 'Supply Slope (d)',
+                    value: _supSlope,
+                    min: 0.2,
+                    max: 4.0,
+                    divisions: 38,
+                    formatValue: (v) => v.toStringAsFixed(1),
+                  ),
+                  ParameterSliderItem(
+                    id: 'tax',
+                    label: 'Per-Unit Tax',
+                    value: _unitTax,
+                    min: 0,
+                    max: 40,
+                    divisions: 40,
+                    formatValue: (v) => '\$${v.toStringAsFixed(0)}',
+                  ),
+                ],
+                onChanged: (id, val) => setState(() {
+                  if (id == 'di') _demInt = val;
+                  if (id == 'ds') _demSlope = val;
+                  if (id == 'si') _supInt = val;
+                  if (id == 'ss') _supSlope = val;
+                  if (id == 'tax') _unitTax = val;
+                }),
+              )
+            : ParameterSliderGroup(
+                title: 'Consumer Choice Inputs',
+                items: [
+                  ParameterSliderItem(
+                    id: 'inc',
+                    label: 'Budget Income (M)',
+                    value: _income,
+                    min: 100,
+                    max: 5000,
+                    divisions: 49,
+                    formatValue: (v) => '\$${v.toStringAsFixed(0)}',
+                  ),
+                  ParameterSliderItem(
+                    id: 'px',
+                    label: 'Price of Good X',
+                    value: _priceX,
+                    min: 5,
+                    max: 100,
+                    divisions: 19,
+                    formatValue: (v) => '\$${v.toStringAsFixed(0)}',
+                  ),
+                  ParameterSliderItem(
+                    id: 'py',
+                    label: 'Price of Good Y',
+                    value: _priceY,
+                    min: 5,
+                    max: 100,
+                    divisions: 19,
+                    formatValue: (v) => '\$${v.toStringAsFixed(0)}',
+                  ),
+                  ParameterSliderItem(
+                    id: 'alp',
+                    label: 'Preference Weight (α)',
+                    value: _alpha,
+                    min: 0.1,
+                    max: 0.9,
+                    divisions: 16,
+                    formatValue: (v) => v.toStringAsFixed(2),
+                  ),
+                ],
+                onChanged: (id, val) => setState(() {
+                  if (id == 'inc') _income = val;
+                  if (id == 'px') _priceX = val;
+                  if (id == 'py') _priceY = val;
+                  if (id == 'alp') _alpha = val;
+                }),
+              ),
       ),
     );
   }
