@@ -36,24 +36,20 @@ void main() {
     await tester.pumpWidget(const FinancialCalculatorApp());
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Aa'), findsOneWidget);
-    await tester.tap(find.text('Aa'));
+    final settingsBtn = find.byTooltip('Settings & Color Pattern Builder');
+    expect(settingsBtn, findsOneWidget);
+    await tester.tap(settingsBtn);
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('Display & Readability'), findsOneWidget);
-    await tester.tap(find.text('Night Comfort (125% + High Contrast)'));
+    await tester.tap(find.text('Night Comfort (125%)'));
     await tester.pump(const Duration(milliseconds: 100));
 
     await tester.tap(find.text('Done'));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(
-      find.descendant(
-        of: find.byType(AppBar),
-        matching: find.text('125%'),
-      ),
-      findsOneWidget,
-    );
+    expect(DisplaySettings.instance.isNightComfort, isTrue);
+    expect(DisplaySettings.instance.textScale, 1.25);
     await DisplaySettings.instance.resetToDayDefault();
   });
 }
