@@ -8,6 +8,7 @@ import '../features/investment_db/ui/screens/spike_attribution_screen.dart';
 import '../features/investment_db/ui/screens/stress_lab_screen.dart';
 import '../screens/asset_analytics_screen.dart';
 import '../screens/dev_inspector_screen.dart';
+import '../screens/sensitivity_heatmap_screen.dart';
 import '../screens/what_if_sandbox_screen.dart';
 import '../screens/asset_correlation_screen.dart';
 import '../screens/black_litterman_screen.dart';
@@ -454,6 +455,17 @@ List<StudioTool> buildStudioTools() => [
     milestone: 'DB',
     isReady: true,
     builder: (_) => const MarketDbSetupHost(),
+  ),
+  StudioTool(
+    id: 'sensitivity-heatmaps',
+    title: 'Sensitivity Heatmaps',
+    shortTitle: 'Heatmaps',
+    description:
+        'Interactive 2D Monte Carlo sensitivity grids with live assumption sliders and pass/fail danger zones.',
+    domain: StudioDomain.simulation,
+    milestone: 'IC',
+    isReady: true,
+    builder: (_) => const SensitivityHeatmapScreen(),
   ),
   StudioTool(
     id: 'what-if-sandbox',

@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/options_stress_engine.dart';
+import '../models/sensitivity_grid.dart';
+import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/studio_templates.dart';
 
 class OptionsStressScreen extends StatefulWidget {
@@ -171,6 +174,41 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
                 ),
               ],
             ),
+          ),
+          SensitivityHeatmapCard(
+            grid: PerfTimer.measure(
+              'OptionsStress.Heatmap (5x5)',
+              () => SensitivityGrid.compute(
+                xLabel: 'Equity Weight',
+                yLabel: 'Recovery CAGR',
+                metricLabel: 'Est. Years to Recover (${_scenario.label})',
+                xValues: SensitivityGrid.axisRange(
+                  center: _eqWeightPct,
+                  stepSize: 15.0,
+                  steps: 5,
+                  min: 10.0,
+                  max: 100.0,
+                ),
+                yValues: SensitivityGrid.axisRange(
+                  center: _recReturnPct,
+                  stepSize: 2.0,
+                  steps: 5,
+                  min: 2.0,
+                  max: 16.0,
+                ),
+                baselineX: _eqWeightPct,
+                baselineY: _recReturnPct,
+                evaluate: (eqPct, recPct) => computeMarketStress(
+                  portfolioValue: _portVal,
+                  equityWeightPct: eqPct,
+                  scenario: _scenario,
+                  annualRecoveryReturnPct: recPct,
+                ).recoveryYears,
+              ),
+            ),
+            formatX: (x) => '${x.toStringAsFixed(0)}%',
+            formatY: (y) => '${y.toStringAsFixed(1)}%',
+            formatValue: (v) => '${v.toStringAsFixed(1)}y',
           ),
         ],
       ],

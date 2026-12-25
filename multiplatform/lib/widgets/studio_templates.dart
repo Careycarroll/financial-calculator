@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import 'ticker_picker_dialog.dart';
 
@@ -36,6 +38,21 @@ class StudioScaffold extends StatefulWidget {
 
 class _StudioScaffoldState extends State<StudioScaffold> {
   bool _showSidebar = true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kDebugMode) {
+      final sw = Stopwatch()..start();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        sw.stop();
+        PerfTimer.record(
+          'Studio ready · ${widget.title}',
+          sw.elapsedMilliseconds,
+        );
+      });
+    }
+  }
 
   Widget _buildSidebarWithHideControl() {
     return widget.sidebar!;
@@ -427,6 +444,33 @@ class ScorecardGrid extends StatelessWidget {
 }
 
 /// Standard card wrapper for charts with optional window/mode controls.
+/// Debug-only widget probe that records first-frame mount duration for any
+/// individual chart or table card into [PerfTimer] / [DiagnosticsLog].
+class _PerfMountProbe extends StatefulWidget {
+  final String label;
+  final Widget child;
+
+  const _PerfMountProbe({required this.label, required this.child});
+
+  @override
+  State<_PerfMountProbe> createState() => _PerfMountProbeState();
+}
+
+class _PerfMountProbeState extends State<_PerfMountProbe> {
+  @override
+  void initState() {
+    super.initState();
+    final sw = Stopwatch()..start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      sw.stop();
+      PerfTimer.record(widget.label, sw.elapsedMilliseconds);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class ChartCard extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -445,7 +489,7 @@ class ChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final card = Card(
       child: Padding(
         padding: const EdgeInsets.all(8),
         child: Column(
@@ -500,6 +544,9 @@ class ChartCard extends StatelessWidget {
         ),
       ),
     );
+    return kDebugMode
+        ? _PerfMountProbe(label: 'Chart · $title', child: card)
+        : card;
   }
 }
 
@@ -526,7 +573,7 @@ class AnalyticsTableCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final card = Card(
       child: Padding(
         padding: const EdgeInsets.all(8),
         child: Column(
@@ -580,6 +627,9 @@ class AnalyticsTableCard extends StatelessWidget {
         ),
       ),
     );
+    return kDebugMode
+        ? _PerfMountProbe(label: 'Table · $title', child: card)
+        : card;
   }
 }
 

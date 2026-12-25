@@ -3,14 +3,25 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/factor_engine.dart';
+import '../models/assumption_auditor.dart';
+import '../models/formula_trace.dart';
 import '../models/saved_portfolio.dart';
+import '../models/sensitivity_grid.dart';
+import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
+import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/formula_inspector_dialog.dart';
 import '../widgets/portfolio_saver_dialog.dart';
+import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
+import '../widgets/ticker_picker_dialog.dart';
+import '../widgets/tool_json_io_dialog.dart';
+import '../widgets/workspace_assumptions_bar.dart';
 
-enum PageTemplateKind { analytics, portfolio, simulation, screener }
+enum PageTemplateKind { analytics, portfolio, simulation, screener, widgets }
 
 /// Interactive preview gallery for the 4 full-page studio templates.
 class TemplateGalleryScreen extends StatefulWidget {
@@ -190,6 +201,11 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
                     label: Text('4. Screener'),
                     icon: Icon(Icons.table_chart_outlined, size: 16),
                   ),
+                  ButtonSegment(
+                    value: PageTemplateKind.widgets,
+                    label: Text('5. Widgets'),
+                    icon: Icon(Icons.widgets_outlined, size: 16),
+                  ),
                 ],
                 selected: {_selectedTemplate},
                 onSelectionChanged: (s) =>
@@ -204,7 +220,177 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
             PageTemplateKind.portfolio => _buildPortfolioTemplate(),
             PageTemplateKind.simulation => _buildSimulationTemplate(),
             PageTemplateKind.screener => _buildScreenerTemplate(),
+            PageTemplateKind.widgets => _buildWidgetsShowcase(),
           },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWidgetsShowcase() {
+    final demoEnvelope = ToolIoEnvelope.now(
+      tool: 'monte_carlo',
+      seed: 42,
+      dataSnapshotId: 'snap_gallery_demo',
+      inputs: const {
+        'initialBalance': 100000,
+        'horizonYears': 30,
+        'expectedAnnualReturn': 0.07,
+        'annualVolatility': 0.15,
+        'fixedInflationRate': 0.025,
+      },
+      outputs: const {
+        'medianFinalReal': 374532.0,
+        'successRatePct': 94.0,
+      },
+    );
+    final demoAudit = AssumptionAuditor.audit(demoEnvelope);
+    final dcfGrid = SensitivityGrid.compute(
+      xLabel: 'WACC',
+      yLabel: 'Terminal Growth',
+      metricLabel: 'Implied Fair Value / Share (DCF Demo)',
+      xValues: const [0.07, 0.08, 0.09, 0.10, 0.11],
+      yValues: const [0.015, 0.02, 0.025, 0.03, 0.035],
+      baselineX: 0.09,
+      baselineY: 0.025,
+      threshold: 100.0,
+      evaluate: (wacc, g) {
+        const fcf = 6.5;
+        return (fcf * (1 + g)) / (wacc - g);
+      },
+    );
+
+    return StudioScaffold(
+      title: 'Template 5: Reusable Widget Showcase',
+      subtitle:
+          'Interactive gallery of SensitivityHeatmapCard, FormulaInspectorDialog, ToolJsonIoButton & AssumptionAuditor',
+      headerActions: [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: const Size(0, 28),
+          ),
+          onPressed: () => showTickerPickerDialog(
+            context,
+            activeTickers: _active,
+            availableTickers: [
+              for (final row in _catalog) (ticker: row.$1, name: row.$2),
+            ],
+            onLoadTickers: _handleBulkLoad,
+          ),
+          icon: const Icon(Icons.manage_search, size: 14),
+          label: const Text('Ticker Picker', style: TextStyle(fontSize: 11)),
+        ),
+        ExportMenuButton(
+          buildPayload: () => const ExportPayload(
+            baseFileName: 'widget_showcase',
+            csvHeaders: ['Ticker', 'ReturnPct', 'VolPct'],
+            csvRows: [
+              ['VOO', '12.8', '15.1'],
+              ['QQQ', '17.4', '20.6'],
+              ['BND', '3.4', '5.1'],
+            ],
+            jsonPayload: {'source': 'TemplateGalleryWidgetShowcase'},
+          ),
+        ),
+        ToolJsonIoButton(
+          toolId: 'monte_carlo',
+          buildExportEnvelope: () => demoEnvelope,
+          onImportEnvelope: (_) {},
+        ),
+        FormulaInspectorButton(
+          trace: FormulaCatalog.fromCatalog(
+            metric: 'sharpe',
+            value: '0.57',
+            dataWindow: 'Widget Showcase',
+            terms: const {'R_p': '10.0%', 'R_f': '2.0%', 'sigma_p': '14.14%'},
+            steps: const [
+              CalculationStep(
+                label: 'Excess Return',
+                expression: '10.0% - 2.0%',
+                result: '8.0%',
+              ),
+              CalculationStep(
+                label: 'Sharpe Ratio',
+                expression: '8.0% / 14.14%',
+                result: '0.5657 (≈ 0.57)',
+                isMajor: true,
+              ),
+            ],
+          )!,
+        ),
+      ],
+      sections: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      demoAudit.safeForAutomation
+                          ? Icons.verified_user_outlined
+                          : Icons.error_outline,
+                      color: demoAudit.safeForAutomation
+                          ? AppColors.positive
+                          : AppColors.negative,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'AssumptionAuditor status: '
+                        '${demoAudit.safeForAutomation ? 'PASS (safe for automation)' : 'BLOCKED'} · '
+                        '${demoAudit.flags.length} flag(s). Use the ⋮ menu above to test Ticker Picker, Export Menu, JSON I/O, and Show Your Work (ƒ).',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: WorkspaceAssumptionsBar(onOpenToolId: (_) {}),
+                ),
+              ],
+            ),
+          ),
+        ),
+        CustomizableDashboardGrid(
+          storageKey: 'template_gallery_widgets_showcase_v1',
+          items: [
+            DashboardItem(
+              id: 'sensitivity_heatmap',
+              title: 'SensitivityHeatmapCard (DCF Demo)',
+              defaultSpan: 7,
+              defaultRows: 12,
+              child: SensitivityHeatmapCard(
+                grid: dcfGrid,
+                formatX: (x) => '${(x * 100).toStringAsFixed(1)}%',
+                formatY: (y) => '${(y * 100).toStringAsFixed(1)}%',
+                formatValue: (v) => '\$${v.toStringAsFixed(0)}',
+              ),
+            ),
+            const DashboardItem(
+              id: 'correlation_heatmap',
+              title: 'CorrelationHeatmapGrid',
+              defaultSpan: 5,
+              defaultRows: 12,
+              child: CorrelationHeatmapGrid(
+                labels: ['VOO', 'QQQ', 'BND'],
+                matrix: [
+                  [1.00, 0.88, -0.15],
+                  [0.88, 1.00, -0.22],
+                  [-0.15, -0.22, 1.00],
+                ],
+              ),
+            ),
+          ],
         ),
       ],
     );

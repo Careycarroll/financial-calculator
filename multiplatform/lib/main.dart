@@ -14,6 +14,30 @@ import 'widgets/studio_templates.dart';
 import 'widgets/workspace_assumptions_bar.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Route unhandled Flutter framework errors into in-app DiagnosticsLog.
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    DiagnosticsLog.instance.log(
+      'FLUTTER',
+      details.exceptionAsString(),
+      tag: DiagnosticTag.error,
+      isError: true,
+    );
+  };
+
+  // Route uncaught async/platform errors into in-app DiagnosticsLog.
+  PlatformDispatcher.instance.onError = (error, stack) {
+    DiagnosticsLog.instance.log(
+      'ASYNC',
+      '$error',
+      tag: DiagnosticTag.error,
+      isError: true,
+    );
+    return true;
+  };
+
   runApp(const FinancialCalculatorApp());
 }
 
@@ -380,6 +404,10 @@ class _AppShellState extends State<AppShell> {
           final entries = DiagnosticsLog.instance.entries;
           return AlertDialog(
             backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: AppColors.border, width: 1.5),
+            ),
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -488,6 +516,10 @@ class _AppShellState extends State<AppShell> {
           final hasErr = kDebugMode && DiagnosticsLog.instance.hasErrors;
           return AlertDialog(
             backgroundColor: currentPreset.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: currentPreset.border, width: 1.5),
+            ),
             title: Row(
               children: [
                 Icon(Icons.settings_outlined, color: currentAccent, size: 20),

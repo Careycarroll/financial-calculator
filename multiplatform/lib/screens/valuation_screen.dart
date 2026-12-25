@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/valuation_engine.dart';
+import '../models/sensitivity_grid.dart';
+import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/studio_templates.dart';
 
 class ValuationScreen extends StatefulWidget {
@@ -129,6 +132,48 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 ),
               ],
             ),
+          ),
+          SensitivityHeatmapCard(
+            grid: PerfTimer.measure(
+              'Valuation.DCFHeatmap (5x5)',
+              () => SensitivityGrid.compute(
+                xLabel: 'WACC',
+                yLabel: 'Terminal Growth',
+                metricLabel: 'Implied Fair Value / Share (vs \$${_sharePrice.toStringAsFixed(0)} price)',
+                xValues: SensitivityGrid.axisRange(
+                  center: _wacc,
+                  stepSize: 1.0,
+                  steps: 5,
+                  min: 4.5,
+                  max: 20.0,
+                ),
+                yValues: SensitivityGrid.axisRange(
+                  center: _terminalGrowth,
+                  stepSize: 0.5,
+                  steps: 5,
+                  min: 0.0,
+                  max: 5.0,
+                ),
+                baselineX: _wacc,
+                baselineY: _terminalGrowth,
+                threshold: _sharePrice,
+                evaluate: (wacc, gt) => wacc <= gt + 0.5
+                    ? double.nan
+                    : computeDcfValuation(
+                        sharePrice: _sharePrice,
+                        fcfPerShare: _fcfPerShare,
+                        stage1GrowthPct: _stage1Growth,
+                        terminalGrowthPct: gt,
+                        waccPct: wacc,
+                        marginOfSafetyPct: _mos,
+                        eps: _eps,
+                        bookValuePerShare: _bvps,
+                      ).intrinsicValuePerShare,
+              ),
+            ),
+            formatX: (x) => '${x.toStringAsFixed(1)}%',
+            formatY: (y) => '${y.toStringAsFixed(1)}%',
+            formatValue: (v) => v.isFinite ? '\$${v.toStringAsFixed(0)}' : 'N/A',
           ),
         ] else ...[
           ScorecardGrid(
