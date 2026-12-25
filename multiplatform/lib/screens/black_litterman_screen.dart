@@ -568,12 +568,15 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             const SizedBox(height: 14),
             Row(
               children: [
-                const Text(
-                  'Calibrate δ from Target Return',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                const Flexible(
+                  child: Text(
+                    'Calibrate δ from Target Return',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 5),
@@ -672,21 +675,26 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Text(
-                      'Investor Views',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Flexible(
+                        child: Text(
+                          'Investor Views',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    const InfoBubbleIcon(
-                      title: 'Investor Views (P·μ = Q)',
-                      message: 'Add Absolute views (e.g. "SMH returns 15%/yr") or Relative views (e.g. "DXJ beats XLE by +4%/yr") with a Confidence % (10%–95%).',
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      const InfoBubbleIcon(
+                        title: 'Investor Views (P·μ = Q)',
+                        message: 'Add Absolute views (e.g. "SMH returns 15%/yr") or Relative views (e.g. "DXJ beats XLE by +4%/yr") with a Confidence % (10%–95%).',
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Add Investor View',
@@ -1307,17 +1315,24 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
-                      'Investor Views & Opinion-Based Adjustments',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                    const Flexible(
+                      child: Text(
+                        'Investor Views & Opinion-Based Adjustments',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -1432,14 +1447,17 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                   ),
                 ),
                 SizedBox(
-                  width: 240,
+                  width: 260,
                   child: Row(
                     children: [
-                      Text(
-                        'Empirical Blend: ${_autoEmpiricalPct.toInt()}%',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
+                      Flexible(
+                        child: Text(
+                          'Empirical Blend: ${_autoEmpiricalPct.toInt()}%',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ),
                       Expanded(

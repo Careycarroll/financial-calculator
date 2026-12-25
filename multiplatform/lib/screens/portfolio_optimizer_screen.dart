@@ -709,12 +709,15 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           children: [
             Row(
               children: [
-                const Text(
-                  'Optimization Mandate',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                const Flexible(
+                  child: Text(
+                    'Optimization Mandate',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 5),
@@ -747,12 +750,15 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Text(
-                  'Covariance Estimator',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                const Flexible(
+                  child: Text(
+                    'Covariance Estimator',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 5),

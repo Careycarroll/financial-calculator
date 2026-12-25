@@ -873,12 +873,15 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
         ),
         Row(
           children: [
-            const Text(
-              'Initial Amount (\$)',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
+            const Flexible(
+              child: Text(
+                'Initial Amount (\$)',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
             const SizedBox(width: 5),

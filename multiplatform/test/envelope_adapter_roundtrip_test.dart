@@ -1,0 +1,258 @@
+import 'package:financial_calculator/engine/adapters/black_litterman_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/capm_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/dca_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/factor_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/monte_carlo_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/portfolio_backtest_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/portfolio_optimizer_json_adapter.dart';
+import 'package:financial_calculator/engine/capm_engine.dart';
+import 'package:financial_calculator/engine/factor_engine.dart';
+import 'package:financial_calculator/models/tool_io_envelope.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Phase 2 round-trip parity tests: every deterministic engine adapter must
+/// produce identical outputs before and after compact-token serialization.
+void main() {
+  List<String> _months(int count) {
+    final out = <String>[];
+    var y = 2018;
+    var m = 1;
+    for (var i = 0; i < count; i++) {
+      out.add('$y-${m.toString().padLeft(2, '0')}');
+      m++;
+      if (m > 12) {
+        m = 1;
+        y++;
+      }
+    }
+    return out;
+  }
+
+  final dates = _months(36);
+
+  FactorFund _makeFund(String ticker, List<double> pattern) {
+    final returns = <MonthlyReturnPoint>[
+      for (var i = 0; i < dates.length; i++)
+        MonthlyReturnPoint(date: dates[i], ret: pattern[i % pattern.length]),
+    ];
+    return FactorFund(
+      ticker: ticker,
+      name: '$ticker Test Fund',
+      returns: returns,
+    );
+  }
+
+  final eqA = _makeFund('VTI', const [0.02, -0.015, 0.03, 0.01, -0.005, 0.025]);
+  final eqB = _makeFund('VXUS', const [0.012, -0.02, 0.022, 0.008, -0.01, 0.018]);
+  final bond = _makeFund('BND', const [0.003, 0.005, -0.002, 0.004, 0.006, -0.001]);
+
+  ToolIoEnvelope _roundTrip(ToolIoEnvelope env) =>
+      ToolIoEnvelope.decodeCompactToken(env.encodeCompactToken());
+
+  test('monte_carlo parameterized round-trip preserves outputs & runId', () {
+    final input = ToolIoEnvelope.now(
+      tool: 'monte_carlo',
+      seed: 123,
+      inputs: {
+        'initialBalance': 100000.0,
+        'horizonYears': 15,
+        'numSimulations': 200,
+        'model': 'parameterized',
+        'expectedAnnualReturn': 0.08,
+        'annualVolatility': 0.14,
+        'fixedInflationRate': 0.025,
+        'useGlidePath': false,
+        'useHistoricalInflation': false,
+      },
+    );
+
+    final direct = runMonteCarloFromEnvelope(input);
+    final replayed = runMonteCarloFromEnvelope(_roundTrip(input));
+
+    expect(replayed.runId, direct.runId);
+    expect(replayed.outputs, direct.outputs);
+  });
+
+  test('monte_carlo blockBootstrap preserves historicalAnnualReturns', () {
+    final hist = const [0.12, -0.18, 0.21, 0.07, -0.04, 0.15, 0.09, 0.03];
+    final input = ToolIoEnvelope.now(
+      tool: 'monte_carlo',
+      seed: 77,
+      inputs: {
+        'initialBalance': 50000.0,
+        'horizonYears': 10,
+        'numSimulations': 150,
+        'model': 'blockBootstrap',
+        'fixedInflationRate': 0.025,
+        'historicalAnnualReturns': hist,
+      },
+    );
+
+    final decoded = _roundTrip(input);
+    expect(decoded.inputs['historicalAnnualReturns'], hist);
+
+    final direct = runMonteCarloFromEnvelope(input);
+    final replayed = runMonteCarloFromEnvelope(decoded);
+    expect(replayed.runId, direct.runId);
+    expect(
+      replayed.outputs!['medianFinalReal'],
+      direct.outputs!['medianFinalReal'],
+    );
+  });
+
+  test('dca adapter round-trip preserves outputs & runId', () {
+    final input = ToolIoEnvelope.now(
+      tool: 'dca',
+      inputs: {
+        'totalCapital': 100000.0,
+        'dcaMonths': 12,
+        'annualRf': 0.03,
+        'cashEarnsRf': true,
+      },
+    );
+
+    final direct = runDcaFromEnvelope(input, funds: [eqA, bond]);
+    final replayed = runDcaFromEnvelope(_roundTrip(input), funds: [eqA, bond]);
+
+    expect(replayed.runId, direct.runId);
+    expect(replayed.outputs, direct.outputs);
+  });
+
+  test('portfolio_backtest adapter round-trip preserves outputs & runId', () {
+    final input = ToolIoEnvelope.now(
+      tool: 'portfolio_backtest',
+      inputs: {
+        'initialBalance': 25000.0,
+        'rebalance': 'annual',
+        'reinvestDividends': true,
+        'expenseRatioAnnual': 0.001,
+        'rebalanceCostBps': 5.0,
+        'includeYtd': true,
+      },
+    );
+
+    final direct = runPortfolioBacktestFromEnvelope(
+      input,
+      holdings: [eqA, bond],
+      benchmark: eqB,
+    );
+    final replayed = runPortfolioBacktestFromEnvelope(
+      _roundTrip(input),
+      holdings: [eqA, bond],
+      benchmark: eqB,
+    );
+
+    expect(replayed.runId, direct.runId);
+    expect(replayed.outputs, direct.outputs);
+  });
+
+  test('black_litterman adapter round-trip preserves outputs & runId', () {
+    final input = ToolIoEnvelope.now(
+      tool: 'black_litterman',
+      inputs: {
+        'riskAversion': 2.5,
+        'tau': 0.05,
+        'minWeight': 0.0,
+        'maxWeight': 1.0,
+        'priorWeights': [0.5, 0.3, 0.2],
+      },
+    );
+
+    final direct = runBlackLittermanFromEnvelope(
+      input,
+      funds: [eqA, eqB, bond],
+    );
+    final replayed = runBlackLittermanFromEnvelope(
+      _roundTrip(input),
+      funds: [eqA, eqB, bond],
+    );
+
+    expect(replayed.runId, direct.runId);
+    expect(replayed.outputs, direct.outputs);
+  });
+
+  test('portfolio_optimizer adapter round-trip preserves outputs & runId', () {
+    final input = ToolIoEnvelope.now(
+      tool: 'portfolio_optimizer',
+      inputs: {
+        'goal': 'maxSharpe',
+        'covEstimator': 'ledoitWolf',
+        'riskAversion': 3.0,
+        'targetValue': 0.10,
+      },
+    );
+
+    final direct = runPortfolioOptimizerFromEnvelope(
+      input,
+      funds: [eqA, eqB, bond],
+      benchmark: eqA,
+    );
+    final replayed = runPortfolioOptimizerFromEnvelope(
+      _roundTrip(input),
+      funds: [eqA, eqB, bond],
+      benchmark: eqA,
+    );
+
+    expect(replayed.runId, direct.runId);
+    expect(replayed.outputs, direct.outputs);
+  });
+
+  test('capm adapter round-trip preserves outputs & runId', () {
+    final pairs = [
+      for (var i = 0; i < dates.length; i++)
+        AlignedReturnPair(
+          date: dates[i],
+          rFund: eqA.returns[i].ret,
+          rBench: eqB.returns[i].ret,
+        ),
+    ];
+    final input = ToolIoEnvelope.now(
+      tool: 'capm',
+      inputs: {'annualRf': 0.03},
+    );
+
+    final direct = runCapmFromEnvelope(input, pairs: pairs);
+    final replayed = runCapmFromEnvelope(_roundTrip(input), pairs: pairs);
+
+    expect(replayed.runId, direct.runId);
+    expect(replayed.outputs, direct.outputs);
+  });
+
+  test('factor_regression adapter round-trip preserves outputs & runId', () {
+    final aligned = [
+      for (var i = 0; i < dates.length; i++)
+        AlignedFactorPoint(
+          date: dates[i],
+          fundReturn: eqA.returns[i].ret,
+          rf: 0.002,
+          fundExcess: eqA.returns[i].ret - 0.002,
+          factors: FactorObservation(
+            date: dates[i],
+            mktRf: ((i * 5) % 11 - 5) * 0.006,
+            smb: ((i * 7) % 13 - 6) * 0.003,
+            hml: ((i * 3) % 7 - 3) * 0.004,
+            rmw: 0.001,
+            cma: -0.001,
+            mom: 0.002,
+            rf: 0.002,
+          ),
+        ),
+    ];
+    final input = ToolIoEnvelope.now(
+      tool: 'factor_regression',
+      inputs: {
+        'model': 'ff3',
+        'factorKeys': ['mkt_rf', 'smb', 'hml'],
+      },
+    );
+
+    final direct = runFactorRegressionFromEnvelope(input, alignedData: aligned);
+    final replayed = runFactorRegressionFromEnvelope(
+      _roundTrip(input),
+      alignedData: aligned,
+    );
+
+    expect(replayed.runId, direct.runId);
+    expect(replayed.outputs, direct.outputs);
+  });
+}

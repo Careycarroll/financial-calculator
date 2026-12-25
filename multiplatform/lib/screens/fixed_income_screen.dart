@@ -263,12 +263,15 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                const Text(
-                  'Yield Curve Regime',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                const Flexible(
+                  child: Text(
+                    'Yield Curve Regime',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 5),
@@ -397,12 +400,15 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Text(
-                  'Ladder / Barbell Strategy',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                const Flexible(
+                  child: Text(
+                    'Ladder / Barbell Strategy',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 5),

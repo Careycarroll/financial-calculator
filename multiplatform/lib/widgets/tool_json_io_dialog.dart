@@ -53,7 +53,7 @@ const Map<String, Map<String, dynamic>> kToolExampleInputs = {
   'factor_regression': {
     'model': 'ff5',
     'rollingMonths': 36,
-    'factorKeys': ['Mkt-RF', 'SMB', 'HML', 'RMW', 'CMA'],
+    'factorKeys': ['mkt_rf', 'smb', 'hml', 'rmw', 'cma'],
   },
   'pca': {'tickers': ['VTI', 'VXUS', 'BND', 'GLD']},
   'tactical_allocation': {'tickers': ['SPY', 'EFA', 'IEF', 'SHY']},
