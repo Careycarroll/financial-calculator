@@ -1,17 +1,30 @@
 import 'package:flutter/foundation.dart';
 
+enum DiagnosticTag { info, warn, error, perf }
+
 class DiagnosticEntry {
   final DateTime timestamp;
   final String source;
   final String message;
+  final DiagnosticTag tag;
   final bool isError;
 
   const DiagnosticEntry({
     required this.timestamp,
     required this.source,
     required this.message,
+    this.tag = DiagnosticTag.info,
     this.isError = false,
   });
+
+  String get formattedLine {
+    final ts =
+        '${timestamp.hour.toString().padLeft(2, '0')}:'
+        '${timestamp.minute.toString().padLeft(2, '0')}:'
+        '${timestamp.second.toString().padLeft(2, '0')}.'
+        '${timestamp.millisecond.toString().padLeft(3, '0')}';
+    return '$ts [${tag.name.toUpperCase()}] [$source] $message';
+  }
 }
 
 class DiagnosticsLog extends ChangeNotifier {
@@ -19,26 +32,39 @@ class DiagnosticsLog extends ChangeNotifier {
   static final DiagnosticsLog instance = DiagnosticsLog._internal();
 
   final List<DiagnosticEntry> _entries = [];
-  static const int _maxEntries = 100;
+  static const int _maxEntries = 500;
 
-  List<DiagnosticEntry> get entries => List.unmodifiable(_entries);
-  bool get hasErrors => _entries.any((e) => e.isError);
+  /// Newest-first view (kept for backward compatibility with existing callers).
+  List<DiagnosticEntry> get entries =>
+      List.unmodifiable(_entries.reversed);
 
-  void log(String source, String message, {bool isError = false}) {
-    _entries.insert(
-      0,
-      DiagnosticEntry(
-        timestamp: DateTime.now(),
-        source: source,
-        message: message,
-        isError: isError,
-      ),
+  /// Chronological oldest-to-newest view for terminal-style streaming.
+  List<DiagnosticEntry> get chronological => List.unmodifiable(_entries);
+
+  bool get hasErrors =>
+      _entries.any((e) => e.isError || e.tag == DiagnosticTag.error);
+
+  void log(
+    String source,
+    String message, {
+    bool isError = false,
+    DiagnosticTag? tag,
+  }) {
+    final resolvedTag =
+        tag ?? (isError ? DiagnosticTag.error : DiagnosticTag.info);
+    final entry = DiagnosticEntry(
+      timestamp: DateTime.now(),
+      source: source,
+      message: message,
+      tag: resolvedTag,
+      isError: isError || resolvedTag == DiagnosticTag.error,
     );
+    _entries.add(entry);
     if (_entries.length > _maxEntries) {
-      _entries.removeRange(_maxEntries, _entries.length);
+      _entries.removeRange(0, _entries.length - _maxEntries);
     }
     if (kDebugMode) {
-      debugPrint('[$source] ${isError ? 'ERROR: ' : ''}$message');
+      debugPrint(entry.formattedLine);
     }
     notifyListeners();
   }
