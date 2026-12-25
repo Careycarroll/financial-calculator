@@ -404,6 +404,10 @@ class _AppShellState extends State<AppShell> {
           final entries = DiagnosticsLog.instance.entries;
           return AlertDialog(
             backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: AppColors.border, width: 1.5),
+            ),
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -512,6 +516,10 @@ class _AppShellState extends State<AppShell> {
           final hasErr = kDebugMode && DiagnosticsLog.instance.hasErrors;
           return AlertDialog(
             backgroundColor: currentPreset.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: currentPreset.border, width: 1.5),
+            ),
             title: Row(
               children: [
                 Icon(Icons.settings_outlined, color: currentAccent, size: 20),
