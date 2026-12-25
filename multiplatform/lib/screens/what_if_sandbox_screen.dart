@@ -20,7 +20,7 @@ class WhatIfSandboxScreen extends StatefulWidget {
 }
 
 class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
-  late final WhatIfSandbox _sandbox;
+  late WhatIfSandbox _sandbox;
   final Map<String, double> _weights = {};
   final Set<String> _pinnedIds = {};
   String? _statusMessage;
@@ -97,6 +97,60 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
     _weights[branch.id] = 0.0;
     _setWeight(branch.id, 0.2);
     setState(() => _statusMessage = 'Simulated "$branchName" (500 paths).');
+  }
+
+  Future<void> _importBaseDialog() async {
+    final ctrl = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Import Base Case from Monte Carlo'),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 4,
+          style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+          decoration: const InputDecoration(
+            hintText: 'Paste z1:/j1: Token or ToolIoEnvelope JSON from Monte Carlo...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Load Base'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    try {
+      final raw = ctrl.text.trim();
+      final env = (raw.startsWith('z1:') || raw.startsWith('j1:'))
+          ? ToolIoEnvelope.decodeCompactToken(raw)
+          : ToolIoEnvelope.parse(raw);
+      if (env.tool != 'monte_carlo') {
+        setState(
+          () => _statusMessage = 'Expected "monte_carlo", got "${env.tool}".',
+        );
+        return;
+      }
+      final baseRun = _runMonteCarlo(env.inputs, seed: env.seed);
+      setState(() {
+        _sandbox = WhatIfSandbox.fromBase(baseRun, baseName: 'Base Case');
+        _weights
+          ..clear()
+          ..[_sandbox.baseBranch.id] = 1.0;
+        _pinnedIds.clear();
+        _statusMessage = 'Loaded Base Case from imported Monte Carlo run.';
+      });
+    } catch (e) {
+      setState(() => _statusMessage = 'Import failed: $e');
+    }
   }
 
   void _resetAll() {
@@ -370,6 +424,12 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
                   tooltip: preset.description,
                   onPressed: () => _forkPreset(preset),
                 ),
+              ActionChip(
+                avatar: const Icon(Icons.input, size: 15),
+                label: const Text('Import Base'),
+                tooltip: 'Paste a Monte Carlo Token or JSON as the Base Case',
+                onPressed: _importBaseDialog,
+              ),
               ActionChip(
                 avatar: const Icon(Icons.tune, size: 15),
                 label: const Text('Custom'),
