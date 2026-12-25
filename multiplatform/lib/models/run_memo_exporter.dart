@@ -1,4 +1,5 @@
 import 'assumption_auditor.dart';
+import 'run_diff.dart';
 import 'tool_io_envelope.dart';
 
 /// Generates shareable, reproducible Markdown investment memos and compact
@@ -124,6 +125,69 @@ abstract final class RunMemoExporter {
       buf.writeln('```text');
       buf.writeln(token);
       buf.writeln('```');
+    }
+
+    return buf.toString();
+  }
+
+  /// Renders a side-by-side comparison memo between [before] (baseline) and
+  /// [after] (scenario) using [RunDiff.compare].
+  static String toComparisonMarkdown(
+    ToolIoEnvelope before,
+    ToolIoEnvelope after, {
+    String? title,
+    String? thesis,
+  }) {
+    final diff = RunDiff.compare(before, after);
+    final buf = StringBuffer();
+
+    buf.writeln('# ${title ?? 'Comparison Memo: ${diff.tool.replaceAll('_', ' ')}'}');
+    buf.writeln();
+    if (thesis != null && thesis.trim().isNotEmpty) {
+      buf.writeln('> ${thesis.trim()}');
+      buf.writeln();
+    }
+
+    buf.writeln('| Field | Baseline | Scenario |');
+    buf.writeln('| --- | --- | --- |');
+    buf.writeln('| Run ID | `${before.runId ?? 'none'}` | `${after.runId ?? 'none'}` |');
+    buf.writeln('| Snapshot | `${before.dataSnapshotId ?? 'unpinned'}` | `${after.dataSnapshotId ?? 'unpinned'}` |');
+    buf.writeln('| Seed | `${before.seed ?? 'none'}` | `${after.seed ?? 'none'}` |');
+    buf.writeln();
+
+    void writeDeltas(String heading, List<FieldDelta> deltas) {
+      buf.writeln('## $heading');
+      buf.writeln();
+      if (deltas.isEmpty) {
+        buf.writeln('_No changes._');
+      } else {
+        buf.writeln('| Field | Baseline | Scenario | Delta |');
+        buf.writeln('| --- | --- | --- | --- |');
+        for (final d in deltas) {
+          final deltaStr = d.numericDelta == null
+              ? '—'
+              : '${d.numericDelta! >= 0 ? '+' : ''}${d.numericDelta!.toStringAsFixed(4)}';
+          buf.writeln(
+            '| `${d.key}` | `${_formatValue(d.before)}` | `${_formatValue(d.after)}` | `$deltaStr` |',
+          );
+        }
+      }
+      buf.writeln();
+    }
+
+    writeDeltas('Input Changes', diff.inputChanges);
+    writeDeltas('Output Changes', diff.outputChanges);
+
+    if (diff.warningsAdded.isNotEmpty || diff.warningsRemoved.isNotEmpty) {
+      buf.writeln('## Warning Changes');
+      buf.writeln();
+      for (final w in diff.warningsAdded) {
+        buf.writeln('- **Added:** `$w`');
+      }
+      for (final w in diff.warningsRemoved) {
+        buf.writeln('- **Removed:** `$w`');
+      }
+      buf.writeln();
     }
 
     return buf.toString();

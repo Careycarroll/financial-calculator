@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/assumption_auditor.dart';
 import '../models/run_memo_exporter.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/run_pdf_exporter.dart';
 import '../theme/app_theme.dart';
 
 /// Canonical example `inputs` payloads per tool ID so humans and AI agents
@@ -133,6 +134,8 @@ class _ToolJsonIoDialog extends StatefulWidget {
 
 class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
   final TextEditingController _importCtrl = TextEditingController();
+  final TextEditingController _memoTitleCtrl = TextEditingController();
+  final TextEditingController _memoThesisCtrl = TextEditingController();
   int _tab = 0; // 0 = Import, 1 = Export
   String? _error;
   bool _copied = false;
@@ -154,6 +157,8 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
   @override
   void dispose() {
     _importCtrl.dispose();
+    _memoTitleCtrl.dispose();
+    _memoThesisCtrl.dispose();
     super.dispose();
   }
 
@@ -199,8 +204,12 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
   }
 
   Future<void> _copyMemo() async {
+    final title = _memoTitleCtrl.text.trim();
+    final thesis = _memoThesisCtrl.text.trim();
     final md = RunMemoExporter.toMarkdown(
       _exportEnvelope,
+      title: title.isEmpty ? null : title,
+      thesis: thesis.isEmpty ? null : thesis,
       auditReport: _auditReport,
     );
     await Clipboard.setData(ClipboardData(text: md));
@@ -209,6 +218,17 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
     Future<void>.delayed(const Duration(seconds: 2), () {
       if (mounted) setState(() => _copiedMemo = false);
     });
+  }
+
+  Future<void> _sharePdf() async {
+    final title = _memoTitleCtrl.text.trim();
+    final thesis = _memoThesisCtrl.text.trim();
+    await RunPdfExporter.sharePdf(
+      _exportEnvelope,
+      title: title.isEmpty ? null : title,
+      thesis: thesis.isEmpty ? null : thesis,
+      auditReport: _auditReport,
+    );
   }
 
   Future<void> _copyToken() async {
@@ -338,6 +358,15 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
                           size: 14,
                         ),
                         label: Text(_copiedMemo ? 'Copied' : 'Memo'),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: 'Export paginated US Letter (8.5×11) PDF via OS share/save sheet',
+                      child: OutlinedButton.icon(
+                        onPressed: _sharePdf,
+                        icon: const Icon(Icons.picture_as_pdf_outlined, size: 14),
+                        label: const Text('PDF'),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -474,6 +503,38 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
         const Text(
           'Token: URLs/DB/replay (smallest bytes) · Min: AI prompts (fewest tokens) · Memo: Markdown + audit · JSON: pretty debug',
           style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _memoTitleCtrl,
+                style: const TextStyle(fontSize: 12),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  labelText: 'Memo title (optional)',
+                  border: OutlineInputBorder(),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _memoThesisCtrl,
+                style: const TextStyle(fontSize: 12),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  labelText: 'Thesis / notes (optional)',
+                  border: OutlineInputBorder(),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         Expanded(
