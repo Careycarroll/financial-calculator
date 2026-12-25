@@ -234,17 +234,6 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
   Widget build(BuildContext context) {
     final s = _summary;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Spike & Event Attribution'),
-        backgroundColor: const Color(0xFF161B22),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _run,
-            icon: const Icon(Icons.refresh, size: 20),
-          ),
-        ],
-      ),
       body: Column(
         children: [
           _buildControls(),
@@ -297,64 +286,71 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
         color: Color(0xFF161B22),
         border: Border(bottom: BorderSide(color: Colors.white12)),
       ),
-      child: Column(
+      child: Row(
         children: [
-          Row(
-            children: [
-              const Text('Ticker:',
-                  style: TextStyle(fontSize: 12, color: Colors.white70)),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: _tickers.isEmpty ? null : _pickTicker,
-                icon: const Icon(Icons.search, size: 16),
-                label: Text(
-                  _symbol,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                ),
+          const Text('Ticker:',
+              style: TextStyle(fontSize: 12, color: Colors.white70)),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            onPressed: _tickers.isEmpty ? null : _pickTicker,
+            icon: const Icon(Icons.search, size: 16),
+            label: Text(
+              _symbol,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 6,
               ),
-              const Spacer(),
-              const Text('Min |z|:',
-                  style: TextStyle(fontSize: 12, color: Colors.white70)),
-              const SizedBox(width: 6),
-              DropdownButton<double>(
-                value: _minZ,
-                isDense: true,
-                items: _zOptions
-                    .map((z) => DropdownMenuItem(
-                        value: z, child: Text('${z.toStringAsFixed(1)}σ')))
-                    .toList(),
-                onChanged: (v) {
-                  if (v == null) return;
-                  setState(() => _minZ = v);
-                  _run();
-                },
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: _ranges.map((r) {
-              final active = _range == r;
-              return Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  label: Text(r, style: const TextStyle(fontSize: 12)),
-                  selected: active,
-                  visualDensity: VisualDensity.compact,
-                  onSelected: (_) {
-                    setState(() => _range = r);
-                    _run();
-                  },
-                ),
-              );
-            }).toList(),
+          const SizedBox(width: 12),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: _ranges.map((r) {
+                  final active = _range == r;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(r, style: const TextStyle(fontSize: 12)),
+                      selected: active,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) {
+                        setState(() => _range = r);
+                        _run();
+                      },
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Text('Min |z|:',
+              style: TextStyle(fontSize: 12, color: Colors.white70)),
+          const SizedBox(width: 6),
+          DropdownButton<double>(
+            value: _minZ,
+            isDense: true,
+            items: _zOptions
+                .map((z) => DropdownMenuItem(
+                    value: z, child: Text('${z.toStringAsFixed(1)}σ')))
+                .toList(),
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() => _minZ = v);
+              _run();
+            },
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _run,
+            icon: const Icon(Icons.refresh, size: 18),
+            visualDensity: VisualDensity.compact,
           ),
         ],
       ),

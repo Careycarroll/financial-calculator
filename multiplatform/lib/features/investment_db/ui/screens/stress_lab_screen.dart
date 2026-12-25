@@ -87,15 +87,6 @@ class _StressLabScreenState extends State<StressLabScreen> {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          appBar: AppBar(
-            title: const Text('Market Stress & Backtest Lab'),
-            actions: const [
-              Padding(
-                padding: EdgeInsets.only(right: 12),
-                child: ConceptHelpButton(conceptKey: 'stress_backtest', size: 20),
-              ),
-            ],
-          ),
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [

@@ -360,11 +360,20 @@ class CorrelationHeatmapGrid extends StatelessWidget {
     required this.matrix,
   });
 
-  Color _cellColor(double v) {
-    if (v >= 0.75) return AppColors.accent.withValues(alpha: 0.45);
-    if (v >= 0.30) return AppColors.positive.withValues(alpha: 0.30);
-    if (v <= -0.15) return AppColors.negative.withValues(alpha: 0.35);
-    return AppColors.surfaceElevated;
+  Color _cellColor(double v, {required bool isDiagonal}) {
+    if (isDiagonal) return const Color(0xFF343A46);
+    if (v >= 0) {
+      return Color.lerp(
+        const Color(0xFF1A221E),
+        const Color(0xFF2E7D32),
+        v.clamp(0.0, 1.0),
+      )!;
+    }
+    return Color.lerp(
+      const Color(0xFF261C1E),
+      const Color(0xFF8E2B2E),
+      (-v).clamp(0.0, 1.0),
+    )!;
   }
 
   @override
@@ -415,16 +424,18 @@ class CorrelationHeatmapGrid extends StatelessWidget {
                       height: 36,
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       decoration: BoxDecoration(
-                        color: _cellColor(matrix[r][c]),
+                        color: _cellColor(matrix[r][c], isDiagonal: r == c),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         matrix[r][c].toStringAsFixed(2),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+                          color: r == c
+                              ? const Color(0xFFA9B1BC)
+                              : const Color(0xFFE6EDF3),
                         ),
                       ),
                     ),

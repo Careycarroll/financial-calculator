@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../features/investment_db/investment_db_studio_launcher.dart';
+import '../features/investment_db/ui/screens/econ_reports_screen.dart';
 import '../features/investment_db/ui/screens/fred_calendar_view.dart';
+import '../features/investment_db/ui/screens/markets_screen.dart';
 import '../features/investment_db/ui/screens/spike_attribution_screen.dart';
 import '../features/investment_db/ui/screens/stress_lab_screen.dart';
 import '../screens/asset_analytics_screen.dart';
@@ -358,6 +360,20 @@ List<StudioTool> buildStudioTools() => [
     builder: (_) => const EconCostScreen(),
   ),
   StudioTool(
+    id: 'markets-investigation',
+    title: 'Markets — Ticker Investigation',
+    shortTitle: 'Markets',
+    description:
+        'Sortable ticker table with daily close, % gain, 52W range, Morningstar-style matrix, P/E stats & RSI.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => InvestmentDbStudioLauncher(
+      title: 'Markets — Ticker Investigation',
+      builder: (db) => MarketsScreen(db: db),
+    ),
+  ),
+  StudioTool(
     id: 'spike-attribution',
     title: 'Spike & Event Attribution',
     shortTitle: 'Spike Attribution',
@@ -386,6 +402,20 @@ List<StudioTool> buildStudioTools() => [
     ),
   ),
   StudioTool(
+    id: 'econ-reports',
+    title: 'Econ Reports — FRED Data Explorer',
+    shortTitle: 'Econ Reports',
+    description:
+        'Sortable table of downloaded FRED macro series with interactive chart, advanced full-width view & recent observations.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => InvestmentDbStudioLauncher(
+      title: 'Econ Reports — FRED Data Explorer',
+      builder: (db) => EconReportsScreen(db: db),
+    ),
+  ),
+  StudioTool(
     id: 'fred-calendar',
     title: 'FRED Macro Release Calendar',
     shortTitle: 'Macro Calendar',
@@ -397,7 +427,6 @@ List<StudioTool> buildStudioTools() => [
     builder: (_) => InvestmentDbStudioLauncher(
       title: 'FRED Macro Calendar',
       builder: (db) => Scaffold(
-        appBar: AppBar(title: const Text('FRED Macro Calendar')),
         body: FredCalendarView(db: db),
       ),
     ),

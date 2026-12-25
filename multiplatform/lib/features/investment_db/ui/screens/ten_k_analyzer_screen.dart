@@ -391,7 +391,6 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
               }();
     if (widget.embedded) return content;
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.ticker} • 10-K Analyzer')),
       body: content,
     );
   }
