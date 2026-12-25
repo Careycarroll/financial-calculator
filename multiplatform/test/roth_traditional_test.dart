@@ -1,6 +1,7 @@
 import 'package:financial_calculator/engine/roth_traditional_engine.dart';
 import 'package:financial_calculator/navigation/studio_registry.dart';
 import 'package:financial_calculator/screens/roth_traditional_screen.dart';
+import 'package:financial_calculator/widgets/studio_templates.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,7 +72,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Roth vs. Traditional Tax Analyzer'), findsOneWidget);
+    final scaffold = tester.widget<StudioScaffold>(find.byType(StudioScaffold));
+    expect(scaffold.title, 'Roth vs. Traditional Tax Analyzer');
     expect(find.text('Retirement Tax Rate Sensitivity'), findsOneWidget);
   });
 }
