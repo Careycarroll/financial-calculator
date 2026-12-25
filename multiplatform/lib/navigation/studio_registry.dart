@@ -8,6 +8,7 @@ import '../features/investment_db/ui/screens/spike_attribution_screen.dart';
 import '../features/investment_db/ui/screens/stress_lab_screen.dart';
 import '../screens/asset_analytics_screen.dart';
 import '../screens/dev_inspector_screen.dart';
+import '../screens/portfolio_drift_screen.dart';
 import '../screens/sensitivity_heatmap_screen.dart';
 import '../screens/what_if_sandbox_screen.dart';
 import '../screens/asset_correlation_screen.dart';
@@ -455,6 +456,17 @@ List<StudioTool> buildStudioTools() => [
     milestone: 'DB',
     isReady: true,
     builder: (_) => const MarketDbSetupHost(),
+  ),
+  StudioTool(
+    id: 'portfolio-drift-alerts',
+    title: 'Portfolio Drift & Regime Alerts',
+    shortTitle: 'Drift Alerts',
+    description:
+        'Track saved target allocations, flag drift/drawdown/correlation breaches, and generate rebalance tickets.',
+    domain: StudioDomain.portfolios,
+    milestone: 'IC',
+    isReady: true,
+    builder: (_) => const PortfolioDriftScreen(),
   ),
   StudioTool(
     id: 'sensitivity-heatmaps',
