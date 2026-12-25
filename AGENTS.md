@@ -31,6 +31,7 @@ Rules for any AI agent working in `financial-calculator`.
 
 ## Reusable Studio Patterns (`multiplatform/lib/`)
 - **Studio controls toggle:** `StudioScaffold` in `widgets/studio_templates.dart` owns the hover-reveal `_EdgeCollapseHandle` (`<` on the panel's right edge inside the corner curve; `>` flush to the left rail when collapsed, with `left: 0` on both `SingleChildScrollView` and `RepaintBoundary` padding).
+- **Studio 3-dot menu (`⋮`):** `StudioScaffold` enforces 5 fixed slots in order: (1) Hide/Show Controls (disabled only when `sidebar == null`), (2) `jsonIoButton`, (3) `exportButton` (disabled only when `buildPayload == null`), (4) `marketDbButton` (defaults to always-enabled `TickerImportButton`), (5) `portfoliosButton` (defaults to always-enabled `PortfolioPickerButton`, with `onLoadPortfolio` optional so Load disables when omitted). Put studio tab `SegmentedButton`s in `sections`, not `headerActions`.
 - **Ticker picker:** All 14 studios use `TickerUniverseBar` (including Monte Carlo's **Holdings** tab). Its `Icons.manage_search` button opens the dual-panel `TickerPickerDialog` (`widgets/ticker_picker_dialog.dart`): Market DB (`listMarketDbTickers()`) + loaded/imported/indexed multi-select search on the left (stays open after adding) and `PortfolioStore` saved portfolios on the right.
 - **JSON I/O & deterministic adapters:**
   - Envelope schema: `models/tool_io_envelope.dart` (`ToolIoEnvelope`, `ToolWarning`, `ToolWarningCodes`, `schemaVersion: 1`, `engineVersion`, `runId` via pure-Dart 64-bit FNV-1a `computeRunId`, `canonicalJsonEncode`, optional `seed` / `dataSnapshotId`).
@@ -48,8 +49,8 @@ Rules for any AI agent working in `financial-calculator`.
   ```bash
   npm test && git add <files> && git commit -m "..."
   ```
-- **Standard delivery flow:** Feature branch → `npm test` → PR → Squash-merge to `main` → Delete branch.
-- Never leave orphaned feature branches or uncommitted work across turns.
+- **Standard delivery flow (solo dev):** Commit and push directly to `main` (no feature branches or PRs needed). Leave unrelated pre-existing working tree changes unstaged.
+- Never leave uncommitted work across turns.
 - **Commit messages:** Explain **why** and what broke or changed, not just a list of files.
 
 ---
