@@ -186,12 +186,15 @@ class _StudioScaffoldState extends State<StudioScaffold> {
               ],
             );
           }
-    _registeredTrigger = triggerFn;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        StudioScaffold.activeActionsTrigger.value = triggerFn;
-      }
-    });
+    final isActive = TickerMode.valuesOf(context).enabled;
+    if (isActive) {
+      _registeredTrigger = triggerFn;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && TickerMode.valuesOf(context).enabled) {
+          StudioScaffold.activeActionsTrigger.value = triggerFn;
+        }
+      });
+    }
 
     final isCollapsed = widget.sidebar != null && !_showSidebar;
     final bodyContent = SizedBox(

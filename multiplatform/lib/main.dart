@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -108,8 +110,41 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  static const int _maxCachedStudios = 4;
+  final List<String> _cachedStudioIds = [];
+  final Map<String, Widget> _cachedStudioWidgets = {};
+  Timer? _hoverWarmTimer;
+
+  void _touchCachedStudio(StudioTool tool) {
+    _cachedStudioWidgets.putIfAbsent(
+      tool.id,
+      () => KeyedSubtree(
+        key: ValueKey('cached_studio_${tool.id}'),
+        child: Builder(builder: tool.builder),
+      ),
+    );
+    _cachedStudioIds.remove(tool.id);
+    _cachedStudioIds.add(tool.id);
+    while (_cachedStudioIds.length > _maxCachedStudios) {
+      final evicted = _cachedStudioIds.removeAt(0);
+      _cachedStudioWidgets.remove(evicted);
+    }
+  }
+
+  void _scheduleHoverWarm(String toolId) {
+    _hoverWarmTimer?.cancel();
+    if (_cachedStudioWidgets.containsKey(toolId)) return;
+    final tool = _allTools.where((t) => t.id == toolId).firstOrNull;
+    if (tool == null) return;
+    _hoverWarmTimer = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted || _cachedStudioWidgets.containsKey(toolId)) return;
+      setState(() => _touchCachedStudio(tool));
+    });
+  }
+
   @override
   void dispose() {
+    _hoverWarmTimer?.cancel();
     WorkspaceContext.instance.removeListener(_onWorkspaceNav);
     super.dispose();
   }
@@ -297,6 +332,8 @@ class _AppShellState extends State<AppShell> {
       (t) => t.id == activeId,
       orElse: () => domainTools.first,
     );
+    _touchCachedStudio(activeTool);
+    final activeIdx = _cachedStudioIds.indexOf(activeTool.id);
     final tabs = [for (final t in domainTools) (id: t.id, label: t.shortTitle)];
 
     return Column(
@@ -305,8 +342,10 @@ class _AppShellState extends State<AppShell> {
           tabs,
           activeTool.id,
           (id) {
+            _hoverWarmTimer?.cancel();
             setState(() => _activeToolByDomain[_selectedDomain] = id);
           },
+          onHoverWarm: _scheduleHoverWarm,
           trailing: ValueListenableBuilder<void Function(BuildContext)?>(
             valueListenable: StudioScaffold.activeActionsTrigger,
             builder: (btnCtx, trigger, _) => trigger == null
@@ -328,7 +367,18 @@ class _AppShellState extends State<AppShell> {
                   ),
           ),
         ),
-        Expanded(child: activeTool.builder(context)),
+        Expanded(
+          child: IndexedStack(
+            index: activeIdx < 0 ? 0 : activeIdx,
+            children: [
+              for (final id in _cachedStudioIds)
+                TickerMode(
+                  enabled: id == activeTool.id,
+                  child: _cachedStudioWidgets[id]!,
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -337,6 +387,7 @@ class _AppShellState extends State<AppShell> {
     List<({String id, String label})> tabs,
     String selectedId,
     ValueChanged<String> onSelect, {
+    ValueChanged<String>? onHoverWarm,
     Widget? trailing,
   }) {
     final tabChips = SingleChildScrollView(
@@ -360,16 +411,27 @@ class _AppShellState extends State<AppShell> {
           ],
           for (int i = 0; i < tabs.length; i++) ...[
             if (i > 0) const SizedBox(width: 5),
-            ChoiceChip(
-              visualDensity: VisualDensity.compact,
-              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              label: Text(
-                tabs[i].label,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+            MouseRegion(
+              onEnter: onHoverWarm == null
+                  ? null
+                  : (_) => onHoverWarm(tabs[i].id),
+              onExit: onHoverWarm == null
+                  ? null
+                  : (_) => _hoverWarmTimer?.cancel(),
+              child: ChoiceChip(
+                visualDensity: VisualDensity.compact,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                label: Text(
+                  tabs[i].label,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                selected: tabs[i].id == selectedId,
+                onSelected: (_) => onSelect(tabs[i].id),
               ),
-              selected: tabs[i].id == selectedId,
-              onSelected: (_) => onSelect(tabs[i].id),
             ),
           ],
         ],
