@@ -1,14 +1,28 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../services/diagnostics_log.dart';
+import '../../../../services/perf_timer.dart';
 import '../../../../theme/app_theme.dart';
 import '../../data/institutional_chart_math.dart';
 import '../../data/institutional_chart_prefs.dart';
 import '../../data/market_db.dart';
+
+const bool _kTraceChart =
+    kDebugMode || bool.fromEnvironment('DEV_TOOLS', defaultValue: false);
+
+void _chartTrace(String msg, {DiagnosticTag tag = DiagnosticTag.info}) {
+  if (!_kTraceChart) return;
+  DiagnosticsLog.instance.log('MarketChart', msg, tag: tag);
+}
+
+String _fmtWin(double s, double e) =>
+    '[${s.toStringAsFixed(1)}..${e.toStringAsFixed(1)}]';
 
 /// Axis marker for saved hypotheses or macro statement releases.
 class ChartEventMarker {
@@ -75,6 +89,27 @@ class _ChartViewport extends ChangeNotifier {
 
   static const int _maxCachedLabels = 160;
   final Map<_LabelCacheKey, TextPainter> _labelCache = {};
+  int traceBurstPaintsLeft = 0;
+
+  void recordPaintTiming(
+    int elapsedUs, {
+    required int visibleBars,
+    required InstitutionalPriceMode mode,
+  }) {
+    if (!_kTraceChart) return;
+    final ms = elapsedUs / 1000.0;
+    final isBurst = traceBurstPaintsLeft > 0;
+    if (isBurst) traceBurstPaintsLeft--;
+    if (isBurst || ms >= 4.0) {
+      _chartTrace(
+        'paint=${ms.toStringAsFixed(1)}ms bars=$visibleBars mode=${mode.name} labels=${_labelCache.length} view=${_fmtWin(viewStart, viewEnd)}',
+        tag: ms >= 8.0 ? DiagnosticTag.warn : DiagnosticTag.perf,
+      );
+    }
+    if (ms >= 8.0) {
+      PerfTimer.record('MarketChart.paint', ms.round());
+    }
+  }
 
   TextPainter getLabelPainter(
     String text, {
@@ -265,6 +300,13 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
   // snap the live camera back to an earlier position when a new scroll starts.
   final List<(int, int)> _emittedParentWindows = [];
 
+  // Debug-only burst & frame timing state for isolating initial stutter.
+  int _lastActivityUs = 0;
+  int _lastInputUs = 0;
+  int _burstEvents = 0;
+  int _burstFramesLeft = 0;
+  late final TimingsCallback _timingsCb;
+
   // Cached per-ticker derived arrays (zero recomputation during gestures).
   List<OhlcvPoint>? _cachedPointsRef;
   List<double> _fullValues = const [];
@@ -285,13 +327,20 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
   void initState() {
     super.initState();
     _ticker = createTicker(_onTick);
+    _timingsCb = _onFrameTimings;
+    if (_kTraceChart) {
+      SchedulerBinding.instance.addTimingsCallback(_timingsCb);
+    }
     _ensureDataCache();
-    _syncCameraFromWidget();
+    _syncCameraFromWidget(reason: 'init');
     _updateZoomPill();
   }
 
   @override
   void dispose() {
+    if (_kTraceChart) {
+      SchedulerBinding.instance.removeTimingsCallback(_timingsCb);
+    }
     _parentSyncTimer?.cancel();
     _ticker.dispose();
     _viewport.dispose();
@@ -299,6 +348,50 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
     _tooltipNotifier.dispose();
     _zoomPillBars.dispose();
     super.dispose();
+  }
+
+  void _markBurstInput(String kind, String detail) {
+    if (!_kTraceChart) return;
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final gapMs = _lastInputUs == 0 ? 0.0 : (now - _lastInputUs) / 1000.0;
+    final newBurst = _lastInputUs == 0 || gapMs > 180.0;
+    _lastInputUs = now;
+    _lastActivityUs = now;
+    if (newBurst) {
+      _burstEvents = 0;
+      _burstFramesLeft = 4;
+      _viewport.traceBurstPaintsLeft = 4;
+      _chartTrace(
+        'burst $kind gap=${gapMs.toStringAsFixed(0)}ms $detail view=${_fmtWin(_viewport.viewStart, _viewport.viewEnd)}',
+      );
+      return;
+    }
+    _burstEvents++;
+    if (_burstEvents <= 4 || gapMs >= 35.0) {
+      _chartTrace(
+        '$kind #$_burstEvents gap=${gapMs.toStringAsFixed(1)}ms $detail view=${_fmtWin(_viewport.viewStart, _viewport.viewEnd)}',
+        tag: gapMs >= 35.0 ? DiagnosticTag.warn : DiagnosticTag.info,
+      );
+    }
+  }
+
+  void _onFrameTimings(List<FrameTiming> timings) {
+    if (!_kTraceChart || !mounted) return;
+    final now = DateTime.now().microsecondsSinceEpoch;
+    if (_lastActivityUs == 0 || now - _lastActivityUs > 600000) return;
+    for (final t in timings) {
+      final buildMs = t.buildDuration.inMicroseconds / 1000.0;
+      final rasterMs = t.rasterDuration.inMicroseconds / 1000.0;
+      final totalMs = t.totalSpan.inMicroseconds / 1000.0;
+      final isBurst = _burstFramesLeft > 0;
+      if (isBurst) _burstFramesLeft--;
+      if (isBurst || buildMs >= 5.0 || rasterMs >= 7.0 || totalMs >= 10.0) {
+        _chartTrace(
+          'frame build=${buildMs.toStringAsFixed(1)}ms raster=${rasterMs.toStringAsFixed(1)}ms total=${totalMs.toStringAsFixed(1)}ms',
+          tag: totalMs >= 12.0 ? DiagnosticTag.warn : DiagnosticTag.perf,
+        );
+      }
+    }
   }
 
   void _stopMotion() {
@@ -378,7 +471,9 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
     }
   }
 
-  void _syncCameraFromWidget() {
+  void _syncCameraFromWidget({String reason = 'sync'}) {
+    final prevStart = _viewport.viewStart;
+    final prevEnd = _viewport.viewEnd;
     final total = widget.fullPoints.length.toDouble();
     final end = (widget.rangeEnd ?? widget.fullPoints.length)
         .toDouble()
@@ -389,6 +484,10 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
     _viewport.viewEnd = end;
     _viewport.resetDampedY();
     _viewport.notifyPaintOnly();
+    _chartTrace(
+      'syncCamera($reason) ${_fmtWin(prevStart, prevEnd)} -> ${_fmtWin(start, end)}',
+      tag: reason == 'externalRange' ? DiagnosticTag.warn : DiagnosticTag.info,
+    );
   }
 
   void _updateZoomPill() {
@@ -404,6 +503,9 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
   }
 
   void _resetZoom() {
+    _chartTrace(
+      'resetZoom view=${_fmtWin(_viewport.viewStart, _viewport.viewEnd)}',
+    );
     _parentSyncTimer?.cancel();
     _parentSyncTimer = null;
     _pendingParentWindow = null;
@@ -420,9 +522,10 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
     widget.onResetZoom?.call();
   }
 
-  void _emitParentWindow(int start, int end) {
+  void _emitParentWindow(int start, int end, {String via = 'debounce'}) {
     final cb = widget.onZoomWindowChanged;
     if (cb == null) return;
+    _chartTrace('emit [$start..$end] via=$via');
     if (_emittedParentWindows.length >= 8) {
       _emittedParentWindows.removeAt(0);
     }
@@ -587,7 +690,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
       _pinchStartLen = null;
       _pinchStartWindow = null;
       _pinchStartScale = 1.0;
-      _syncCameraFromWidget();
+      _syncCameraFromWidget(reason: 'dataChanged');
       _clearRuler();
       _tooltipNotifier.value = null;
     } else if (rangePropChanged) {
@@ -597,6 +700,9 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
       final propWindow = (widget.rangeOffset, propEnd);
       final echoIdx = _emittedParentWindows.indexOf(propWindow);
       if (echoIdx >= 0) {
+        _chartTrace(
+          'didUpdate prop=[${widget.rangeOffset}..$propEnd] action=ECHO idx=$echoIdx view=${_fmtWin(_viewport.viewStart, _viewport.viewEnd)}',
+        );
         _emittedParentWindows.removeRange(0, echoIdx + 1);
       } else {
         final curMatches = _viewport.viewStart.round() == widget.rangeOffset &&
@@ -604,9 +710,17 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
         if (!curMatches &&
             !_isGestureActive &&
             _parentSyncTimer?.isActive != true) {
+          _chartTrace(
+            'didUpdate prop=[${widget.rangeOffset}..$propEnd] action=SYNC view=${_fmtWin(_viewport.viewStart, _viewport.viewEnd)}',
+            tag: DiagnosticTag.warn,
+          );
           _stopMotion();
-          _syncCameraFromWidget();
+          _syncCameraFromWidget(reason: 'externalRange');
           _clearRuler();
+        } else {
+          _chartTrace(
+            'didUpdate prop=[${widget.rangeOffset}..$propEnd] action=SKIP curMatch=$curMatches gesture=$_isGestureActive timer=${_parentSyncTimer?.isActive == true} view=${_fmtWin(_viewport.viewStart, _viewport.viewEnd)}',
+          );
         }
       }
     }
@@ -650,6 +764,9 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
         widget.rangeOffset == 0 &&
         propEnd == widget.fullPoints.length &&
         widget.onResetZoom != null) {
+      _chartTrace(
+        'autoResetZoom view=${_fmtWin(clampedStart, clampedEnd)}',
+      );
       _parentSyncTimer?.cancel();
       _parentSyncTimer = null;
       _pendingParentWindow = null;
@@ -663,7 +780,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
       _parentSyncTimer?.cancel();
       _parentSyncTimer = null;
       _pendingParentWindow = null;
-      _emitParentWindow(intStart, intEnd);
+      _emitParentWindow(intStart, intEnd, via: 'flushNow');
       return;
     }
 
@@ -674,7 +791,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
       final pending = _pendingParentWindow;
       _pendingParentWindow = null;
       if (mounted && pending != null) {
-        _emitParentWindow(pending.$1, pending.$2);
+        _emitParentWindow(pending.$1, pending.$2, via: 'debounce');
       }
     });
   }
@@ -685,7 +802,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
     _parentSyncTimer = null;
     _pendingParentWindow = null;
     if (pending != null) {
-      _emitParentWindow(pending.$1, pending.$2);
+      _emitParentWindow(pending.$1, pending.$2, via: 'gestureEnd');
     }
   }
 
@@ -809,6 +926,10 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                                 .register(
                               event,
                               (_) {
+                                _markBurstInput(
+                                  'scrollPan',
+                                  'dx=${dx.toStringAsFixed(1)} dy=${dy.toStringAsFixed(1)}',
+                                );
                                 _updateHover(null, size.width);
                                 final span = _viewport.span;
                                 final shift = (dx / chartW) * span;
@@ -828,6 +949,10 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                                   .register(
                                 event,
                                 (_) {
+                                  _markBurstInput(
+                                    'scrollZoom',
+                                    'dx=${dx.toStringAsFixed(1)} dy=${dy.toStringAsFixed(1)}',
+                                  );
                                   _updateHover(null, size.width);
                                   final factor = math
                                       .exp(-dy * 0.0028)
@@ -850,6 +975,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                         _pinchStartWindow = null;
                         _pinchStartLen = null;
                         _pinchStartScale = 1.0;
+                        _markBurstInput('panZoomStart', 'pos=${event.localPosition.dx.toStringAsFixed(0)}');
                       },
                       onPointerPanZoomUpdate: (event) {
                         if (!canPanZoom) return;
@@ -860,8 +986,15 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                           _pinchStartWindow = _viewport.viewStart;
                           _pinchStartLen = _viewport.span;
                           _pinchStartScale = event.scale > 0 ? event.scale : 1.0;
+                          _chartTrace(
+                            'pinchLatch scale=${event.scale.toStringAsFixed(3)} anchor=${_fmtWin(_viewport.viewStart, _viewport.viewEnd)}',
+                          );
                         }
                         if (_isPinching) {
+                          _markBurstInput(
+                            'pinch',
+                            'scale=${event.scale.toStringAsFixed(3)} pdx=${event.panDelta.dx.toStringAsFixed(1)}',
+                          );
                           _updateHover(null, size.width);
                           final relScale = event.scale / _pinchStartScale;
                           _zoomAroundCursor(
@@ -873,6 +1006,10 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                           );
                         } else if (event.panDelta.dx.abs() > 0.05 &&
                             _viewport.isZoomed) {
+                          _markBurstInput(
+                            'pzPan',
+                            'pdx=${event.panDelta.dx.toStringAsFixed(1)} pdy=${event.panDelta.dy.toStringAsFixed(1)} sc=${event.scale.toStringAsFixed(3)}',
+                          );
                           _updateHover(null, size.width);
                           final shift =
                               (-event.panDelta.dx / chartW) * _viewport.span;
@@ -883,6 +1020,9 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                         }
                       },
                       onPointerPanZoomEnd: (_) {
+                        _chartTrace(
+                          'panZoomEnd view=${_fmtWin(_viewport.viewStart, _viewport.viewEnd)}',
+                        );
                         _isGestureActive = false;
                         _isPinching = false;
                         _pinchStartWindow = null;
@@ -937,6 +1077,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                                   } else if (_viewport.isZoomed) {
                                     _panOriginStart = _viewport.viewStart;
                                     _panOriginDx = d.localPosition.dx;
+                                    _markBurstInput('dragStart', 'dx=${d.localPosition.dx.toStringAsFixed(0)}');
                                   }
                                 }
                               : null,
@@ -957,6 +1098,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                               final dx = d.localPosition.dx - _panOriginDx!;
                               final newStart =
                                   _panOriginStart! - (dx / chartW) * span;
+                              _markBurstInput('dragPan', 'dx=${dx.toStringAsFixed(1)}');
                               _updateHover(null, size.width);
                               _applyContinuousWindow(newStart, newStart + span);
                             } else {
@@ -1470,6 +1612,7 @@ class _InstitutionalChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final n = points.length;
     if (n < 2) return;
+    final sw = _kTraceChart ? (Stopwatch()..start()) : null;
 
     const leftPad = _InstitutionalMarketChartState._leftPad;
     const rightPad = _InstitutionalMarketChartState._rightPad;
@@ -1978,6 +2121,14 @@ class _InstitutionalChartPainter extends CustomPainter {
     }
 
     canvas.restore(); // end main chart clip
+    if (sw != null) {
+      sw.stop();
+      viewport.recordPaintTiming(
+        sw.elapsedMicroseconds,
+        visibleBars: (visEnd - visStart + 1),
+        mode: priceMode,
+      );
+    }
   }
 
   void _drawDashedHLine(

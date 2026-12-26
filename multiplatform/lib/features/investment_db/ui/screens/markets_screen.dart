@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../models/market_hypothesis.dart';
+import '../../../../services/diagnostics_log.dart';
 import '../../../../services/hypothesis_store.dart';
 import '../../../../widgets/quick_log_hypothesis_dialog.dart';
 import '../../data/institutional_chart_prefs.dart';
@@ -769,10 +771,18 @@ class _MarketsScreenState extends State<MarketsScreen> {
               invalidationPrice: _invalidationByTicker[sel.id],
               measureMode: _measureMode,
               isZoomed: _isZoomed,
-              onZoomWindowChanged: (start, end) => setState(() {
-                _zoomStart = start;
-                _zoomEnd = end;
-              }),
+              onZoomWindowChanged: (start, end) {
+                if (kDebugMode) {
+                  DiagnosticsLog.instance.log(
+                    'MarketsScreen',
+                    'zoomSetState [$start..$end]',
+                  );
+                }
+                setState(() {
+                  _zoomStart = start;
+                  _zoomEnd = end;
+                });
+              },
               onResetZoom: () => setState(() {
                 _zoomStart = null;
                 _zoomEnd = null;
