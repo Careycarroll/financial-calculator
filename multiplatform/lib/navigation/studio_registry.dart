@@ -35,7 +35,15 @@ import '../screens/template_gallery_screen.dart';
 import '../screens/tvm_loan_screen.dart';
 import '../screens/valuation_screen.dart';
 
-enum StudioDomain { home, markets, factors, portfolios, simulation, screener }
+enum StudioDomain {
+  home,
+  markets,
+  factors,
+  portfolios,
+  simulation,
+  screener,
+  journal,
+}
 
 class StudioDomainMeta {
   final StudioDomain domain;
@@ -109,6 +117,12 @@ const studioDomains = [
     label: 'Screener',
     icon: Icons.table_chart_outlined,
     selectedIcon: Icons.table_chart,
+  ),
+  StudioDomainMeta(
+    domain: StudioDomain.journal,
+    label: 'Journal',
+    icon: Icons.menu_book_outlined,
+    selectedIcon: Icons.menu_book,
   ),
 ];
 
@@ -442,7 +456,7 @@ List<StudioTool> buildStudioTools() => [
     shortTitle: 'Journal',
     description:
         'Log immutable market theses, append post-mortem reviews, track calibration hit rates & check swap friction.',
-    domain: StudioDomain.markets,
+    domain: StudioDomain.journal,
     milestone: 'DB',
     isReady: true,
     builder: (_) => const HypothesisJournalScreen(),

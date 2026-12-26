@@ -90,6 +90,7 @@ class _AppShellState extends State<AppShell> {
     StudioDomain.portfolios: 'portfolio-backtest',
     StudioDomain.simulation: 'monte-carlo',
     StudioDomain.screener: 'fund-screener',
+    StudioDomain.journal: 'hypothesis-journal',
   };
 
   @override
