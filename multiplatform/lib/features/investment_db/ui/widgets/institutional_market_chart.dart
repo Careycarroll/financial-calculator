@@ -1028,7 +1028,9 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                         _pinchStartWindow = null;
                         _pinchStartLen = null;
                         _pinchStartScale = 1.0;
-                        _flushPendingWindow();
+                        // Keep the 180ms trailing debounce armed instead of
+                        // flushing immediately: on macOS, trackpad momentum
+                        // events keep arriving after fingers lift.
                       },
                       child: MouseRegion(
                         cursor: widget.measureMode

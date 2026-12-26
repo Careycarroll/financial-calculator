@@ -293,7 +293,7 @@ void main() {
         p.panZoomUpdate(rect.center, pan: const Offset(-100, 0)),
       );
       await tester.sendEventToBinding(p.panZoomEnd());
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
       expect(emitted.length, 1);
       final firstEmit = emitted.last;
       expect(firstEmit.$1, greaterThan(50));
@@ -323,7 +323,7 @@ void main() {
         p.panZoomUpdate(rect.center, pan: const Offset(-80, 0), scale: 1.50),
       );
       await tester.sendEventToBinding(p.panZoomEnd());
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
       expect(emitted.length, 2);
       final secondEmit = emitted.last;
       expect(secondEmit.$1, greaterThan(firstEmit.$1));

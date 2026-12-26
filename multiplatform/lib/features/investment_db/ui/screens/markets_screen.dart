@@ -56,8 +56,8 @@ class _MarketsScreenState extends State<MarketsScreen> {
   bool _detailLoading = false;
   bool _expandedChart = false;
   bool _measureMode = false;
-  int? _zoomStart;
-  int? _zoomEnd;
+  final ValueNotifier<({int? start, int? end})> _zoomWindow =
+      ValueNotifier((start: null, end: null));
   _RangePreset _range = _RangePreset.y1;
   InstitutionalChartPrefs _chartPrefs = const InstitutionalChartPrefs();
   final Map<String, List<SeriesPoint>> _benchCache = {};
@@ -104,6 +104,7 @@ class _MarketsScreenState extends State<MarketsScreen> {
 
   @override
   void dispose() {
+    _zoomWindow.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -136,8 +137,7 @@ class _MarketsScreenState extends State<MarketsScreen> {
       _fullPoints = const [];
       _fullOhlcv = const [];
       _yahooInfo = null;
-      _zoomStart = null;
-      _zoomEnd = null;
+      _zoomWindow.value = (start: null, end: null);
     });
     try {
       final ohlcv = await widget.db.getOhlcvSeries(item.id);
@@ -235,18 +235,21 @@ class _MarketsScreenState extends State<MarketsScreen> {
 
   int get _effectiveRangeStart {
     if (_fullOhlcv.isEmpty) return 0;
-    if (_zoomStart != null) return _zoomStart!.clamp(0, _fullOhlcv.length);
+    final zs = _zoomWindow.value.start;
+    if (zs != null) return zs.clamp(0, _fullOhlcv.length);
     return _rangeOffset;
   }
 
   int get _effectiveRangeEnd {
     if (_fullOhlcv.isEmpty) return 0;
     final start = _effectiveRangeStart;
-    if (_zoomEnd != null) return _zoomEnd!.clamp(start, _fullOhlcv.length);
+    final ze = _zoomWindow.value.end;
+    if (ze != null) return ze.clamp(start, _fullOhlcv.length);
     return _fullOhlcv.length;
   }
 
-  bool get _isZoomed => _zoomStart != null || _zoomEnd != null;
+  bool get _isZoomed =>
+      _zoomWindow.value.start != null || _zoomWindow.value.end != null;
 
   List<OhlcvPoint> get _rangedOhlcv {
     if (_fullOhlcv.isEmpty) return const [];
@@ -775,17 +778,16 @@ class _MarketsScreenState extends State<MarketsScreen> {
                 if (kDebugMode) {
                   DiagnosticsLog.instance.log(
                     'MarketsScreen',
-                    'zoomSetState [$start..$end]',
+                    'zoomWindow [$start..$end] items=${_items.length}',
                   );
                 }
-                setState(() {
-                  _zoomStart = start;
-                  _zoomEnd = end;
-                });
+                // Update only the sub-panes listener — never call setState()
+                // here, or the toolbar's DropdownButton of all MarketDb tickers
+                // rebuilds/measures (~150-180ms) right after trackpad lift.
+                _zoomWindow.value = (start: start, end: end);
               },
               onResetZoom: () => setState(() {
-                _zoomStart = null;
-                _zoomEnd = null;
+                _zoomWindow.value = (start: null, end: null);
               }),
               hypothesisMarkers: _hypothesisMarkersFor(sel.id),
             ),
@@ -796,25 +798,47 @@ class _MarketsScreenState extends State<MarketsScreen> {
               StyleBoxCard(info: info, currentPrice: currentPrice),
               const SizedBox(height: 12),
             ],
-            if (pts.isNotEmpty) ...[
-              QuantMetricsCard(points: pts, fullPoints: _fullPoints),
-              if (_chartPrefs.showRsiPane) RsiChartPanel(points: pts),
-              if (_chartPrefs.showDrawdownPane)
-                DrawdownSubPane(points: _rangedOhlcv),
-              if (_chartPrefs.showRelStrengthPane)
-                () {
+            if (_fullPoints.isNotEmpty)
+              ValueListenableBuilder<({int? start, int? end})>(
+                valueListenable: _zoomWindow,
+                builder: (_, _, _) {
+                  final sw = kDebugMode ? (Stopwatch()..start()) : null;
+                  final zPts = _rangedPoints;
+                  final zOhlcv = _rangedOhlcv;
                   final rsBench = (_chartPrefs.benchmarkTicker != null &&
                           _chartPrefs.benchmarkTicker!.isNotEmpty)
                       ? _chartPrefs.benchmarkTicker!.toUpperCase()
                       : (sel.id != 'SPY' ? 'SPY' : 'QQQ');
-                  return RelativeStrengthSubPane(
-                    ticker: sel.id,
-                    benchmarkTicker: rsBench,
-                    points: _rangedOhlcv,
-                    benchmarkSeries: _benchCache[rsBench] ?? const [],
+                  final col = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      QuantMetricsCard(points: zPts, fullPoints: _fullPoints),
+                      if (_chartPrefs.showRsiPane) RsiChartPanel(points: zPts),
+                      if (_chartPrefs.showDrawdownPane)
+                        DrawdownSubPane(points: zOhlcv),
+                      if (_chartPrefs.showRelStrengthPane)
+                        RelativeStrengthSubPane(
+                          ticker: sel.id,
+                          benchmarkTicker: rsBench,
+                          points: zOhlcv,
+                          benchmarkSeries: _benchCache[rsBench] ?? const [],
+                        ),
+                    ],
                   );
-                }(),
-            ],
+                  if (sw != null) {
+                    sw.stop();
+                    final ms = sw.elapsedMicroseconds / 1000.0;
+                    if (ms >= 4.0) {
+                      DiagnosticsLog.instance.log(
+                        'MarketsScreen',
+                        'subPanesBuild=${ms.toStringAsFixed(1)}ms bars=${zPts.length}',
+                        tag: DiagnosticTag.perf,
+                      );
+                    }
+                  }
+                  return col;
+                },
+              ),
           ] else ...[
             Wrap(
               spacing: 6,
@@ -881,8 +905,7 @@ class _MarketsScreenState extends State<MarketsScreen> {
                     visualDensity: VisualDensity.compact,
                     onSelected: (_) => setState(() {
                       _range = r;
-                      _zoomStart = null;
-                      _zoomEnd = null;
+                      _zoomWindow.value = (start: null, end: null);
                     }),
                   );
                 }).toList(),
