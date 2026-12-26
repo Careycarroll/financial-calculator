@@ -297,6 +297,51 @@ void main() {
       expect(below.top, greaterThanOrEqualTo(table.bottom));
       expect(below.top, greaterThanOrEqualTo(chart.bottom));
     });
+
+    testWidgets('changing row height automatically re-runs Auto-Fit',
+        (tester) async {
+      _setTestViewport(tester);
+      await tester.pumpWidget(
+        _wrapGrid(
+          const CustomizableDashboardGrid(
+            storageKey: 'auto_refit_row_height_test',
+            items: [
+              DashboardItem(
+                id: 'chart',
+                title: 'Chart',
+                defaultSpan: 12,
+                defaultRows: 6,
+                preferredAspectRatio: 4.0,
+                child: SizedBox(child: Text('Chart')),
+              ),
+              DashboardItem(
+                id: 'table',
+                title: 'Table',
+                defaultSpan: 12,
+                defaultRows: 4,
+                canAutoFit: true,
+                child: SizedBox(height: 220, child: Text('Table')),
+              ),
+            ],
+          ),
+          width: 1200,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Double the row height via DisplaySettings without clicking Auto-Fit.
+      await DisplaySettings.instance.setGridRowHeight(56);
+      await tester.pumpAndSettle();
+
+      final chart = _cardRect(tester, 'chart');
+      final table = _cardRect(tester, 'table');
+      _assertNoOverlap({'chart': chart, 'table': table});
+
+      // Chart target height is ~1200 / 4.0 = 300px; must not blow up to ~600px.
+      expect(chart.height, inInclusiveRange(220, 420));
+      // Table still fits its 220px natural content height.
+      expect(table.height, greaterThanOrEqualTo(220));
+    });
   });
 
   group('CustomizableDashboardGrid SharedPreferences persistence', () {

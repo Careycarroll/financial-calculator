@@ -189,6 +189,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
         _rescaleCellsForColumns(oldCols, _columns);
       }
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fitTablesToContent());
   }
 
   void _rescaleCellsForColumns(int oldCols, int newCols) {
@@ -596,6 +597,8 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
                     _columns = v;
                     _rescaleCellsForColumns(oldCols, _columns);
                   });
+                  WidgetsBinding.instance
+                      .addPostFrameCallback((_) => _fitTablesToContent());
                 },
               ),
               const SizedBox(width: 10),
@@ -615,6 +618,8 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
                 onChanged: (v) {
                   if (v == null || v == _rowHeight) return;
                   setState(() => _rowHeight = v);
+                  WidgetsBinding.instance
+                      .addPostFrameCallback((_) => _fitTablesToContent());
                 },
               ),
               const SizedBox(width: 8),
