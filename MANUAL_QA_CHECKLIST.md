@@ -1,6 +1,6 @@
 # Master Manual QA Checklist
 
-All-in-one hands-on testing playbook covering **every closed GitHub issue** in `financial-calculator` (from `#1` through `#276`, plus `#220` & `#218` implemented through commit `abcff78`).
+All-in-one hands-on testing playbook covering **every closed GitHub issue** in `financial-calculator` (from `#1` through `#276`, plus `#220`, `#218`, and `#226` implemented through commit `6fef5db`).
 Check off items as you go. Every Flutter studio in `multiplatform/` is grouped by its left-rail domain so you can test top-to-bottom in one pass or pick a domain per session.
 
 > **Legend**
@@ -74,10 +74,18 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
 
 ---
 
-### 2. Markets (`#215`, `#252`)
+### 2. Markets (`#215`, `#226`, `#252`)
 
 - [ ] **Markets → DB Setup (`#215`):** Verify the current market data source (post-Stooq replacement), DB path, and sync status. Trigger a small sync (or confirm recent-skip count) and verify no crashes.
 - [ ] **Markets → Markets:** Confirm sortable ticker table loads with daily close, `% gain`, 52W range, matrix/P/E stats, and RSI. Sort by multiple columns and search/filter a ticker.
+- [ ] **Markets → Expanded Institutional Chart (`#226`, `3a49ba7`, `6fef5db`):** Select a ticker and click **Expand** (`open_in_full`); confirm split-pane stays clean when collapsed and the expanded view unlocks:
+  - [ ] **Price modes & scale:** Switch `Line` / `Candles` / `OHLC`, toggle `Log` scale and bottom up/down `Vol` histogram; hover to verify OHLCV + range % tooltip.
+  - [ ] **Pan & zoom (`6fef5db`):** Scroll-wheel zoom anchored at cursor X (confirm page does not jump while zooming, and scrolls normally at bounds), trackpad pinch/two-finger pan, horizontal drag-pan when zoomed in, double-click reset, and click **`N bars · Reset`** pill (responds instantly). Confirm `QuantMetricsCard`, `RSI`, `Drawdown`, and `Rel Str` sync to the zoomed window and date labels adapt (`MM-DD` / `YYYY-MM` / `YYYY`).
+  - [ ] **Benchmark overlay & rebase:** Pick `SPY` (`+ SPY` or dropdown), verify `Rebase: 0%` / `Rebase: 100` toggle, spread readout in hover tooltip, and baseline dashed line.
+  - [ ] **Technical overlays & reference lines:** Toggle `SMA 50`, `SMA 200`, `EMA 20`, `Bollinger`, `52W H/L`, and click **Levels** to set/clear custom **Cost Basis** and **Invalidation Level** lines.
+  - [ ] **Two-point drag ruler:** Toggle **Measure**, drag (or click A then B) across a swing; verify shaded band, summary banner (`%`, `$`, trading/cal days, CAGR, window Max DD), and **Clear**.
+  - [ ] **Event markers:** Toggle **Theses** (matches saved `MarketHypothesis` entries for the active ticker) and **FOMC** (40 verified 2022–2026 release dates); confirm labels appear on hover.
+  - [ ] **Sub-panes & persistence:** Toggle `RSI`, `Drawdown`, and `Rel Str` sub-panes (verify responsive wrapping at narrow widths / `1.35×` scale). Restart the app and confirm chart mode, toggles, and benchmark persist.
 - [ ] **Markets → Spike Attribution:** Pick a ticker, inspect flagged volatility spikes and T+5 / T+20 follow-through, and test logging/saving a catalyst note.
 - [ ] **Markets → Stress Lab:** Run a historical regime replay and slippage-adjusted backtest; inspect Sortino/Calmar/Alpha and custom DCA views.
 - [ ] **Markets → Econ Reports:** Confirm downloaded FRED macro series populate a sortable table; click a series (e.g., `DGS10` or `CPIAUCSL`) to inspect the interactive chart and recent observations.
@@ -351,6 +359,8 @@ cd multiplatform && flutter test \
   test/envelope_adapter_roundtrip_test.dart \
   test/formula_trace_test.dart \
   test/golden_benchmarks_test.dart \
+  test/institutional_chart_math_test.dart \
+  test/institutional_market_chart_test.dart \
   test/market_snapshot_service_test.dart \
   test/run_diff_test.dart \
   test/studio_edge_cases_stress_test.dart \
@@ -369,6 +379,7 @@ cd multiplatform && flutter test \
 - [ ] **`#264` & `#271`** Headless edge-case stress tests (1.35× text scale, empty/malformed inputs, unmount safety) and 5-slot studio menu smoke tests (`studio_edge_cases_stress_test.dart`, `studio_menu_and_export_smoke_test.dart`).
 - [ ] **`#220`** Chart type switcher modes, cross-shape persistence, diverging excess legend, and 1.35× scaling (`chart_type_switcher_test.dart`).
 - [ ] **`#218`** `DashboardCardSizeScope` resizing across chart widgets and 1.35× grid rollout checks (`customizable_dashboard_grid_test.dart`).
+- [ ] **`#226`** Institutional chart math, `InstitutionalChartPrefs` persistence, candles/OHLC/log/overlays/ruler/benchmark, scroll zoom + drag pan + instant reset pill, and `1.35×` sub-panes (`institutional_chart_math_test.dart`, `institutional_market_chart_test.dart`).
 
 ### Full Suites (Run at the End)
 
@@ -398,10 +409,9 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA *(implemented as of `31144bf` / `abcff78` and pending full QA & close: `#220`, `#218`)*:
+Listed so you know what is intentionally absent during QA *(implemented as of `31144bf` / `abcff78` / `6fef5db` and pending full QA & close: `#220`, `#218`, `#226`)*:
 
 - `#223` — Educational guides and hover explainers across Flutter studios
-- `#226` — Advanced Institutional Charting View in `MarketsScreen`
 - `#230` — Natural-language scenario compiler for tool inputs
 - `#231` — MCP server / headless CLI mode for calculation engines
 - `#239` — Personal balance sheet integration
