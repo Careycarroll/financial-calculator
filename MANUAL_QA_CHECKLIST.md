@@ -1,6 +1,6 @@
 # Master Manual QA Checklist
 
-All-in-one hands-on testing playbook covering **every closed GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, and `#226` through commit `a9aa9c1`).
+All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#226`, `#243`, `#231`, and `#241` through commit `0804665`).
 Check off items as you go. Every Flutter studio in `multiplatform/` is grouped by its left-rail domain so you can test top-to-bottom in one pass or pick a domain per session.
 
 > **Legend**
@@ -41,6 +41,14 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
 - [ ] **Portfolio Saver & persistence (`#194`):** Save a custom portfolio with weights + benchmark, restart the app, and confirm it persists and loads cleanly via **Portfolios** in `⋮` or the Ticker Picker.
 - [ ] **Multi-format Export Engine (`#195`):** Open `⋮ → Export` on a chart/table studio (e.g., **Backtest** or **Optimizer**) and verify CSV, JSON, XLSX, PNG, and PDF exports complete cleanly without errors.
 - [ ] **JSON I/O & compact replay tokens (`#228`, `#261`):** Open `⋮ → JSON I/O → Export JSON`. Click **Token** (copies compressed `z1:`/`j1:` token), **Min**, **Memo**, and **JSON**. Switch to **Import JSON**, paste the copied token, and click **Apply JSON / Token** — confirm it decodes and applies cleanly. Also test **Load Example**.
+- [ ] **Global Point-in-Time `As-Of` cutoff & data provenance (`#243`, `7e1be44`):**
+  - [ ] Click **`As-Of: Live`** in the top workspace bar; pick a preset (e.g., `2022-12`) or type `YYYY-MM` / `YYYY-MM-DD`, click **Apply**, and confirm the pill turns amber (`PIT: 2022-12`) and persists across app restarts.
+  - [ ] Switch across 2–3 ticker studios (e.g., **Backtest**, **Factor Lab**, **Optimizer**, **Tactical**, **DCA**) and confirm observations strictly stop at `<= 2022-12` (no look-ahead leakage; cached studios recompute immediately).
+  - [ ] Open `⋮ → JSON I/O → Export JSON` (and **Memo**) and confirm `asOfDate`, `provenance` (`sources`, `adjustmentTypes`, `hasAdjustmentFallback`, `series`), the **As-Of Cutoff** row, and the **Data Provenance** Markdown table appear. Confirm `AssumptionAuditor` flags `audit_revised_vintage_limitation` (and `audit_legacy_unverified_source` on pre-migration `'yfinance'` DB rows).
+  - [ ] In **Backtest**, toggle **DRIP / Reinvest Dividends** off and confirm export marks effective adjustment as `syntheticUnadjusted`.
+  - [ ] Click **`PIT: 2022-12` → Reset to Live** and confirm full history restores.
+  - [ ] In **`⋮ → Market DB`** (CSV Mapper), verify the new **Adjustment** dropdown defaults to `Unknown`, allows selecting `Total Return (Div + Split)` / `Split-Adjusted Only` / `Price Only (Unadjusted)`, and resets back to `Unknown` after importing.
+  - [ ] Confirm **Data & Auto-Import** / DB sync tags newly synced Yahoo bars as `source = 'yahoo_chart_v8'` with exact per-row `adj_fallback` (`0`/`1`), while legacy `'yfinance'` rows remain honestly flagged until re-synced.
 - [ ] **Data & Auto-Import setting (`#252`):** Open app Settings → **Data & Auto-Import**. Toggle auto-import settings, confirm startup sync runs non-blockingly with skip-recent behavior, and verify the UI stays responsive.
 - [ ] **Display Settings:** Change font scale or grid column count / row height and confirm text remains readable without clipped buttons.
 - [ ] **`ChartTypeSwitcher` across studios (`#220`, `31144bf`):** On charts across **Backtest**, **Optimizer**, **Factor Lab**, **PCA**, **Monte Carlo**, **Asset Analytics**, and **Manager Performance**, test switching modes via the compact top-right pill:
@@ -84,9 +92,15 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
   - [ ] **Benchmark overlay & rebase:** Pick `SPY` (`+ SPY` or dropdown), verify `Rebase: 0%` / `Rebase: 100` toggle, spread readout in hover tooltip, and baseline dashed line.
   - [ ] **Technical overlays & reference lines:** Toggle `SMA 50`, `SMA 200`, `EMA 20`, `Bollinger`, `52W H/L`, and click **Levels** to set/clear custom **Cost Basis** and **Invalidation Level** lines.
   - [ ] **Two-point drag ruler:** Toggle **Measure**, drag (or click A then B) across a swing; verify shaded band, summary banner (`%`, `$`, trading/cal days, CAGR, window Max DD), and **Clear**.
-  - [ ] **Event markers:** Toggle **Theses** (matches saved `MarketHypothesis` entries for the active ticker) and **FOMC** (40 verified 2022–2026 release dates); confirm labels appear on hover.
-  - [ ] **Sub-panes & persistence:** Toggle `RSI`, `Drawdown`, and `Rel Str` sub-panes (verify responsive wrapping at narrow widths / `1.35×` scale). Restart the app and confirm chart mode, toggles, and benchmark persist.
-- [ ] **Markets → Spike Attribution:** Pick a ticker, inspect flagged volatility spikes and T+5 / T+20 follow-through, and test logging/saving a catalyst note.
+  - [ ] **Event markers & attribution click-through (`#226`, `#241`, `0804665`):**
+    - [ ] Toggle **Theses** (matches saved `MarketHypothesis` entries) and **FOMC** (40 verified 2022–2026 release dates + any cached FRED macro releases); confirm labels appear on hover.
+    - [ ] Toggle **Spikes**, **Vol / DD**, and **Earnings / 8-K** (all default `false` on fresh prefs). Click **Sync Events** on a US single stock (e.g., `AAPL` / `NVDA`) to pull SEC EDGAR `8-K` Item `2.02` earnings + `10-Q`/`10-K` filings (and optional key FRED releases if `FRED_API_KEY` is configured), then confirm purple `E` markers render cleanly and pan/zoom stays smooth.
+    - [ ] Click a marker on the chart (when not in **Measure** mode) and confirm `WindowResearchSheet` opens pre-centered on `±5` trading days with macro shifts and headlines.
+  - [ ] **Sub-panes & persistence:** Toggle `RSI`, `Drawdown`, and `Rel Str` sub-panes (verify responsive wrapping at narrow widths / `1.35×` scale). Restart the app and confirm chart mode, toggles (incl. `Spikes` / `Vol / DD` / `Earnings / 8-K`), and benchmark persist.
+- [ ] **Markets → Spike Attribution & Unified Timeline (`#241`, `0804665`):**
+  - [ ] Pick a ticker and click **Sync Events** (toolbar sync icon); confirm status snackbar reports SEC filings (and optional FRED macro releases) cached in SQLite `market_events`, or graceful skip notice on ETFs/indexes without a CIK.
+  - [ ] Verify filter chips (`All`, `Spikes`, `Vol Bursts`, `Drawdowns`, `Earnings / 8-K`, `Macro / FOMC`, `Notes / Theses`) filter cleanly (including at `1.35×` text scale).
+  - [ ] Confirm sustained high-volatility periods emit onset markers rather than repetitive spam (P75 hysteresis reset), move cards show `±2d` proximate catalyst badges (`Earnings 8-K`, `FOMC`, notes, theses), and tapping a timeline card opens `WindowResearchSheet` (and tapping a spike opens note annotation).
 - [ ] **Markets → Stress Lab:** Run a historical regime replay and slippage-adjusted backtest; inspect Sortino/Calmar/Alpha and custom DCA views.
 - [ ] **Markets → Econ Reports:** Confirm downloaded FRED macro series populate a sortable table; click a series (e.g., `DGS10` or `CPIAUCSL`) to inspect the interactive chart and recent observations.
 - [ ] **Markets → Macro Calendar:** Confirm upcoming releases, guides, and macro event context render cleanly.
@@ -323,7 +337,7 @@ All 14 data-backed studio exports populate `dataSnapshotId` (`snap_<16 hex>`) la
 - [ ] `dca` (`dca_comparator`)
 - [ ] `monte_carlo` (populated when workspace holdings produce historical annual returns; omitted when cleared)
 
-Confirm **Assumption Audit** in Export JSON no longer flags `unpinned_data_snapshot` for these exports.
+Confirm **Assumption Audit** in Export JSON no longer flags `unpinned_data_snapshot` for these exports, and verify the new `provenance` block (`sources`, `adjustmentTypes`, `series`) populates (`#243`). When global `PIT: YYYY-MM` mode is enabled, confirm `asOfDate` matches the active cutoff and travels inside compact `z1:`/`j1:` tokens.
 
 ---
 
@@ -357,18 +371,39 @@ cd multiplatform && flutter test \
   test/customizable_dashboard_grid_test.dart \
   test/engine_result_cache_test.dart \
   test/envelope_adapter_roundtrip_test.dart \
+  test/event_attribution_service_test.dart \
   test/formula_trace_test.dart \
   test/golden_benchmarks_test.dart \
+  test/headless_tool_runner_test.dart \
   test/institutional_chart_math_test.dart \
   test/institutional_market_chart_test.dart \
   test/market_snapshot_service_test.dart \
+  test/mcp_server_test.dart \
   test/run_diff_test.dart \
+  test/series_provenance_test.dart \
   test/studio_edge_cases_stress_test.dart \
   test/studio_menu_and_export_smoke_test.dart \
   test/tool_io_envelope_test.dart \
   test/tool_io_golden_test.dart \
   -r compact
 ```
+
+- [ ] **`#243`** Data provenance, CSV fallback detection, `trimFactorFundsAsOf`, `asOfDate` token/adapter parity, `AssumptionAuditor` provenance flags, and `RunMemoExporter` provenance table (`series_provenance_test.dart`, `assumption_auditor_test.dart`, `envelope_adapter_roundtrip_test.dart`, `studio_edge_cases_stress_test.dart`).
+- [ ] **`#231`** Pure-Dart `HeadlessToolRunner` (all 7 adapters + `inlineSeries` + `asOfDate` + missing-DB fallback) and zero-dependency JSON-RPC 2.0 `McpStdioServer` (`headless_tool_runner_test.dart`, `mcp_server_test.dart`).
+- [ ] **`#241`** SEC `8-K` Item `2.02` classification, spike detection + `±2` trading-day catalyst matching, P75 hysteresis vol-burst coalescing, drawdown troughs, and `InstitutionalChartPrefs` event toggle defaults/round-trip (`event_attribution_service_test.dart`).
+
+### Headless CLI & MCP Smoke Check (`#231`, `21de6a9` / `9953072`)
+
+```bash
+cd multiplatform && dart run bin/financial_calc_cli.dart list --pretty
+cd multiplatform && dart run bin/financial_calc_cli.dart run portfolio_backtest --as-of 2022-12 --memo
+cd multiplatform && dart build cli -t bin/financial_calc_cli.dart
+```
+
+- [ ] `list` prints all 7 calculation tools + `audit_envelope` and `diff_runs` utilities with zero Flutter imports.
+- [ ] `run portfolio_backtest --as-of 2022-12 --memo` outputs Markdown with `| As-Of Cutoff | \`2022-12\` |`, `## Data Provenance`, and a real `snap_...` ID.
+- [ ] `dart build cli -t bin/financial_calc_cli.dart` produces `build/cli/macos_arm64/bundle/bin/financial_calc_cli` alongside `bundle/lib/` (keep them together).
+- [ ] *(Optional)* Wire `mcp` subcommand into an MCP client config (see `multiplatform/README.md`) and verify `tools/list` and a `calc_monte_carlo` call.
 
 - [ ] **`#233`** Assumption auditor (`assumption_auditor_test.dart`).
 - [ ] **`#249`** Formula trace (`formula_trace_test.dart`).
@@ -409,15 +444,12 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, and `#226` are now closed):
+Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226` are closed; `#243`, `#231`, and `#241` are shipped on `main` and ready to close after QA):
 
 - `#223` — Educational guides and hover explainers across Flutter studios
 - `#230` — Natural-language scenario compiler for tool inputs
-- `#231` — MCP server / headless CLI mode for calculation engines
 - `#239` — Personal balance sheet integration
 - `#240` — Natural-language 10-K and SEC filing diff
-- `#241` — Earnings call and event attribution timeline
-- `#243` — Data provenance and point-in-time mode
 - `#244` — Composable node/pipeline canvas for chaining tools
 
 ---
