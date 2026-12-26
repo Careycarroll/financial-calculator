@@ -8,9 +8,12 @@ import '../../../../models/market_hypothesis.dart';
 import '../../../../services/diagnostics_log.dart';
 import '../../../../services/hypothesis_store.dart';
 import '../../../../widgets/quick_log_hypothesis_dialog.dart';
+import '../../data/event_attribution_service.dart';
+import '../../data/event_sync_service.dart';
 import '../../data/institutional_chart_prefs.dart';
 import '../../data/market_db.dart';
 import '../../data/yahoo_info_service.dart';
+import 'window_research_sheet.dart';
 import '../widgets/institutional_market_chart.dart';
 import '../widgets/quant_metrics_card.dart';
 import '../widgets/rsi_chart_panel.dart';
@@ -63,6 +66,8 @@ class _MarketsScreenState extends State<MarketsScreen> {
   final Map<String, List<SeriesPoint>> _benchCache = {};
   final Map<String, double> _costBasisByTicker = {};
   final Map<String, double> _invalidationByTicker = {};
+  List<StoredMarketEvent> _storedEvents = const [];
+  bool _syncingEvents = false;
 
   final TextEditingController _searchCtrl = TextEditingController();
 
@@ -136,11 +141,16 @@ class _MarketsScreenState extends State<MarketsScreen> {
       _detailLoading = true;
       _fullPoints = const [];
       _fullOhlcv = const [];
+      _storedEvents = const [];
       _yahooInfo = null;
       _zoomWindow.value = (start: null, end: null);
     });
     try {
       final ohlcv = await widget.db.getOhlcvSeries(item.id);
+      List<StoredMarketEvent> stored = const [];
+      try {
+        stored = await widget.db.getMarketEvents(item.id, includeMacro: true);
+      } catch (_) {}
       await HypothesisStore.instance.ensureLoaded();
       YahooTickerInfo? info;
       try {
@@ -153,6 +163,7 @@ class _MarketsScreenState extends State<MarketsScreen> {
       setState(() {
         _fullOhlcv = ohlcv;
         _fullPoints = pts;
+        _storedEvents = stored;
         _yahooInfo = info;
         _detailLoading = false;
       });
@@ -283,6 +294,166 @@ class _MarketsScreenState extends State<MarketsScreen> {
     _cachedMarkersHypCount = hyps.length;
     _cachedMarkers = markers;
     return markers;
+  }
+
+  String? _cachedEvtTicker;
+  int _cachedEvtPtsLen = -1;
+  int _cachedEvtStoredLen = -1;
+  int _cachedEvtMask = -1;
+  List<ChartEventMarker> _cachedEvtMarkers = const [];
+
+  List<ChartEventMarker> _eventMarkersFor(String ticker) {
+    final sym = ticker.toUpperCase();
+    final p = _chartPrefs;
+    final mask = (p.showSpikeMarkers ? 1 : 0) |
+        (p.showVolDrawdownMarkers ? 2 : 0) |
+        (p.showEarningsMarkers ? 4 : 0) |
+        (p.showFomcMarkers ? 8 : 0);
+    if (_cachedEvtTicker == sym &&
+        _cachedEvtPtsLen == _fullPoints.length &&
+        _cachedEvtStoredLen == _storedEvents.length &&
+        _cachedEvtMask == mask) {
+      return _cachedEvtMarkers;
+    }
+
+    final markers = <ChartEventMarker>[];
+    if (p.showSpikeMarkers && _fullPoints.length >= 10) {
+      final spikes = EventAttributionService.detectSpikesFromSeries(
+        symbol: sym,
+        series: _fullPoints,
+      );
+      for (final s in spikes) {
+        markers.add(
+          ChartEventMarker(
+            date: s.date,
+            label: s.title,
+            detail: s.detail,
+            color: s.kind == TimelineEventKind.spikeUp
+                ? const Color(0xFF3FB950)
+                : const Color(0xFFF85149),
+          ),
+        );
+      }
+    }
+    if (p.showVolDrawdownMarkers && _fullPoints.length >= 50) {
+      final bursts = EventAttributionService.detectVolatilityBursts(
+        symbol: sym,
+        series: _fullPoints,
+      );
+      for (final b in bursts) {
+        markers.add(
+          ChartEventMarker(
+            date: b.date,
+            label: b.title,
+            detail: b.detail,
+            color: const Color(0xFFF59E0B),
+          ),
+        );
+      }
+      final dds = EventAttributionService.detectDrawdownTroughs(
+        symbol: sym,
+        series: _fullPoints,
+      );
+      for (final d in dds) {
+        markers.add(
+          ChartEventMarker(
+            date: d.date,
+            label: d.title,
+            detail: d.detail,
+            color: const Color(0xFFFB7185),
+          ),
+        );
+      }
+    }
+    if (p.showEarningsMarkers) {
+      for (final se in _storedEvents) {
+        if (se.kind != TimelineEventKind.earningsFiling &&
+            se.kind != TimelineEventKind.secFiling) {
+          continue;
+        }
+        final isEarn = se.kind == TimelineEventKind.earningsFiling;
+        markers.add(
+          ChartEventMarker(
+            date: se.date,
+            label: isEarn ? 'Earnings 8-K (2.02)' : se.title,
+            detail: se.detail,
+            color: isEarn ? const Color(0xFFA855F7) : const Color(0xFF8B949E),
+          ),
+        );
+      }
+    }
+    if (p.showFomcMarkers) {
+      for (final se in _storedEvents) {
+        if (se.kind != TimelineEventKind.macroRelease) continue;
+        markers.add(
+          ChartEventMarker(
+            date: se.date,
+            label: se.title,
+            detail: se.detail,
+            color: const Color(0xFF38BDF8),
+            isMacro: true,
+          ),
+        );
+      }
+    }
+    _cachedEvtTicker = sym;
+    _cachedEvtPtsLen = _fullPoints.length;
+    _cachedEvtStoredLen = _storedEvents.length;
+    _cachedEvtMask = mask;
+    _cachedEvtMarkers = markers;
+    return markers;
+  }
+
+  Future<void> _syncEventsForSelected(String ticker) async {
+    if (_syncingEvents) return;
+    setState(() => _syncingEvents = true);
+    try {
+      final result = await EventSyncService.syncForSymbol(
+        db: widget.db,
+        symbol: ticker,
+        force: true,
+      );
+      final stored = await widget.db.getMarketEvents(ticker, includeMacro: true);
+      if (!mounted || _selected?.id != ticker) return;
+      setState(() {
+        _storedEvents = stored;
+        _syncingEvents = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${ticker.toUpperCase()}: ${result.message}'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _syncingEvents = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Event sync failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _openWindowResearchForDate(String ticker, String isoDate) async {
+    final idx = _fullPoints.indexWhere((p) => p.date == isoDate);
+    if (idx < 0) return;
+    final from = (idx - 5).clamp(0, _fullPoints.length - 1);
+    final to = (idx + 5).clamp(0, _fullPoints.length - 1);
+    final windowPts = _fullPoints.sublist(from, to + 1);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF161B22),
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.85,
+        child: WindowResearchSheet(
+          db: widget.db,
+          symbol: ticker,
+          windowPoints: windowPts,
+        ),
+      ),
+    );
   }
 
   Future<void> _openReferenceLevelsDialog(String ticker) async {
@@ -790,6 +961,9 @@ class _MarketsScreenState extends State<MarketsScreen> {
                 _zoomWindow.value = (start: null, end: null);
               }),
               hypothesisMarkers: _hypothesisMarkersFor(sel.id),
+              eventMarkers: _eventMarkersFor(sel.id),
+              onEventMarkerTap: (isoDate) =>
+                  _openWindowResearchForDate(sel.id, isoDate),
             ),
             const SizedBox(height: 12),
             _buildStatsGrid(info, lo52, hi52),
@@ -1047,6 +1221,41 @@ class _MarketsScreenState extends State<MarketsScreen> {
                 visualDensity: VisualDensity.compact,
                 onSelected: (v) =>
                     _updateChartPrefs(p.copyWith(showFomcMarkers: v)),
+              ),
+              FilterChip(
+                label: const Text('Spikes', style: TextStyle(fontSize: 11)),
+                selected: p.showSpikeMarkers,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) =>
+                    _updateChartPrefs(p.copyWith(showSpikeMarkers: v)),
+              ),
+              FilterChip(
+                label: const Text('Vol / DD', style: TextStyle(fontSize: 11)),
+                selected: p.showVolDrawdownMarkers,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) =>
+                    _updateChartPrefs(p.copyWith(showVolDrawdownMarkers: v)),
+              ),
+              FilterChip(
+                label: const Text('Earnings / 8-K', style: TextStyle(fontSize: 11)),
+                selected: p.showEarningsMarkers,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) =>
+                    _updateChartPrefs(p.copyWith(showEarningsMarkers: v)),
+              ),
+              ActionChip(
+                avatar: _syncingEvents
+                    ? const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(strokeWidth: 1.5),
+                      )
+                    : const Icon(Icons.sync, size: 14),
+                label: const Text('Sync Events', style: TextStyle(fontSize: 11)),
+                visualDensity: VisualDensity.compact,
+                onPressed: _syncingEvents
+                    ? null
+                    : () => _syncEventsForSelected(sel.id),
               ),
               FilterChip(
                 label: const Text('RSI', style: TextStyle(fontSize: 11)),

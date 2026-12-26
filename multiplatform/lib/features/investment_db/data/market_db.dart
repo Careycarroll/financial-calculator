@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'event_attribution_service.dart';
 import 'spike_attribution_service.dart';
 
 class CatalogItem {
@@ -813,5 +814,108 @@ class MarketDb {
       where: 'symbol = ? AND date = ?',
       whereArgs: [symbol, date],
     );
+  }
+
+  Future<void> _ensureMarketEventsTable() async {
+    final db = _db;
+    if (db == null) return;
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS market_events (
+        symbol     TEXT NOT NULL,
+        date       TEXT NOT NULL,
+        kind       TEXT NOT NULL,
+        title      TEXT NOT NULL,
+        detail     TEXT NOT NULL DEFAULT '',
+        url        TEXT,
+        source     TEXT NOT NULL,
+        fetched_at TEXT NOT NULL,
+        PRIMARY KEY (symbol, date, kind, title)
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_market_events_sym_date ON market_events(symbol, date)',
+    );
+  }
+
+  Future<List<StoredMarketEvent>> getMarketEvents(
+    String symbol, {
+    String? startDate,
+    String? endDate,
+    bool includeMacro = false,
+  }) async {
+    final db = _db;
+    if (db == null) return const [];
+    await _ensureMarketEventsTable();
+    final sym = symbol.trim().toUpperCase();
+    final whereParts = <String>[
+      includeMacro ? '(symbol = ? OR symbol = ?)' : 'symbol = ?',
+    ];
+    final args = <Object?>[
+      sym,
+      if (includeMacro) EventAttributionService.macroSymbol,
+    ];
+    if (startDate != null && startDate.isNotEmpty) {
+      whereParts.add('date >= ?');
+      args.add(startDate);
+    }
+    if (endDate != null && endDate.isNotEmpty) {
+      whereParts.add('date <= ?');
+      args.add(endDate);
+    }
+    final rows = await db.query(
+      'market_events',
+      where: whereParts.join(' AND '),
+      whereArgs: args,
+      orderBy: 'date DESC',
+    );
+    return [
+      for (final r in rows)
+        StoredMarketEvent(
+          symbol: r['symbol'] as String,
+          date: r['date'] as String,
+          kind: TimelineEventKind.fromNameOrFallback(r['kind'] as String?),
+          title: r['title'] as String,
+          detail: (r['detail'] as String?) ?? '',
+          url: r['url'] as String?,
+          source: (r['source'] as String?) ?? 'unknown',
+          fetchedAt: (r['fetched_at'] as String?) ?? '',
+        ),
+    ];
+  }
+
+  Future<void> upsertMarketEvents(List<StoredMarketEvent> events) async {
+    final db = _db;
+    if (db == null || events.isEmpty) return;
+    await _ensureMarketEventsTable();
+    final batch = db.batch();
+    for (final e in events) {
+      batch.insert(
+        'market_events',
+        {
+          'symbol': e.symbol.trim().toUpperCase(),
+          'date': e.date,
+          'kind': e.kind.name,
+          'title': e.title,
+          'detail': e.detail,
+          'url': e.url,
+          'source': e.source,
+          'fetched_at': e.fetchedAt,
+        },
+        conflictAlgorithm: sqflite.ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  Future<DateTime?> lastEventSyncAt(String symbol) async {
+    final db = _db;
+    if (db == null) return null;
+    await _ensureMarketEventsTable();
+    final rows = await db.rawQuery(
+      'SELECT MAX(fetched_at) AS ts FROM market_events WHERE symbol = ?',
+      [symbol.trim().toUpperCase()],
+    );
+    final raw = rows.isNotEmpty ? rows.first['ts'] as String? : null;
+    return raw == null ? null : DateTime.tryParse(raw);
   }
 }

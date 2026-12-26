@@ -2,10 +2,49 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../models/market_hypothesis.dart';
+import '../../../../services/hypothesis_store.dart';
 import '../../../../widgets/quick_log_hypothesis_dialog.dart';
+import '../../data/event_attribution_service.dart';
+import '../../data/event_sync_service.dart';
 import '../../data/market_db.dart';
 import '../../data/spike_attribution_service.dart';
 import 'window_research_sheet.dart';
+
+enum _TimelineFilter {
+  all('All'),
+  spikes('Spikes'),
+  volBursts('Vol Bursts'),
+  drawdowns('Drawdowns'),
+  earnings('Earnings / 8-K'),
+  macro('Macro / FOMC'),
+  notes('Notes / Theses');
+
+  final String label;
+  const _TimelineFilter(this.label);
+
+  bool matches(TimelineEvent e) {
+    switch (this) {
+      case _TimelineFilter.all:
+        return true;
+      case _TimelineFilter.spikes:
+        return e.kind == TimelineEventKind.spikeUp ||
+            e.kind == TimelineEventKind.spikeDown;
+      case _TimelineFilter.volBursts:
+        return e.kind == TimelineEventKind.volBurst;
+      case _TimelineFilter.drawdowns:
+        return e.kind == TimelineEventKind.drawdownTrough;
+      case _TimelineFilter.earnings:
+        return e.kind == TimelineEventKind.earningsFiling ||
+            e.kind == TimelineEventKind.secFiling;
+      case _TimelineFilter.macro:
+        return e.kind == TimelineEventKind.fomc ||
+            e.kind == TimelineEventKind.macroRelease;
+      case _TimelineFilter.notes:
+        return e.kind == TimelineEventKind.userNote ||
+            e.kind == TimelineEventKind.thesis;
+    }
+  }
+}
 
 class SpikeAttributionScreen extends StatefulWidget {
   final MarketDb db;
@@ -29,9 +68,12 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
   String _symbol = 'SPY';
   String _range = '1Y';
   double _minZ = 2.5;
+  _TimelineFilter _filter = _TimelineFilter.all;
   bool _loading = true;
+  bool _syncingEvents = false;
   SpikeSummary? _summary;
   List<SeriesPoint> _fullSeries = [];
+  List<TimelineEvent> _timeline = const [];
 
   @override
   void initState() {
@@ -76,18 +118,97 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
   Future<void> _run() async {
     setState(() => _loading = true);
     final series = await widget.db.getSeries(_symbol, 'ticker');
+    final startDate = _startDateForRange(series);
     final summary = await SpikeAttributionService.detectSpikes(
       db: widget.db,
       symbol: _symbol,
       minZScore: _minZ,
-      startDate: _startDateForRange(series),
+      startDate: startDate,
+    );
+    List<StoredMarketEvent> stored = const [];
+    List<SpikeNote> notes = const [];
+    try {
+      stored = await widget.db.getMarketEvents(_symbol, includeMacro: true);
+    } catch (_) {}
+    try {
+      notes = await widget.db.getSpikeNotes(_symbol);
+    } catch (_) {}
+    await HypothesisStore.instance.ensureLoaded();
+    final symUpper = _symbol.toUpperCase();
+    final theses = [
+      for (final h in HypothesisStore.instance.hypotheses)
+        if (h.affectedTickers.any((t) => t.toUpperCase() == symUpper))
+          TimelineEvent(
+            symbol: _symbol,
+            date: h.asOfDate,
+            kind: TimelineEventKind.thesis,
+            title: '${h.decision.label}: ${h.eventSummary}',
+            detail: h.invalidationNote,
+            source: 'hypothesis_journal',
+          ),
+    ];
+    final timeline = EventAttributionService.buildTimelineAndMatch(
+      symbol: _symbol,
+      series: series,
+      storedEvents: stored,
+      spikeNotes: notes,
+      thesisEvents: theses,
+      minSpikeZ: _minZ,
+      startDate: startDate,
     );
     if (!mounted) return;
     setState(() {
       _fullSeries = series;
       _summary = summary;
+      _timeline = timeline;
       _loading = false;
     });
+  }
+
+  Future<void> _syncEvents() async {
+    if (_syncingEvents) return;
+    setState(() => _syncingEvents = true);
+    try {
+      final res = await EventSyncService.syncForSymbol(
+        db: widget.db,
+        symbol: _symbol,
+        force: true,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$_symbol: ${res.message}')),
+      );
+      setState(() => _syncingEvents = false);
+      await _run();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _syncingEvents = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Event sync failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _openWindowResearchForDate(String isoDate) async {
+    final idx = _fullSeries.indexWhere((p) => p.date == isoDate);
+    if (idx < 0) return;
+    final from = (idx - 5).clamp(0, _fullSeries.length - 1);
+    final to = (idx + 5).clamp(0, _fullSeries.length - 1);
+    final windowPts = _fullSeries.sublist(from, to + 1);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF161B22),
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.85,
+        child: WindowResearchSheet(
+          db: widget.db,
+          symbol: _symbol,
+          windowPoints: windowPts,
+        ),
+      ),
+    );
   }
 
   Future<void> _openWindowResearch(SpikeEvent event) async {
@@ -235,34 +356,85 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
   @override
   Widget build(BuildContext context) {
     final s = _summary;
+    final visible = [
+      for (final ev in _timeline)
+        if (_filter.matches(ev)) ev,
+    ];
+    final spikeByDate = {
+      if (s != null)
+        for (final sp in s.events) sp.date: sp,
+    };
     return Scaffold(
       body: Column(
         children: [
           _buildControls(),
+          _buildFilterBar(),
           if (_loading)
             const Expanded(child: Center(child: CircularProgressIndicator()))
-          else if (s == null || s.events.isEmpty)
-            const Expanded(
+          else if (visible.isEmpty)
+            Expanded(
               child: Center(
                 child: Text(
-                  'No spikes found for this threshold and date range.',
-                  style: TextStyle(color: Colors.white60),
+                  _filter == _TimelineFilter.all
+                      ? 'No spikes or events found for this range. Try Sync Events.'
+                      : 'No ${_filter.label.toLowerCase()} events in this range.',
+                  style: const TextStyle(color: Colors.white60),
                 ),
               ),
             )
           else ...[
-            _buildKpiStrip(s),
+            if (s != null && s.events.isNotEmpty) _buildKpiStrip(s),
             const Divider(height: 1, color: Colors.white12),
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.all(12),
-                itemCount: s.events.length,
+                itemCount: visible.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (_, i) => _buildEventCard(s.events[i]),
+                itemBuilder: (_, i) {
+                  final ev = visible[i];
+                  final spike = spikeByDate[ev.date];
+                  if (spike != null &&
+                      (ev.kind == TimelineEventKind.spikeUp ||
+                          ev.kind == TimelineEventKind.spikeDown)) {
+                    return _buildEventCard(
+                      spike,
+                      matchedCatalysts: ev.matchedCatalysts,
+                    );
+                  }
+                  return _buildTimelineCard(ev);
+                },
               ),
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildFilterBar() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0D1117),
+        border: Border(bottom: BorderSide(color: Colors.white12)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final f in _TimelineFilter.values)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  label: Text(f.label, style: const TextStyle(fontSize: 11)),
+                  selected: _filter == f,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) => setState(() => _filter = f),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -361,6 +533,18 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
             visualDensity: VisualDensity.compact,
           ),
           IconButton(
+            tooltip: 'Sync SEC filings (8-K/10-Q/10-K) & FRED macro releases',
+            onPressed: _syncingEvents ? null : _syncEvents,
+            icon: _syncingEvents
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 1.8),
+                  )
+                : const Icon(Icons.sync, size: 18),
+            visualDensity: VisualDensity.compact,
+          ),
+          IconButton(
             tooltip: 'Refresh',
             onPressed: _run,
             icon: const Icon(Icons.refresh, size: 18),
@@ -421,7 +605,132 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
     );
   }
 
-  Widget _buildEventCard(SpikeEvent e) {
+  Color _colorForKind(TimelineEventKind k) => switch (k) {
+        TimelineEventKind.spikeUp => const Color(0xFF3FB950),
+        TimelineEventKind.spikeDown => const Color(0xFFF85149),
+        TimelineEventKind.volBurst => const Color(0xFFF59E0B),
+        TimelineEventKind.drawdownTrough => const Color(0xFFFB7185),
+        TimelineEventKind.earningsFiling => const Color(0xFFA855F7),
+        TimelineEventKind.secFiling => const Color(0xFF8B949E),
+        TimelineEventKind.fomc => const Color(0xFF58A6FF),
+        TimelineEventKind.macroRelease => const Color(0xFF38BDF8),
+        TimelineEventKind.userNote => const Color(0xFF79C0FF),
+        TimelineEventKind.thesis => const Color(0xFFFBBF24),
+      };
+
+  Widget _buildTimelineCard(TimelineEvent ev) {
+    final color = _colorForKind(ev.kind);
+    String fmtPct(double? v) =>
+        v == null ? '—' : '${v >= 0 ? '+' : ''}${v.toStringAsFixed(2)}%';
+    return InkWell(
+      onTap: () => _openWindowResearchForDate(ev.date),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF161B22),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  ev.date,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    ev.kind.label,
+                    style: TextStyle(
+                      color: color,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+                Text(
+                  ev.source,
+                  style: const TextStyle(fontSize: 10.5, color: Colors.white38),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(
+              ev.title,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            if (ev.detail.isNotEmpty) ...[
+              const SizedBox(height: 3),
+              Text(
+                ev.detail,
+                style: const TextStyle(fontSize: 11.5, color: Colors.white60),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+            if (ev.fwd5dPct != null || ev.fwd20dPct != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'T+5: ${fmtPct(ev.fwd5dPct)}   T+20: ${fmtPct(ev.fwd20dPct)}',
+                style: const TextStyle(fontSize: 11, color: Colors.white60),
+              ),
+            ],
+            if (ev.matchedCatalysts.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final c in ev.matchedCatalysts.take(4))
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _colorForKind(c.kind).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '±2d · ${c.kind.label}: ${c.title}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: _colorForKind(c.kind),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEventCard(
+    SpikeEvent e, {
+    List<TimelineEvent> matchedCatalysts = const [],
+  }) {
     final isUp = e.isUp;
     final color = isUp ? const Color(0xFF3FB950) : const Color(0xFFF85149);
     String fmtPct(double? v) =>
@@ -519,6 +828,35 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
                 style: const TextStyle(fontSize: 12, color: Colors.white70),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+              ),
+            ],
+            if (matchedCatalysts.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final c in matchedCatalysts.take(4))
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _colorForKind(c.kind).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '±2d · ${c.kind.label}: ${c.title}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: _colorForKind(c.kind),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
               ),
             ],
           ],

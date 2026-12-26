@@ -25,6 +25,9 @@ class InstitutionalChartPrefs {
   final bool show52WeekLines;
   final bool showHypothesisMarkers;
   final bool showFomcMarkers;
+  final bool showSpikeMarkers;
+  final bool showVolDrawdownMarkers;
+  final bool showEarningsMarkers;
   final bool showRsiPane;
   final bool showDrawdownPane;
   final bool showRelStrengthPane;
@@ -42,6 +45,9 @@ class InstitutionalChartPrefs {
     this.show52WeekLines = true,
     this.showHypothesisMarkers = true,
     this.showFomcMarkers = false,
+    this.showSpikeMarkers = false,
+    this.showVolDrawdownMarkers = false,
+    this.showEarningsMarkers = false,
     this.showRsiPane = true,
     this.showDrawdownPane = true,
     this.showRelStrengthPane = true,
@@ -60,6 +66,9 @@ class InstitutionalChartPrefs {
     bool? show52WeekLines,
     bool? showHypothesisMarkers,
     bool? showFomcMarkers,
+    bool? showSpikeMarkers,
+    bool? showVolDrawdownMarkers,
+    bool? showEarningsMarkers,
     bool? showRsiPane,
     bool? showDrawdownPane,
     bool? showRelStrengthPane,
@@ -79,6 +88,10 @@ class InstitutionalChartPrefs {
       showHypothesisMarkers:
           showHypothesisMarkers ?? this.showHypothesisMarkers,
       showFomcMarkers: showFomcMarkers ?? this.showFomcMarkers,
+      showSpikeMarkers: showSpikeMarkers ?? this.showSpikeMarkers,
+      showVolDrawdownMarkers:
+          showVolDrawdownMarkers ?? this.showVolDrawdownMarkers,
+      showEarningsMarkers: showEarningsMarkers ?? this.showEarningsMarkers,
       showRsiPane: showRsiPane ?? this.showRsiPane,
       showDrawdownPane: showDrawdownPane ?? this.showDrawdownPane,
       showRelStrengthPane: showRelStrengthPane ?? this.showRelStrengthPane,
@@ -99,6 +112,9 @@ class InstitutionalChartPrefs {
     'show52WeekLines': show52WeekLines,
     'showHypothesisMarkers': showHypothesisMarkers,
     'showFomcMarkers': showFomcMarkers,
+    'showSpikeMarkers': showSpikeMarkers,
+    'showVolDrawdownMarkers': showVolDrawdownMarkers,
+    'showEarningsMarkers': showEarningsMarkers,
     'showRsiPane': showRsiPane,
     'showDrawdownPane': showDrawdownPane,
     'showRelStrengthPane': showRelStrengthPane,
@@ -123,6 +139,9 @@ class InstitutionalChartPrefs {
       show52WeekLines: (j['show52WeekLines'] as bool?) ?? true,
       showHypothesisMarkers: (j['showHypothesisMarkers'] as bool?) ?? true,
       showFomcMarkers: (j['showFomcMarkers'] as bool?) ?? false,
+      showSpikeMarkers: (j['showSpikeMarkers'] as bool?) ?? false,
+      showVolDrawdownMarkers: (j['showVolDrawdownMarkers'] as bool?) ?? false,
+      showEarningsMarkers: (j['showEarningsMarkers'] as bool?) ?? false,
       showRsiPane: (j['showRsiPane'] as bool?) ?? true,
       showDrawdownPane: (j['showDrawdownPane'] as bool?) ?? true,
       showRelStrengthPane: (j['showRelStrengthPane'] as bool?) ?? true,

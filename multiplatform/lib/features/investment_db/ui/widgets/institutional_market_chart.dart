@@ -234,6 +234,8 @@ class InstitutionalMarketChart extends StatefulWidget {
   final void Function(int start, int end)? onZoomWindowChanged;
   final VoidCallback? onResetZoom;
   final List<ChartEventMarker> hypothesisMarkers;
+  final List<ChartEventMarker> eventMarkers;
+  final ValueChanged<String>? onEventMarkerTap;
   final double height;
 
   const InstitutionalMarketChart({
@@ -254,6 +256,8 @@ class InstitutionalMarketChart extends StatefulWidget {
     this.onZoomWindowChanged,
     this.onResetZoom,
     this.hypothesisMarkers = const [],
+    this.eventMarkers = const [],
+    this.onEventMarkerTap,
     this.height = 440,
   });
 
@@ -319,6 +323,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
   bool? _cachedShowHyp;
   bool? _cachedShowFomc;
   List<ChartEventMarker>? _cachedHypRef;
+  List<ChartEventMarker>? _cachedEvtRef;
   List<SeriesPoint>? _cachedBenchRef;
   String? _cachedBenchTicker;
   _AlignedBenchmark? _alignedBench;
@@ -565,10 +570,12 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
 
     if (_cachedShowHyp != widget.prefs.showHypothesisMarkers ||
         _cachedShowFomc != widget.prefs.showFomcMarkers ||
-        !_markersEqual(_cachedHypRef, widget.hypothesisMarkers)) {
+        !_markersEqual(_cachedHypRef, widget.hypothesisMarkers) ||
+        !_markersEqual(_cachedEvtRef, widget.eventMarkers)) {
       _cachedShowHyp = widget.prefs.showHypothesisMarkers;
       _cachedShowFomc = widget.prefs.showFomcMarkers;
       _cachedHypRef = widget.hypothesisMarkers;
+      _cachedEvtRef = widget.eventMarkers;
       _fullMarkers = _buildFullMarkerMap(pts);
     }
 
@@ -662,6 +669,9 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
         );
       }
     }
+    for (final m in widget.eventMarkers) {
+      attach(m.date, m, 3);
+    }
     return map;
   }
 
@@ -682,6 +692,8 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
     _ensureDataCache();
 
     if (dataChanged) {
+      _cachedHypRef = null;
+      _cachedEvtRef = null;
       _parentSyncTimer?.cancel();
       _pendingParentWindow = null;
       _emittedParentWindows.clear();
@@ -1061,6 +1073,29 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                                     _setRuler(idx, null);
                                   } else {
                                     _setRuler(_viewport.rulerA, idx);
+                                  }
+                                }
+                              : null,
+                          onTapUp: (!widget.measureMode &&
+                                  widget.onEventMarkerTap != null)
+                              ? (d) {
+                                  final idx = _indexForDx(
+                                    d.localPosition.dx,
+                                    size.width,
+                                  );
+                                  if (idx == null) return;
+                                  for (final delta in const [0, -1, 1]) {
+                                    final probe = idx + delta;
+                                    final ms = _fullMarkers[probe];
+                                    if (ms != null &&
+                                        ms.isNotEmpty &&
+                                        probe >= 0 &&
+                                        probe < widget.fullPoints.length) {
+                                      widget.onEventMarkerTap!(
+                                        widget.fullPoints[probe].date,
+                                      );
+                                      return;
+                                    }
                                   }
                                 }
                               : null,
