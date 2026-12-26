@@ -4,6 +4,7 @@ import '../engine/capm_engine.dart';
 import '../engine/factor_engine.dart';
 import '../engine/manager_matching_engine.dart';
 import '../engine/portfolio_backtest_engine.dart';
+import '../models/market_hypothesis.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
@@ -12,6 +13,7 @@ import '../widgets/backtest_charts.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
+import '../widgets/quick_log_hypothesis_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
 import '../models/tool_io_envelope.dart';
@@ -367,6 +369,21 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           },
         ),
         marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        headerActions: [
+          IconButton(
+            tooltip: 'Log thesis to Hypothesis Journal',
+            icon: const Icon(Icons.menu_book_outlined, size: 18),
+            onPressed: () => showQuickLogHypothesisDialog(
+              context,
+              initialTickers:
+                  activeHoldings.map((h) => h.ticker).toList(growable: false),
+              initialBenchmark: benchFund.ticker,
+              initialCategory: HypothesisCategory.positionThesis,
+              initialSummary:
+                  'Backtest ${activeHoldings.map((h) => h.ticker).join(', ')} vs ${benchFund.ticker}',
+            ),
+          ),
+        ],
         exportButton: ExportMenuButton(
           buildPayload: result == null
               ? null

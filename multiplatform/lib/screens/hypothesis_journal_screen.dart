@@ -5,6 +5,9 @@ import '../engine/trading_friction_engine.dart';
 import '../models/market_hypothesis.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/hypothesis_store.dart';
+import '../services/market_db_loader_stub.dart'
+    if (dart.library.io) '../services/market_db_loader_io.dart'
+    as market_db;
 import '../theme/app_theme.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
@@ -310,6 +313,61 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     final frictionCtrl = TextEditingController(text: '5.0');
     final noteCtrl = TextEditingController();
     bool invalidationTriggered = false;
+    bool pullingDb = false;
+    String? dbStatus;
+    String entryDate = h.asOfDate;
+    String exitDate = _todayIso();
+    int tradingDaysElapsed = h.horizonDays;
+
+    Future<void> pullFromMarketDb(StateSetter setLocal) async {
+      setLocal(() {
+        pullingDb = true;
+        dbStatus = null;
+      });
+      try {
+        final seriesMap = <String, List<DailyPricePoint>>{};
+        final symbols = <String>{
+          ...h.affectedTickers,
+          h.benchmarkTicker.trim().toUpperCase(),
+        };
+        for (final sym in symbols) {
+          seriesMap[sym] = await market_db.loadMarketDbDailySeries(sym);
+        }
+        final frictionBps = (double.tryParse(frictionCtrl.text) ?? 0.0)
+            .clamp(0.0, 10000.0)
+            .toDouble();
+        final evaluated = evaluateHypothesisOnDailySeries(
+          hypothesis: h,
+          priceSeriesByTicker: seriesMap,
+          frictionBps: frictionBps,
+        );
+        if (evaluated == null) {
+          setLocal(() {
+            pullingDb = false;
+            dbStatus =
+                'Insufficient Market DB daily prices for ${h.horizonDays}d from ${h.asOfDate} — enter manually.';
+          });
+          return;
+        }
+        grossCtrl.text = (evaluated.grossReturnDecimal * 100).toStringAsFixed(2);
+        benchCtrl.text =
+            (evaluated.benchmarkReturnDecimal * 100).toStringAsFixed(2);
+        ddCtrl.text = (evaluated.maxDrawdownDecimal * 100).toStringAsFixed(2);
+        entryDate = evaluated.entryDate;
+        exitDate = evaluated.exitDate;
+        tradingDaysElapsed = evaluated.tradingDaysElapsed;
+        setLocal(() {
+          pullingDb = false;
+          dbStatus =
+              'Loaded from Market DB: $entryDate → $exitDate ($tradingDaysElapsed trading days).';
+        });
+      } catch (e) {
+        setLocal(() {
+          pullingDb = false;
+          dbStatus = 'Market DB lookup failed: $e';
+        });
+      }
+    }
 
     final saved = await showDialog<bool>(
       context: context,
@@ -330,7 +388,34 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                       color: AppColors.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: pullingDb ? null : () => pullFromMarketDb(setLocal),
+                    icon: pullingDb
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.storage_outlined, size: 15),
+                    label: Text(
+                      pullingDb
+                          ? 'Loading Market DB...'
+                          : 'Auto-Evaluate from Market DB',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  if (dbStatus != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      dbStatus!,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
@@ -455,9 +540,9 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
       HypothesisReview(
         hypothesisId: h.id,
         reviewedAt: DateTime.now().toIso8601String(),
-        entryDate: h.asOfDate,
-        exitDate: _todayIso(),
-        tradingDaysElapsed: h.horizonDays,
+        entryDate: entryDate,
+        exitDate: exitDate,
+        tradingDaysElapsed: tradingDaysElapsed,
         grossReturnDecimal: gross,
         benchmarkReturnDecimal: bench,
         excessReturnDecimal: excess,

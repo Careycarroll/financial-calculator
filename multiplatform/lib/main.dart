@@ -9,6 +9,7 @@ import 'features/investment_db/data/auto_import_service.dart';
 import 'screens/home_studios_screen.dart';
 import 'services/diagnostics_log.dart';
 import 'services/display_settings.dart';
+import 'services/hypothesis_store.dart';
 import 'services/retirement_plan_store.dart';
 import 'services/workspace_context.dart';
 import 'theme/app_theme.dart';
@@ -97,6 +98,8 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _allTools = buildStudioTools();
+    HypothesisStore.instance.ensureLoaded();
+    HypothesisStore.instance.addListener(_onHypothesisStoreChanged);
     WorkspaceContext.instance.ensureLoaded();
     DisplaySettings.instance.load();
     RetirementPlanStore.instance.ensureLoaded();
@@ -147,6 +150,7 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     _hoverWarmTimer?.cancel();
     WorkspaceContext.instance.removeListener(_onWorkspaceNav);
+    HypothesisStore.instance.removeListener(_onHypothesisStoreChanged);
     super.dispose();
   }
 
@@ -167,6 +171,22 @@ class _AppShellState extends State<AppShell> {
     if (wf.steps.isNotEmpty) {
       _openToolById(wf.steps.first.toolId);
     }
+  }
+
+  void _onHypothesisStoreChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Widget _railIcon(StudioDomainMeta d, {bool selected = false, double size = 19}) {
+    final icon = Icon(
+      selected ? d.selectedIcon : d.icon,
+      size: size,
+      color: selected ? AppColors.accent : null,
+    );
+    if (d.domain != StudioDomain.journal) return icon;
+    final dueCount = HypothesisStore.instance.dueForReview().length;
+    if (dueCount <= 0) return icon;
+    return Badge.count(count: dueCount, child: icon);
   }
 
   @override
@@ -250,12 +270,8 @@ class _AppShellState extends State<AppShell> {
                     destinations: studioDomains
                         .map(
                           (d) => NavigationRailDestination(
-                            icon: Icon(d.icon, size: 19),
-                            selectedIcon: Icon(
-                              d.selectedIcon,
-                              size: 19,
-                              color: AppColors.accent,
-                            ),
+                            icon: _railIcon(d),
+                            selectedIcon: _railIcon(d, selected: true),
                             label: Text(
                               d.label,
                               style: const TextStyle(
@@ -284,8 +300,8 @@ class _AppShellState extends State<AppShell> {
               destinations: studioDomains
                   .map(
                     (d) => NavigationDestination(
-                      icon: Icon(d.icon),
-                      selectedIcon: Icon(d.selectedIcon),
+                      icon: _railIcon(d, size: 22),
+                      selectedIcon: _railIcon(d, selected: true, size: 22),
                       label: d.label,
                     ),
                   )

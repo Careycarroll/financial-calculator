@@ -1,4 +1,5 @@
 import '../engine/factor_engine.dart';
+import '../engine/hypothesis_evaluation_engine.dart';
 import '../features/investment_db/data/market_db.dart';
 
 MarketDb? _sharedDb;
@@ -64,4 +65,18 @@ Future<FactorFund?> loadMarketDbTicker(String symbol) async {
     name: '$sym (Market DB)',
     returns: returns,
   );
+}
+
+Future<List<DailyPricePoint>> loadMarketDbDailySeries(String symbol) async {
+  final db = await _getDb();
+  if (db == null) return const [];
+  final sym = symbol.trim().toUpperCase();
+  final pts = await db.getSeries(sym, 'ticker');
+  if (pts.isEmpty) return const [];
+  final out = <DailyPricePoint>[
+    for (final p in pts)
+      if (p.date.length >= 10 && p.value > 0)
+        DailyPricePoint(date: p.date.substring(0, 10), adjClose: p.value),
+  ]..sort((a, b) => a.date.compareTo(b.date));
+  return out;
 }

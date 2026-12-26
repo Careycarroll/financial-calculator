@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../models/market_hypothesis.dart';
+import '../../../../widgets/quick_log_hypothesis_dialog.dart';
 import '../../data/market_db.dart';
 import '../../data/spike_attribution_service.dart';
 import 'window_research_sheet.dart';
@@ -345,6 +347,18 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
               setState(() => _minZ = v);
               _run();
             },
+          ),
+          IconButton(
+            tooltip: 'Log thesis to Hypothesis Journal',
+            onPressed: () => showQuickLogHypothesisDialog(
+              context,
+              initialTickers: [_symbol],
+              initialBenchmark: 'SPY',
+              initialCategory: HypothesisCategory.macro,
+              initialSummary: '$_symbol spike event hypothesis',
+            ),
+            icon: const Icon(Icons.menu_book_outlined, size: 18),
+            visualDensity: VisualDensity.compact,
           ),
           IconButton(
             tooltip: 'Refresh',

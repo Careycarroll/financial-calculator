@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../models/market_hypothesis.dart';
+import '../../../../widgets/quick_log_hypothesis_dialog.dart';
 import '../../data/market_db.dart';
 import '../../data/yahoo_info_service.dart';
 import '../widgets/quant_metrics_card.dart';
@@ -510,6 +512,17 @@ class _MarketsScreenState extends State<MarketsScreen> {
                   ),
                 ),
               const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Log thesis to Hypothesis Journal',
+                onPressed: () => showQuickLogHypothesisDialog(
+                  context,
+                  initialTickers: [sel.id],
+                  initialBenchmark: 'SPY',
+                  initialCategory: HypothesisCategory.positionThesis,
+                  initialSummary: '${sel.id} thesis',
+                ),
+                icon: const Icon(Icons.menu_book_outlined, size: 18),
+              ),
               IconButton(
                 tooltip: _expandedChart
                     ? 'Exit advanced chart view'

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/factor_engine.dart';
 import '../engine/portfolio_backtest_engine.dart';
 import '../engine/portfolio_optimizer_engine.dart';
+import '../models/market_hypothesis.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
@@ -15,6 +16,7 @@ import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
+import '../widgets/quick_log_hypothesis_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
 import '../models/tool_io_envelope.dart';
@@ -315,6 +317,27 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           },
         ),
         marketDbButton: TickerImportButton(onImported: () => setState(() {})),
+        headerActions: [
+          IconButton(
+            tooltip: 'Log thesis to Hypothesis Journal',
+            icon: const Icon(Icons.menu_book_outlined, size: 18),
+            onPressed: res == null
+                ? null
+                : () {
+                    final r = res;
+                    if (r == null) return;
+                    showQuickLogHypothesisDialog(
+                      context,
+                      initialTickers: r.tickers,
+                      initialBenchmark: r.benchmarkTicker,
+                      initialDecision: HypothesisDecision.swap,
+                      initialCategory: HypothesisCategory.positionThesis,
+                      initialSummary:
+                          'Optimize ${r.tickers.join(', ')} (${r.goal.label})',
+                    );
+                  },
+          ),
+        ],
         exportButton: ExportMenuButton(
           buildPayload: res == null
               ? null
