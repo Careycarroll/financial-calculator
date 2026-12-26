@@ -1,0 +1,172 @@
+import 'dart:math' as math;
+
+import 'package:financial_calculator/features/investment_db/data/institutional_chart_prefs.dart';
+import 'package:financial_calculator/features/investment_db/data/market_db.dart';
+import 'package:financial_calculator/features/investment_db/ui/widgets/institutional_market_chart.dart';
+import 'package:financial_calculator/features/investment_db/ui/widgets/sub_pane_charts.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+List<OhlcvPoint> _sampleOhlcv({int count = 220, bool withVolume = true}) {
+  final start = DateTime(2025, 1, 2);
+  final out = <OhlcvPoint>[];
+  double price = 100.0;
+  for (int i = 0; i < count; i++) {
+    final dt = start.add(Duration(days: i));
+    final iso =
+        '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+    price = math.max(10.0, price + (i % 5 == 0 ? -2.2 : 0.9));
+    out.add(
+      OhlcvPoint(
+        date: iso,
+        open: price - 0.6,
+        high: price + 1.4,
+        low: price - 1.3,
+        close: price,
+        adjClose: price,
+        volume: withVolume ? 1000000.0 + (i % 10) * 150000 : 0.0,
+      ),
+    );
+  }
+  return out;
+}
+
+Widget _wrap(Widget child, {double width = 920, double textScale = 1.0}) {
+  return MaterialApp(
+    home: MediaQuery(
+      data: MediaQueryData(
+        size: Size(width, 900),
+        textScaler: TextScaler.linear(textScale),
+      ),
+      child: Scaffold(
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: SizedBox(width: width, child: child),
+        ),
+      ),
+    ),
+  );
+}
+
+void main() {
+  testWidgets(
+    'InstitutionalMarketChart renders all modes, overlays, markers, and ruler drag',
+    (tester) async {
+      final pts = _sampleOhlcv(count: 220);
+      final bench = [
+        for (int i = 0; i < pts.length; i++)
+          SeriesPoint(date: pts[i].date, value: 400.0 + i * 0.4),
+      ];
+
+      for (final mode in InstitutionalPriceMode.values) {
+        await tester.pumpWidget(
+          _wrap(
+            InstitutionalMarketChart(
+              ticker: 'QQQ',
+              fullPoints: pts,
+              rangeOffset: 0,
+              prefs: InstitutionalChartPrefs(
+                priceMode: mode,
+                logScale: true,
+                showVolume: true,
+                showSma50: true,
+                showSma200: true,
+                showEma20: true,
+                showBollinger: true,
+                show52WeekLines: true,
+                showHypothesisMarkers: true,
+                showFomcMarkers: true,
+              ),
+              low52w: 95,
+              high52w: 220,
+              costBasis: 115,
+              invalidationPrice: 102,
+              measureMode: true,
+              hypothesisMarkers: [
+                ChartEventMarker(
+                  date: pts[60].date,
+                  label: 'Buy: Breakout thesis',
+                  detail: 'Below 102 invalidates',
+                  color: const Color(0xFFFBBF24),
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      // Drag the two-point ruler and confirm the summary banner renders.
+      final rect = tester.getRect(find.byType(InstitutionalMarketChart));
+      await tester.dragFrom(
+        Offset(rect.left + 140, rect.center.dy),
+        const Offset(260, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('CAGR:'), findsOneWidget);
+      expect(find.text('Clear'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Hover over the chart with benchmark comparison overlay active.
+      await tester.pumpWidget(
+        _wrap(
+          InstitutionalMarketChart(
+            ticker: 'QQQ',
+            fullPoints: pts,
+            rangeOffset: 0,
+            prefs: const InstitutionalChartPrefs(
+              benchmarkTicker: 'SPY',
+              rebaseAsPercent: true,
+            ),
+            benchmarkTicker: 'SPY',
+            benchmarkSeries: bench,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final g = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await g.addPointer(location: rect.center);
+      addTearDown(g.removePointer);
+      await tester.pump();
+      await g.moveTo(rect.center + const Offset(20, 0));
+      await tester.pump();
+      expect(find.textContaining('Rebased to 0%'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Sub-panes render safely with hover and 1.35x text scaling',
+    (tester) async {
+      final pts = _sampleOhlcv(count: 80, withVolume: false);
+      final bench = [
+        for (int i = 0; i < pts.length; i++)
+          SeriesPoint(date: pts[i].date, value: 400.0 + i * 0.2),
+      ];
+
+      await tester.pumpWidget(
+        _wrap(
+          Column(
+            children: [
+              DrawdownSubPane(points: pts),
+              RelativeStrengthSubPane(
+                ticker: 'AAPL',
+                benchmarkTicker: 'SPY',
+                points: pts,
+                benchmarkSeries: bench,
+              ),
+            ],
+          ),
+          width: 480,
+          textScale: 1.35,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Underwater Drawdown'), findsOneWidget);
+      expect(find.textContaining('Relative Strength (AAPL / SPY'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

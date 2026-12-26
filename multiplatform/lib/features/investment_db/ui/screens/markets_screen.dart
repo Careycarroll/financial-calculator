@@ -4,12 +4,16 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../models/market_hypothesis.dart';
+import '../../../../services/hypothesis_store.dart';
 import '../../../../widgets/quick_log_hypothesis_dialog.dart';
+import '../../data/institutional_chart_prefs.dart';
 import '../../data/market_db.dart';
 import '../../data/yahoo_info_service.dart';
+import '../widgets/institutional_market_chart.dart';
 import '../widgets/quant_metrics_card.dart';
 import '../widgets/rsi_chart_panel.dart';
 import '../widgets/style_box_card.dart';
+import '../widgets/sub_pane_charts.dart';
 
 enum _SortCol { ticker, type, category, lastPrice, chg1dPct, dollarVolM }
 
@@ -45,17 +49,53 @@ class _MarketsScreenState extends State<MarketsScreen> {
 
   CatalogItem? _selected;
   List<SeriesPoint> _fullPoints = const [];
+  List<OhlcvPoint> _fullOhlcv = const [];
   YahooTickerInfo? _yahooInfo;
   bool _detailLoading = false;
   bool _expandedChart = false;
+  bool _measureMode = false;
   _RangePreset _range = _RangePreset.y1;
+  InstitutionalChartPrefs _chartPrefs = const InstitutionalChartPrefs();
+  final Map<String, List<SeriesPoint>> _benchCache = {};
+  final Map<String, double> _costBasisByTicker = {};
+  final Map<String, double> _invalidationByTicker = {};
 
   final TextEditingController _searchCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _loadPrefs();
     _loadTickers();
+  }
+
+  Future<void> _loadPrefs() async {
+    final loaded = await InstitutionalChartPrefs.load();
+    if (!mounted) return;
+    setState(() => _chartPrefs = loaded);
+    final b = loaded.benchmarkTicker;
+    if (b != null && b.isNotEmpty) {
+      _ensureBenchmarkLoaded(b);
+    }
+  }
+
+  void _updateChartPrefs(InstitutionalChartPrefs next) {
+    setState(() => _chartPrefs = next);
+    InstitutionalChartPrefs.save(next);
+    final b = next.benchmarkTicker;
+    if (b != null && b.isNotEmpty) {
+      _ensureBenchmarkLoaded(b);
+    }
+  }
+
+  Future<void> _ensureBenchmarkLoaded(String ticker) async {
+    final sym = ticker.toUpperCase();
+    if (_benchCache.containsKey(sym)) return;
+    try {
+      final pts = await widget.db.getSeries(sym, 'ticker');
+      if (!mounted) return;
+      setState(() => _benchCache[sym] = pts);
+    } catch (_) {}
   }
 
   @override
@@ -90,20 +130,34 @@ class _MarketsScreenState extends State<MarketsScreen> {
       _selected = item;
       _detailLoading = true;
       _fullPoints = const [];
+      _fullOhlcv = const [];
       _yahooInfo = null;
     });
     try {
-      final pts = await widget.db.getSeries(item.id, 'ticker');
+      final ohlcv = await widget.db.getOhlcvSeries(item.id);
+      await HypothesisStore.instance.ensureLoaded();
       YahooTickerInfo? info;
       try {
         info = await YahooInfoService.fetchInfo(item.id);
       } catch (_) {}
       if (!mounted || _selected?.id != item.id) return;
+      final pts = [
+        for (final p in ohlcv) SeriesPoint(date: p.date, value: p.value),
+      ];
       setState(() {
+        _fullOhlcv = ohlcv;
         _fullPoints = pts;
         _yahooInfo = info;
         _detailLoading = false;
       });
+      final activeBench = _chartPrefs.benchmarkTicker;
+      if (activeBench != null && activeBench.isNotEmpty) {
+        _ensureBenchmarkLoaded(activeBench);
+      } else if (_expandedChart &&
+          _items.any((e) => e.id == 'SPY') &&
+          item.id != 'SPY') {
+        _ensureBenchmarkLoaded('SPY');
+      }
     } catch (_) {
       if (!mounted || _selected?.id != item.id) return;
       setState(() => _detailLoading = false);
@@ -163,6 +217,114 @@ class _MarketsScreenState extends State<MarketsScreen> {
       }
     });
     return filtered;
+  }
+
+  int get _rangeOffset {
+    if (_fullOhlcv.isEmpty) return 0;
+    if (_range.tradingDays <= 0 || _fullOhlcv.length <= _range.tradingDays) {
+      return 0;
+    }
+    return _fullOhlcv.length - _range.tradingDays;
+  }
+
+  List<OhlcvPoint> get _rangedOhlcv {
+    if (_fullOhlcv.isEmpty) return const [];
+    return _fullOhlcv.sublist(_rangeOffset);
+  }
+
+  List<ChartEventMarker> _hypothesisMarkersFor(String ticker) {
+    final sym = ticker.toUpperCase();
+    final markers = <ChartEventMarker>[];
+    for (final h in HypothesisStore.instance.hypotheses) {
+      if (!h.affectedTickers.any((t) => t.toUpperCase() == sym)) continue;
+      final label = '${h.decision.label}: ${h.eventSummary}'.trim();
+      markers.add(
+        ChartEventMarker(
+          date: h.asOfDate,
+          label: label.length > 48 ? '${label.substring(0, 48)}…' : label,
+          detail: h.invalidationNote,
+          color: const Color(0xFFFBBF24),
+        ),
+      );
+    }
+    return markers;
+  }
+
+  Future<void> _openReferenceLevelsDialog(String ticker) async {
+    final basisCtrl = TextEditingController(
+      text: _costBasisByTicker[ticker]?.toStringAsFixed(2) ?? '',
+    );
+    final invCtrl = TextEditingController(
+      text: _invalidationByTicker[ticker]?.toStringAsFixed(2) ?? '',
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('$ticker Reference Levels'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: basisCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Cost Basis (\$)',
+                hintText: 'Leave blank to clear',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: invCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Thesis Invalidation Level (\$)',
+                hintText: 'Leave blank to clear',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _costBasisByTicker.remove(ticker);
+                _invalidationByTicker.remove(ticker);
+              });
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('Clear'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final b = double.tryParse(basisCtrl.text.trim());
+              final inv = double.tryParse(invCtrl.text.trim());
+              setState(() {
+                if (b != null && b > 0) {
+                  _costBasisByTicker[ticker] = b;
+                } else {
+                  _costBasisByTicker.remove(ticker);
+                }
+                if (inv != null && inv > 0) {
+                  _invalidationByTicker[ticker] = inv;
+                } else {
+                  _invalidationByTicker.remove(ticker);
+                }
+              });
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
+    );
+    basisCtrl.dispose();
+    invCtrl.dispose();
   }
 
   List<SeriesPoint> get _rangedPoints {
@@ -527,8 +689,22 @@ class _MarketsScreenState extends State<MarketsScreen> {
                 tooltip: _expandedChart
                     ? 'Exit advanced chart view'
                     : 'Expand to advanced chart view',
-                onPressed: () =>
-                    setState(() => _expandedChart = !_expandedChart),
+                onPressed: () {
+                  final next = !_expandedChart;
+                  setState(() {
+                    _expandedChart = next;
+                    if (!next) _measureMode = false;
+                  });
+                  if (next) {
+                    final activeBench = _chartPrefs.benchmarkTicker;
+                    if (activeBench != null && activeBench.isNotEmpty) {
+                      _ensureBenchmarkLoaded(activeBench);
+                    } else if (_items.any((e) => e.id == 'SPY') &&
+                        sel.id != 'SPY') {
+                      _ensureBenchmarkLoaded('SPY');
+                    }
+                  }
+                },
                 icon: Icon(
                   _expandedChart ? Icons.close_fullscreen : Icons.open_in_full,
                   size: 18,
@@ -537,30 +713,281 @@ class _MarketsScreenState extends State<MarketsScreen> {
             ],
           ),
           const SizedBox(height: 12),
+          if (_expandedChart) ...[
+            _buildInstitutionalToolbar(sel),
+            const SizedBox(height: 10),
+            InstitutionalMarketChart(
+              ticker: sel.id,
+              fullPoints: _fullOhlcv,
+              rangeOffset: _rangeOffset,
+              prefs: _chartPrefs,
+              benchmarkTicker: _chartPrefs.benchmarkTicker,
+              benchmarkSeries: _chartPrefs.benchmarkTicker == null
+                  ? const []
+                  : (_benchCache[_chartPrefs.benchmarkTicker!.toUpperCase()] ??
+                      const []),
+              low52w: lo52,
+              high52w: hi52,
+              costBasis: _costBasisByTicker[sel.id],
+              invalidationPrice: _invalidationByTicker[sel.id],
+              measureMode: _measureMode,
+              hypothesisMarkers: _hypothesisMarkersFor(sel.id),
+            ),
+            const SizedBox(height: 12),
+            _buildStatsGrid(info, lo52, hi52),
+            const SizedBox(height: 12),
+            if (info != null) ...[
+              StyleBoxCard(info: info, currentPrice: currentPrice),
+              const SizedBox(height: 12),
+            ],
+            if (pts.isNotEmpty) ...[
+              QuantMetricsCard(points: pts, fullPoints: _fullPoints),
+              if (_chartPrefs.showRsiPane) RsiChartPanel(points: pts),
+              if (_chartPrefs.showDrawdownPane)
+                DrawdownSubPane(points: _rangedOhlcv),
+              if (_chartPrefs.showRelStrengthPane)
+                () {
+                  final rsBench = (_chartPrefs.benchmarkTicker != null &&
+                          _chartPrefs.benchmarkTicker!.isNotEmpty)
+                      ? _chartPrefs.benchmarkTicker!.toUpperCase()
+                      : (sel.id != 'SPY' ? 'SPY' : 'QQQ');
+                  return RelativeStrengthSubPane(
+                    ticker: sel.id,
+                    benchmarkTicker: rsBench,
+                    points: _rangedOhlcv,
+                    benchmarkSeries: _benchCache[rsBench] ?? const [],
+                  );
+                }(),
+            ],
+          ] else ...[
+            Wrap(
+              spacing: 6,
+              children: _RangePreset.values.map((r) {
+                return ChoiceChip(
+                  label: Text(r.label, style: const TextStyle(fontSize: 11)),
+                  selected: _range == r,
+                  onSelected: (_) => setState(() => _range = r),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            _buildPriceChart(pts),
+            const SizedBox(height: 12),
+            _buildStatsGrid(info, lo52, hi52),
+            const SizedBox(height: 12),
+            if (info != null) ...[
+              StyleBoxCard(info: info, currentPrice: currentPrice),
+              const SizedBox(height: 12),
+            ],
+            if (pts.isNotEmpty) ...[
+              QuantMetricsCard(points: pts, fullPoints: _fullPoints),
+              const SizedBox(height: 12),
+              RsiChartPanel(points: pts),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInstitutionalToolbar(CatalogItem sel) {
+    final p = _chartPrefs;
+    final benchOptions = <String>[
+      for (final item in _items)
+        if (item.id != sel.id) item.id,
+    ];
+    final currentBench =
+        (p.benchmarkTicker != null && benchOptions.contains(p.benchmarkTicker))
+            ? p.benchmarkTicker
+            : null;
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF161B22),
+        border: Border.all(color: const Color(0xFF21262D)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Wrap(
+                spacing: 4,
+                children: _RangePreset.values.map((r) {
+                  return ChoiceChip(
+                    label: Text(r.label, style: const TextStyle(fontSize: 11)),
+                    selected: _range == r,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => _range = r),
+                  );
+                }).toList(),
+              ),
+              SegmentedButton<InstitutionalPriceMode>(
+                style: ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                segments: [
+                  for (final m in InstitutionalPriceMode.values)
+                    ButtonSegment(
+                      value: m,
+                      label: Text(m.label, style: const TextStyle(fontSize: 11)),
+                    ),
+                ],
+                selected: {p.priceMode},
+                onSelectionChanged: (s) =>
+                    _updateChartPrefs(p.copyWith(priceMode: s.first)),
+              ),
+              FilterChip(
+                label: const Text('Log', style: TextStyle(fontSize: 11)),
+                selected: p.logScale,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) => _updateChartPrefs(p.copyWith(logScale: v)),
+              ),
+              FilterChip(
+                label: const Text('Vol', style: TextStyle(fontSize: 11)),
+                selected: p.showVolume,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) => _updateChartPrefs(p.copyWith(showVolume: v)),
+              ),
+              FilterChip(
+                avatar: const Icon(Icons.straighten, size: 14),
+                label: const Text('Measure', style: TextStyle(fontSize: 11)),
+                selected: _measureMode,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) => setState(() => _measureMode = v),
+              ),
+              DropdownButton<String?>(
+                value: currentBench,
+                hint: const Text(
+                  'Overlay Bench',
+                  style: TextStyle(fontSize: 11.5),
+                ),
+                isDense: true,
+                underline: const SizedBox.shrink(),
+                dropdownColor: const Color(0xFF1F242C),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('No Overlay', style: TextStyle(fontSize: 11.5)),
+                  ),
+                  for (final sym in benchOptions)
+                    DropdownMenuItem<String?>(
+                      value: sym,
+                      child: Text(sym, style: const TextStyle(fontSize: 11.5)),
+                    ),
+                ],
+                onChanged: (val) => val == null
+                    ? _updateChartPrefs(p.copyWith(clearBenchmark: true))
+                    : _updateChartPrefs(p.copyWith(benchmarkTicker: val)),
+              ),
+              if (currentBench == null &&
+                  benchOptions.contains('SPY'))
+                ActionChip(
+                  label: const Text('+ SPY', style: TextStyle(fontSize: 11)),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () =>
+                      _updateChartPrefs(p.copyWith(benchmarkTicker: 'SPY')),
+                ),
+              if (currentBench != null)
+                ChoiceChip(
+                  label: Text(
+                    p.rebaseAsPercent ? 'Rebase: 0%' : 'Rebase: 100',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  selected: true,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) => _updateChartPrefs(
+                    p.copyWith(rebaseAsPercent: !p.rebaseAsPercent),
+                  ),
+                ),
+              ActionChip(
+                avatar: const Icon(Icons.horizontal_rule, size: 14),
+                label: const Text('Levels', style: TextStyle(fontSize: 11)),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _openReferenceLevelsDialog(sel.id),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 6,
-            children: _RangePreset.values.map((r) {
-              return ChoiceChip(
-                label: Text(r.label, style: const TextStyle(fontSize: 11)),
-                selected: _range == r,
-                onSelected: (_) => setState(() => _range = r),
-              );
-            }).toList(),
+            runSpacing: 4,
+            children: [
+              FilterChip(
+                label: const Text('SMA 50', style: TextStyle(fontSize: 11)),
+                selected: p.showSma50,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) => _updateChartPrefs(p.copyWith(showSma50: v)),
+              ),
+              FilterChip(
+                label: const Text('SMA 200', style: TextStyle(fontSize: 11)),
+                selected: p.showSma200,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) => _updateChartPrefs(p.copyWith(showSma200: v)),
+              ),
+              FilterChip(
+                label: const Text('EMA 20', style: TextStyle(fontSize: 11)),
+                selected: p.showEma20,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) => _updateChartPrefs(p.copyWith(showEma20: v)),
+              ),
+              FilterChip(
+                label: const Text('Bollinger', style: TextStyle(fontSize: 11)),
+                selected: p.showBollinger,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) =>
+                    _updateChartPrefs(p.copyWith(showBollinger: v)),
+              ),
+              FilterChip(
+                label: const Text('52W H/L', style: TextStyle(fontSize: 11)),
+                selected: p.show52WeekLines,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) =>
+                    _updateChartPrefs(p.copyWith(show52WeekLines: v)),
+              ),
+              FilterChip(
+                label: const Text('Theses', style: TextStyle(fontSize: 11)),
+                selected: p.showHypothesisMarkers,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) =>
+                    _updateChartPrefs(p.copyWith(showHypothesisMarkers: v)),
+              ),
+              FilterChip(
+                label: const Text('FOMC', style: TextStyle(fontSize: 11)),
+                selected: p.showFomcMarkers,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) =>
+                    _updateChartPrefs(p.copyWith(showFomcMarkers: v)),
+              ),
+              FilterChip(
+                label: const Text('RSI', style: TextStyle(fontSize: 11)),
+                selected: p.showRsiPane,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) =>
+                    _updateChartPrefs(p.copyWith(showRsiPane: v)),
+              ),
+              FilterChip(
+                label: const Text('Drawdown', style: TextStyle(fontSize: 11)),
+                selected: p.showDrawdownPane,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) =>
+                    _updateChartPrefs(p.copyWith(showDrawdownPane: v)),
+              ),
+              FilterChip(
+                label: const Text('Rel Str', style: TextStyle(fontSize: 11)),
+                selected: p.showRelStrengthPane,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) =>
+                    _updateChartPrefs(p.copyWith(showRelStrengthPane: v)),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          _buildPriceChart(pts),
-          const SizedBox(height: 12),
-          _buildStatsGrid(info, lo52, hi52),
-          const SizedBox(height: 12),
-          if (info != null) ...[
-            StyleBoxCard(info: info, currentPrice: currentPrice),
-            const SizedBox(height: 12),
-          ],
-          if (pts.isNotEmpty) ...[
-            QuantMetricsCard(points: pts, fullPoints: _fullPoints),
-            const SizedBox(height: 12),
-            RsiChartPanel(points: pts),
-          ],
         ],
       ),
     );

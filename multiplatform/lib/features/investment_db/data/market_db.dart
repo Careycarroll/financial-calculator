@@ -36,6 +36,29 @@ class SeriesPoint {
   const SeriesPoint({required this.date, required this.value});
 }
 
+class OhlcvPoint {
+  final String date;
+  final double open;
+  final double high;
+  final double low;
+  final double close;
+  final double adjClose;
+  final double volume;
+
+  const OhlcvPoint({
+    required this.date,
+    required this.open,
+    required this.high,
+    required this.low,
+    required this.close,
+    required this.adjClose,
+    required this.volume,
+  });
+
+  /// Effective split/dividend-adjusted series value used for indicators and lines.
+  double get value => adjClose;
+}
+
 class CorrRow {
   final String symbolA;
   final String symbolB;
@@ -513,6 +536,53 @@ class MarketDb {
         )
         .toList();
   }
+
+  /// Loads OHLCV history for [symbol], scaling open/high/low by `adj_close / close`
+  /// when both are positive so candles stay consistent with adjusted indicators.
+  Future<List<OhlcvPoint>> getOhlcvSeries(String symbol) async {
+    final db = _db!;
+    final rows = await db.rawQuery(
+      '''
+      SELECT date, open, high, low, close, adj_close, volume
+      FROM daily_prices
+      WHERE symbol = ? AND (adj_close IS NOT NULL OR close IS NOT NULL)
+      ORDER BY date
+      ''',
+      [symbol],
+    );
+    return rows.map((r) {
+      final rawClose = (r['close'] as num?)?.toDouble();
+      final rawAdj = (r['adj_close'] as num?)?.toDouble();
+      final close = rawClose ?? rawAdj ?? 0.0;
+      final adjClose = rawAdj ?? rawClose ?? 0.0;
+      final scale = (rawClose != null && rawClose > 0 && rawAdj != null && rawAdj > 0)
+          ? rawAdj / rawClose
+          : 1.0;
+      final openRaw = (r['open'] as num?)?.toDouble() ?? close;
+      final highRaw = (r['high'] as num?)?.toDouble() ?? mathMax3(openRaw, close, close);
+      final lowRaw = (r['low'] as num?)?.toDouble() ?? mathMin3(openRaw, close, close);
+      final scaledOpen = openRaw * scale;
+      final scaledClose = adjClose;
+      final scaledHigh = mathMax3(highRaw * scale, scaledOpen, scaledClose);
+      final scaledLow = mathMin3(lowRaw * scale, scaledOpen, scaledClose);
+      final vol = (r['volume'] as num?)?.toDouble() ?? 0.0;
+      return OhlcvPoint(
+        date: r['date'] as String,
+        open: scaledOpen,
+        high: scaledHigh,
+        low: scaledLow,
+        close: scaledClose,
+        adjClose: adjClose,
+        volume: vol.isFinite && vol > 0 ? vol : 0.0,
+      );
+    }).toList();
+  }
+
+  static double mathMax3(double a, double b, double c) =>
+      a >= b ? (a >= c ? a : c) : (b >= c ? b : c);
+
+  static double mathMin3(double a, double b, double c) =>
+      a <= b ? (a <= c ? a : c) : (b <= c ? b : c);
 
   Future<(String, List<CorrRow>)> getCorrelations(int windowDays) async {
     final db = _db!;
