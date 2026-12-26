@@ -5,6 +5,7 @@ import '../models/sensitivity_grid.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/export_menu_button.dart';
@@ -169,31 +170,50 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title:
-                '${_strategy.label} — Expiration P&L (\$ per 100-share contract)',
-            infoText:
-                'Breakeven(s): ${opt.breakevens.map((b) => "\$${b.toStringAsFixed(2)}").join(" & ")} · Probability of Profit at expiry: ${opt.probOfProfitPct.toStringAsFixed(1)}%.',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'Expiry P&L (\$)',
-                  color: AppColors.positive,
-                  dates: opt.spotLabels,
-                  values: opt.expiryPnl,
+          CustomizableDashboardGrid(
+            storageKey: 'options_stress_tab0',
+            items: [
+              DashboardItem(
+                id: 'opt_pnl_chart',
+                title: 'Expiration P&L Curve',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title:
+                      '${_strategy.label} — Expiration P&L (\$ per 100-share contract)',
+                  infoText:
+                      'Breakeven(s): ${opt.breakevens.map((b) => "\$${b.toStringAsFixed(2)}").join(" & ")} · Probability of Profit at expiry: ${opt.probOfProfitPct.toStringAsFixed(1)}%.',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Expiry P&L (\$)',
+                        color: AppColors.positive,
+                        dates: opt.spotLabels,
+                        values: opt.expiryPnl,
+                      ),
+                      OverlayLineSeries(
+                        label: 'Breakeven (\$0)',
+                        color: AppColors.warning,
+                        dates: opt.spotLabels,
+                        values: opt.zeroLine,
+                      ),
+                    ],
+                  ),
                 ),
-                OverlayLineSeries(
-                  label: 'Breakeven (\$0)',
-                  color: AppColors.warning,
-                  dates: opt.spotLabels,
-                  values: opt.zeroLine,
-                ),
-              ],
-            ),
+              ),
+              DashboardItem(
+                id: 'opt_strategy_guide',
+                title: 'Trade Ticket & Strategy Guide',
+                defaultFullWidth: true,
+                defaultRows: 9,
+                canAutoFit: true,
+                child: _buildStrategyGuideCard(opt),
+              ),
+            ],
           ),
-          _buildStrategyGuideCard(opt),
         ] else ...[
           ScorecardGrid(
             metrics: [
@@ -225,63 +245,84 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title: 'Crash & Recovery Trajectory — ${_scenario.label}',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'Portfolio Value (\$)',
-                  color: AppColors.accent,
-                  dates: stress.months,
-                  values: stress.recoveryCurve,
-                ),
-              ],
-            ),
-          ),
-          SensitivityHeatmapCard(
-            grid: () {
-              final key =
-                  '$_portVal|$_eqWeightPct|${_scenario.name}|$_recReturnPct';
-              if (_cachedStressGrid == null || _cachedStressGridKey != key) {
-                _cachedStressGridKey = key;
-                _cachedStressGrid = PerfTimer.measure(
-                  'OptionsStress.Heatmap (5x5)',
-                  () => SensitivityGrid.compute(
-                    xLabel: 'Equity Weight',
-                    yLabel: 'Recovery CAGR',
-                    metricLabel: 'Est. Years to Recover (${_scenario.label})',
-                    xValues: SensitivityGrid.axisRange(
-                      center: _eqWeightPct,
-                      stepSize: 15.0,
-                      steps: 5,
-                      min: 10.0,
-                      max: 100.0,
-                    ),
-                    yValues: SensitivityGrid.axisRange(
-                      center: _recReturnPct,
-                      stepSize: 2.0,
-                      steps: 5,
-                      min: 2.0,
-                      max: 16.0,
-                    ),
-                    baselineX: _eqWeightPct,
-                    baselineY: _recReturnPct,
-                    evaluate: (eqPct, recPct) => computeMarketStress(
-                      portfolioValue: _portVal,
-                      equityWeightPct: eqPct,
-                      scenario: _scenario,
-                      annualRecoveryReturnPct: recPct,
-                    ).recoveryYears,
+          CustomizableDashboardGrid(
+            storageKey: 'options_stress_tab1',
+            items: [
+              DashboardItem(
+                id: 'stress_recovery_chart',
+                title: 'Crash & Recovery Trajectory',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'Crash & Recovery Trajectory — ${_scenario.label}',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Portfolio Value (\$)',
+                        color: AppColors.accent,
+                        dates: stress.months,
+                        values: stress.recoveryCurve,
+                      ),
+                    ],
                   ),
-                );
-              }
-              return _cachedStressGrid!;
-            }(),
-            formatX: (x) => '${x.toStringAsFixed(0)}%',
-            formatY: (y) => '${y.toStringAsFixed(1)}%',
-            formatValue: (v) => '${v.toStringAsFixed(1)}y',
+                ),
+              ),
+              DashboardItem(
+                id: 'stress_heatmap',
+                title: 'Recovery Sensitivity Heatmap',
+                defaultFullWidth: true,
+                defaultRows: 9,
+                canAutoFit: true,
+                child: SensitivityHeatmapCard(
+                  grid: () {
+                    final key =
+                        '$_portVal|$_eqWeightPct|${_scenario.name}|$_recReturnPct';
+                    if (_cachedStressGrid == null ||
+                        _cachedStressGridKey != key) {
+                      _cachedStressGridKey = key;
+                      _cachedStressGrid = PerfTimer.measure(
+                        'OptionsStress.Heatmap (5x5)',
+                        () => SensitivityGrid.compute(
+                          xLabel: 'Equity Weight',
+                          yLabel: 'Recovery CAGR',
+                          metricLabel:
+                              'Est. Years to Recover (${_scenario.label})',
+                          xValues: SensitivityGrid.axisRange(
+                            center: _eqWeightPct,
+                            stepSize: 15.0,
+                            steps: 5,
+                            min: 10.0,
+                            max: 100.0,
+                          ),
+                          yValues: SensitivityGrid.axisRange(
+                            center: _recReturnPct,
+                            stepSize: 2.0,
+                            steps: 5,
+                            min: 2.0,
+                            max: 16.0,
+                          ),
+                          baselineX: _eqWeightPct,
+                          baselineY: _recReturnPct,
+                          evaluate: (eqPct, recPct) => computeMarketStress(
+                            portfolioValue: _portVal,
+                            equityWeightPct: eqPct,
+                            scenario: _scenario,
+                            annualRecoveryReturnPct: recPct,
+                          ).recoveryYears,
+                        ),
+                      );
+                    }
+                    return _cachedStressGrid!;
+                  }(),
+                  formatX: (x) => '${x.toStringAsFixed(0)}%',
+                  formatY: (y) => '${y.toStringAsFixed(1)}%',
+                  formatValue: (v) => '${v.toStringAsFixed(1)}y',
+                ),
+              ),
+            ],
           ),
         ],
       ],

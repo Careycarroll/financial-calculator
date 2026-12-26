@@ -5,6 +5,7 @@ import '../engine/screener_engine.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/template_charts.dart';
@@ -256,75 +257,91 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
           )
         else if (corrRes != null) ...[
           _buildScorecards(corrRes),
-          ChartCard(
-            title:
-                'Pairwise Asset Correlation Heatmap (${corrRes.sampleMonths}M · ${_regime.label})',
-            infoText: 'Values range from -1.0 (inverse movement) to +1.0 (lockstep). Toggle Regime to inspect how correlations tighten in down/stress months, and enable Similarity Clustering to group co-moving assets together.',
-            child: CorrelationHeatmapGrid(
-              labels: corrRes.tickers,
-              matrix: corrRes.corrMatrix,
-            ),
-          ),
-          if (corrRes.rollingDates.length >= 2)
-            ChartCard(
-              title: 'Rolling ${_rollingWindow}M Correlation Drift',
-              infoText: 'Tracks how the basket average correlation and its best/worst pairs evolved over time. Spikes indicate macro regimes where diversification compressed.',
-              child: MultiSeriesLineChart(
-                unitSuffix: '',
-                series: [
-                  OverlayLineSeries(
-                    label: 'Basket Avg',
-                    color: AppColors.accent,
-                    dates: corrRes.rollingDates,
-                    values: corrRes.rollingAvgCorr,
+          CustomizableDashboardGrid(
+            storageKey: 'asset_correlation_main',
+            items: [
+              DashboardItem(
+                id: 'corr_heatmap',
+                title: 'Pairwise Asset Correlation Heatmap',
+                defaultFullWidth: true,
+                defaultRows: 9,
+                canAutoFit: true,
+                child: ChartCard(
+                  title:
+                      'Pairwise Asset Correlation Heatmap (${corrRes.sampleMonths}M · ${_regime.label})',
+                  infoText: 'Values range from -1.0 (inverse movement) to +1.0 (lockstep). Toggle Regime to inspect how correlations tighten in down/stress months, and enable Similarity Clustering to group co-moving assets together.',
+                  child: CorrelationHeatmapGrid(
+                    labels: corrRes.tickers,
+                    matrix: corrRes.corrMatrix,
                   ),
-                  if (corrRes.rollingBestPairCorr.length ==
-                          corrRes.rollingDates.length &&
-                      corrRes.bestPairLabel != null)
-                    OverlayLineSeries(
-                      label: 'Best (${corrRes.bestPairLabel})',
-                      color: AppColors.positive,
-                      dates: corrRes.rollingDates,
-                      values: corrRes.rollingBestPairCorr,
-                    ),
-                  if (corrRes.rollingWorstPairCorr.length ==
-                          corrRes.rollingDates.length &&
-                      corrRes.worstPairLabel != null)
-                    OverlayLineSeries(
-                      label: 'Highest (${corrRes.worstPairLabel})',
-                      color: AppColors.negative,
-                      dates: corrRes.rollingDates,
-                      values: corrRes.rollingWorstPairCorr,
-                    ),
-                ],
+                ),
               ),
-            ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final lowCard = _buildPairsTable(
-                'Best Diversifier Pairs (Lowest Correlation)',
-                corrRes!.lowestPairs,
-                positiveForLow: true,
-              );
-              final highCard = _buildPairsTable(
-                'Most Redundant Pairs (Highest Correlation)',
-                corrRes.highestPairs,
-                positiveForLow: false,
-              );
-              if (constraints.maxWidth >= 820) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: lowCard),
-                    const SizedBox(width: 14),
-                    Expanded(child: highCard),
-                  ],
-                );
-              }
-              return Column(
-                children: [lowCard, const SizedBox(height: 14), highCard],
-              );
-            },
+              if (corrRes.rollingDates.length >= 2)
+                DashboardItem(
+                  id: 'corr_rolling_drift',
+                  title: 'Rolling Correlation Drift',
+                  defaultFullWidth: true,
+                  defaultRows: 10,
+                  preferredAspectRatio: 2.5,
+                  child: ChartCard(
+                    title: 'Rolling ${_rollingWindow}M Correlation Drift',
+                    infoText: 'Tracks how the basket average correlation and its best/worst pairs evolved over time. Spikes indicate macro regimes where diversification compressed.',
+                    child: MultiSeriesLineChart(
+                      unitSuffix: '',
+                      series: [
+                        OverlayLineSeries(
+                          label: 'Basket Avg',
+                          color: AppColors.accent,
+                          dates: corrRes.rollingDates,
+                          values: corrRes.rollingAvgCorr,
+                        ),
+                        if (corrRes.rollingBestPairCorr.length ==
+                                corrRes.rollingDates.length &&
+                            corrRes.bestPairLabel != null)
+                          OverlayLineSeries(
+                            label: 'Best (${corrRes.bestPairLabel})',
+                            color: AppColors.positive,
+                            dates: corrRes.rollingDates,
+                            values: corrRes.rollingBestPairCorr,
+                          ),
+                        if (corrRes.rollingWorstPairCorr.length ==
+                                corrRes.rollingDates.length &&
+                            corrRes.worstPairLabel != null)
+                          OverlayLineSeries(
+                            label: 'Highest (${corrRes.worstPairLabel})',
+                            color: AppColors.negative,
+                            dates: corrRes.rollingDates,
+                            values: corrRes.rollingWorstPairCorr,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              DashboardItem(
+                id: 'corr_low_pairs',
+                title: 'Best Diversifier Pairs',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildPairsTable(
+                  'Best Diversifier Pairs (Lowest Correlation)',
+                  corrRes.lowestPairs,
+                  positiveForLow: true,
+                ),
+              ),
+              DashboardItem(
+                id: 'corr_high_pairs',
+                title: 'Most Redundant Pairs',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildPairsTable(
+                  'Most Redundant Pairs (Highest Correlation)',
+                  corrRes.highestPairs,
+                  positiveForLow: false,
+                ),
+              ),
+            ],
           ),
         ],
       ],

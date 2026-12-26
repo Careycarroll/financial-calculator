@@ -8,6 +8,7 @@ import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/pca_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
@@ -265,24 +266,57 @@ class _PcaScreenState extends State<PcaScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title: 'Scree Plot — Variance Explained per Principal Component',
-            infoText: 'Shows how much total variance each orthogonal Principal Component explains. If PC1 alone explains 85%+, one macro market factor drives almost all movement.',
-            child: ScreePlotChart(
-              storageId: 'pca_scree',
-              varianceRatios: pca.varianceRatios,
-              cumulativeRatios: pca.cumulativeRatios,
-            ),
-          ),
-          _buildEigenPortfoliosTable(pca),
-          _buildLoadingsTable(pca),
-          ChartCard(
-            title: 'Asset Correlation Matrix',
-            infoText: 'Pairwise correlations across your active basket. High positive clusters indicate redundant bets that PCA collapses into a single component.',
-            child: CorrelationHeatmapGrid(
-              labels: pca.tickers,
-              matrix: pca.corrMatrix,
-            ),
+          CustomizableDashboardGrid(
+            storageKey: 'pca_main',
+            items: [
+              DashboardItem(
+                id: 'pca_scree_card',
+                title: 'Scree Plot',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.3,
+                child: ChartCard(
+                  title: 'Scree Plot — Variance Explained per Principal Component',
+                  infoText: 'Shows how much total variance each orthogonal Principal Component explains. If PC1 alone explains 85%+, one macro market factor drives almost all movement.',
+                  child: ScreePlotChart(
+                    storageId: 'pca_scree',
+                    varianceRatios: pca.varianceRatios,
+                    cumulativeRatios: pca.cumulativeRatios,
+                  ),
+                ),
+              ),
+              DashboardItem(
+                id: 'pca_eigen_table',
+                title: 'Eigen Portfolios',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildEigenPortfoliosTable(pca),
+              ),
+              DashboardItem(
+                id: 'pca_loadings_table',
+                title: 'Component Loadings',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildLoadingsTable(pca),
+              ),
+              DashboardItem(
+                id: 'pca_corr_matrix',
+                title: 'Asset Correlation Matrix',
+                defaultFullWidth: true,
+                defaultRows: 8,
+                canAutoFit: true,
+                child: ChartCard(
+                  title: 'Asset Correlation Matrix',
+                  infoText: 'Pairwise correlations across your active basket. High positive clusters indicate redundant bets that PCA collapses into a single component.',
+                  child: CorrelationHeatmapGrid(
+                    labels: pca.tickers,
+                    matrix: pca.corrMatrix,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ],

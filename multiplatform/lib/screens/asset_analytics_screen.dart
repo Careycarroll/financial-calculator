@@ -9,6 +9,7 @@ import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import '../widgets/backtest_charts.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../models/saved_portfolio.dart';
@@ -255,69 +256,108 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
               ),
             ),
           )
-        else if (res != null) ...[
-          _buildTailRiskTable(res),
-          if (res.rollingDates.length >= 2) ...[
-            ChartCard(
-              title:
-                  'Rolling ${res.rollingWindowMonths}M Annualized Return (%)',
-              child: MultiSeriesLineChart(
-                storageId: 'aa_rolling_ret',
-                unitSuffix: '%',
-                series: [
-                  for (int i = 0; i < res.rollingSeries.length; i++)
-                    OverlayLineSeries(
-                      label: res.rollingSeries[i].ticker,
-                      color: paletteColor(i),
-                      dates: res.rollingDates,
-                      values: res.rollingSeries[i].rollingReturnPct,
-                    ),
-                ],
+        else if (res != null)
+          CustomizableDashboardGrid(
+            storageKey: 'asset_analytics_main',
+            items: [
+              DashboardItem(
+                id: 'aa_tail_risk_table',
+                title: 'Tail Risk & Distribution Summary',
+                defaultFullWidth: true,
+                defaultRows: 8,
+                canAutoFit: true,
+                child: _buildTailRiskTable(res),
               ),
-            ),
-            ChartCard(
-              title:
-                  'Rolling ${res.rollingWindowMonths}M Annualized Volatility (%)',
-              child: MultiSeriesLineChart(
-                storageId: 'aa_rolling_vol',
-                unitSuffix: '%',
-                series: [
-                  for (int i = 0; i < res.rollingSeries.length; i++)
-                    OverlayLineSeries(
-                      label: res.rollingSeries[i].ticker,
-                      color: paletteColor(i),
-                      dates: res.rollingDates,
-                      values: res.rollingSeries[i].rollingVolPct,
+              if (res.rollingDates.length >= 2) ...[
+                DashboardItem(
+                  id: 'aa_rolling_ret_card',
+                  title: 'Rolling Annualized Return (%)',
+                  defaultSpan: 6,
+                  defaultRows: 10,
+                  preferredAspectRatio: 1.9,
+                  child: ChartCard(
+                    title:
+                        'Rolling ${res.rollingWindowMonths}M Annualized Return (%)',
+                    child: MultiSeriesLineChart(
+                      storageId: 'aa_rolling_ret',
+                      unitSuffix: '%',
+                      series: [
+                        for (int i = 0; i < res.rollingSeries.length; i++)
+                          OverlayLineSeries(
+                            label: res.rollingSeries[i].ticker,
+                            color: paletteColor(i),
+                            dates: res.rollingDates,
+                            values: res.rollingSeries[i].rollingReturnPct,
+                          ),
+                      ],
                     ),
-                ],
-              ),
-            ),
-            ChartCard(
-              title: 'Rolling ${res.rollingWindowMonths}M Sharpe Ratio',
-              child: MultiSeriesLineChart(
-                storageId: 'aa_rolling_sharpe',
-                unitSuffix: '',
-                series: [
-                  for (int i = 0; i < res.rollingSeries.length; i++)
-                    OverlayLineSeries(
-                      label: res.rollingSeries[i].ticker,
-                      color: paletteColor(i),
-                      dates: res.rollingDates,
-                      values: res.rollingSeries[i].rollingSharpe,
+                  ),
+                ),
+                DashboardItem(
+                  id: 'aa_rolling_vol_card',
+                  title: 'Rolling Annualized Volatility (%)',
+                  defaultSpan: 6,
+                  defaultRows: 10,
+                  preferredAspectRatio: 1.9,
+                  child: ChartCard(
+                    title:
+                        'Rolling ${res.rollingWindowMonths}M Annualized Volatility (%)',
+                    child: MultiSeriesLineChart(
+                      storageId: 'aa_rolling_vol',
+                      unitSuffix: '%',
+                      series: [
+                        for (int i = 0; i < res.rollingSeries.length; i++)
+                          OverlayLineSeries(
+                            label: res.rollingSeries[i].ticker,
+                            color: paletteColor(i),
+                            dates: res.rollingDates,
+                            values: res.rollingSeries[i].rollingVolPct,
+                          ),
+                      ],
                     ),
-                ],
+                  ),
+                ),
+                DashboardItem(
+                  id: 'aa_rolling_sharpe_card',
+                  title: 'Rolling Sharpe Ratio',
+                  defaultSpan: 6,
+                  defaultRows: 10,
+                  preferredAspectRatio: 1.9,
+                  child: ChartCard(
+                    title: 'Rolling ${res.rollingWindowMonths}M Sharpe Ratio',
+                    child: MultiSeriesLineChart(
+                      storageId: 'aa_rolling_sharpe',
+                      unitSuffix: '',
+                      series: [
+                        for (int i = 0; i < res.rollingSeries.length; i++)
+                          OverlayLineSeries(
+                            label: res.rollingSeries[i].ticker,
+                            color: paletteColor(i),
+                            dates: res.rollingDates,
+                            values: res.rollingSeries[i].rollingSharpe,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              DashboardItem(
+                id: 'aa_ret_hist_card',
+                title: 'Monthly Return Distribution',
+                defaultSpan: res.rollingDates.length >= 2 ? 6 : 12,
+                defaultRows: 10,
+                preferredAspectRatio: 1.9,
+                child: ChartCard(
+                  title: 'Monthly Return Distribution — ${res.focusTicker} (%)',
+                  infoText: 'Histogram of monthly returns for the focused ticker (click any chip in the sidebar to switch focus).',
+                  child: ReturnHistogramChart(
+                    storageId: 'aa_ret_hist',
+                    bins: _buildHistogramBins(res.focusMonthlyReturnsPct),
+                  ),
+                ),
               ),
-            ),
-          ],
-          ChartCard(
-            title: 'Monthly Return Distribution — ${res.focusTicker} (%)',
-            infoText: 'Histogram of monthly returns for the focused ticker (click any chip in the sidebar to switch focus).',
-            child: ReturnHistogramChart(
-              storageId: 'aa_ret_hist',
-              bins: _buildHistogramBins(res.focusMonthlyReturnsPct),
-            ),
+            ],
           ),
-        ],
       ],
     );
   }

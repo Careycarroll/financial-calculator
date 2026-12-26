@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/econ_cost_engine.dart';
 import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
@@ -173,26 +174,38 @@ class _EconCostScreenState extends State<EconCostScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title: 'CVP Chart: Total Revenue vs. Total Cost (\$)',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'Total Revenue',
-                  color: AppColors.positive,
-                  dates: be.unitLabels,
-                  values: be.revenueCurve,
+          CustomizableDashboardGrid(
+            storageKey: 'econ_cost_tab0',
+            items: [
+              DashboardItem(
+                id: 'ec_cvp_chart',
+                title: 'CVP Chart: Total Revenue vs. Cost',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'CVP Chart: Total Revenue vs. Total Cost (\$)',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Total Revenue',
+                        color: AppColors.positive,
+                        dates: be.unitLabels,
+                        values: be.revenueCurve,
+                      ),
+                      OverlayLineSeries(
+                        label: 'Total Cost (Fixed + Var)',
+                        color: AppColors.negative,
+                        dates: be.unitLabels,
+                        values: be.totalCostCurve,
+                      ),
+                    ],
+                  ),
                 ),
-                OverlayLineSeries(
-                  label: 'Total Cost (Fixed + Var)',
-                  color: AppColors.negative,
-                  dates: be.unitLabels,
-                  values: be.totalCostCurve,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ] else if (_tab == 1) ...[
           ScorecardGrid(
@@ -227,33 +240,45 @@ class _EconCostScreenState extends State<EconCostScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title: 'Market Equilibrium: Demand vs. Supply Curves',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'Demand',
-                  color: AppColors.accent,
-                  dates: sd.qLabels,
-                  values: sd.demandCurve,
-                ),
-                OverlayLineSeries(
-                  label: 'Supply',
-                  color: AppColors.positive,
-                  dates: sd.qLabels,
-                  values: sd.supplyCurve,
-                ),
-                if (_unitTax > 0)
-                  OverlayLineSeries(
-                    label: 'Supply + Tax',
-                    color: AppColors.warning,
-                    dates: sd.qLabels,
-                    values: sd.taxedSupplyCurve,
+          CustomizableDashboardGrid(
+            storageKey: 'econ_cost_tab1',
+            items: [
+              DashboardItem(
+                id: 'ec_sd_chart',
+                title: 'Market Equilibrium Curves',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'Market Equilibrium: Demand vs. Supply Curves',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Demand',
+                        color: AppColors.accent,
+                        dates: sd.qLabels,
+                        values: sd.demandCurve,
+                      ),
+                      OverlayLineSeries(
+                        label: 'Supply',
+                        color: AppColors.positive,
+                        dates: sd.qLabels,
+                        values: sd.supplyCurve,
+                      ),
+                      if (_unitTax > 0)
+                        OverlayLineSeries(
+                          label: 'Supply + Tax',
+                          color: AppColors.warning,
+                          dates: sd.qLabels,
+                          values: sd.taxedSupplyCurve,
+                        ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+              ),
+            ],
           ),
         ] else ...[
           ScorecardGrid(
@@ -278,26 +303,38 @@ class _EconCostScreenState extends State<EconCostScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title: 'Budget Constraint vs. Indifference Curve (U*)',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'Budget Line',
-                  color: AppColors.accent,
-                  dates: ct.xLabels,
-                  values: ct.budgetLineY,
+          CustomizableDashboardGrid(
+            storageKey: 'econ_cost_tab2',
+            items: [
+              DashboardItem(
+                id: 'ec_util_chart',
+                title: 'Budget vs. Indifference Curve',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'Budget Constraint vs. Indifference Curve (U*)',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Budget Line',
+                        color: AppColors.accent,
+                        dates: ct.xLabels,
+                        values: ct.budgetLineY,
+                      ),
+                      OverlayLineSeries(
+                        label: 'Indifference Curve',
+                        color: AppColors.positive,
+                        dates: ct.xLabels,
+                        values: ct.indifferenceCurveY,
+                      ),
+                    ],
+                  ),
                 ),
-                OverlayLineSeries(
-                  label: 'Indifference Curve',
-                  color: AppColors.positive,
-                  dates: ct.xLabels,
-                  values: ct.indifferenceCurveY,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ],

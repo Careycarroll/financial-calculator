@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/capm_engine.dart';
 import '../theme/app_theme.dart';
 import 'chart_interaction.dart';
+import 'customizable_dashboard_grid.dart';
 
 class SmlScatterChart extends StatelessWidget {
   final List<FundCapmAnalysis> analyses;
@@ -65,7 +66,9 @@ class SmlScatterChart extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         InteractiveChartFrame(
-          height: 300,
+          height: DashboardCardSizeScope.maybeOf(context) != null
+              ? math.max(140.0, DashboardCardSizeScope.maybeOf(context)!.height - 78.0)
+              : 300,
           painterBuilder: (_) => _SmlPainter(
             analyses: analyses,
             benchmarkTicker: benchmarkTicker,

@@ -8,6 +8,7 @@ import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import '../widgets/backtest_charts.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
@@ -437,67 +438,119 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
           )
         else if (res != null) ...[
           _buildScorecards(res),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final priorCard = ChartCard(
+          CustomizableDashboardGrid(
+            storageKey: 'black_litterman_main',
+            items: [
+              DashboardItem(
+                id: 'bl_prior_donut',
                 title: 'Equilibrium Prior Allocation',
-                infoText: 'Starting market/benchmark weights before blending your views. Represents the neutral anchor.',
-                subtitle:
-                    'Return: ${(res!.priorPortfolio.expectedReturn * 100).toStringAsFixed(2)}% · Vol: ${(res.priorPortfolio.volatility * 100).toStringAsFixed(2)}%',
-                child: AllocationDonutChart(
-                  slices: [
-                    for (int i = 0; i < res.assets.length; i++)
-                      if (res.assets[i].priorWeight >= 0.005)
-                        DonutSlice(
-                          label: res.assets[i].ticker,
-                          valuePct: res.assets[i].priorWeight * 100.0,
-                          color: paletteColor(i),
-                        ),
-                  ],
+                defaultSpan: 6,
+                defaultRows: 9,
+                preferredAspectRatio: 1.4,
+                child: ChartCard(
+                  title: 'Equilibrium Prior Allocation',
+                  infoText: 'Starting market/benchmark weights before blending your views. Represents the neutral anchor.',
+                  subtitle:
+                      'Return: ${(res.priorPortfolio.expectedReturn * 100).toStringAsFixed(2)}% · Vol: ${(res.priorPortfolio.volatility * 100).toStringAsFixed(2)}%',
+                  child: AllocationDonutChart(
+                    slices: [
+                      for (int i = 0; i < res.assets.length; i++)
+                        if (res.assets[i].priorWeight >= 0.005)
+                          DonutSlice(
+                            label: res.assets[i].ticker,
+                            valuePct: res.assets[i].priorWeight * 100.0,
+                            color: paletteColor(i),
+                          ),
+                    ],
+                  ),
                 ),
-              );
-              final postCard = ChartCard(
+              ),
+              DashboardItem(
+                id: 'bl_post_donut',
                 title: 'Black-Litterman Posterior Allocation',
-                infoText: 'Optimal weights after Bayesian blending of the equilibrium prior with your directional/relative views.',
-                subtitle:
-                    'Return: ${(res.posteriorPortfolio.expectedReturn * 100).toStringAsFixed(2)}% · Vol: ${(res.posteriorPortfolio.volatility * 100).toStringAsFixed(2)}% · Sharpe: ${res.posteriorPortfolio.sharpeRatio.toStringAsFixed(2)}',
-                child: AllocationDonutChart(
-                  slices: [
-                    for (int i = 0; i < res.assets.length; i++)
-                      if (res.assets[i].blWeight >= 0.005)
-                        DonutSlice(
-                          label: res.assets[i].ticker,
-                          valuePct: res.assets[i].blWeight * 100.0,
-                          color: paletteColor(i),
-                        ),
-                  ],
+                defaultSpan: 6,
+                defaultRows: 9,
+                preferredAspectRatio: 1.4,
+                child: ChartCard(
+                  title: 'Black-Litterman Posterior Allocation',
+                  infoText: 'Optimal weights after Bayesian blending of the equilibrium prior with your directional/relative views.',
+                  subtitle:
+                      'Return: ${(res.posteriorPortfolio.expectedReturn * 100).toStringAsFixed(2)}% · Vol: ${(res.posteriorPortfolio.volatility * 100).toStringAsFixed(2)}% · Sharpe: ${res.posteriorPortfolio.sharpeRatio.toStringAsFixed(2)}',
+                  child: AllocationDonutChart(
+                    slices: [
+                      for (int i = 0; i < res.assets.length; i++)
+                        if (res.assets[i].blWeight >= 0.005)
+                          DonutSlice(
+                            label: res.assets[i].ticker,
+                            valuePct: res.assets[i].blWeight * 100.0,
+                            color: paletteColor(i),
+                          ),
+                    ],
+                  ),
                 ),
-              );
-              if (constraints.maxWidth >= 820) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: priorCard),
-                    const SizedBox(width: 14),
-                    Expanded(child: postCard),
-                  ],
-                );
-              }
-              return Column(
-                children: [priorCard, const SizedBox(height: 14), postCard],
-              );
-            },
+              ),
+              DashboardItem(
+                id: 'bl_views_editor',
+                title: 'Investor Views Editor',
+                defaultFullWidth: true,
+                defaultRows: 8,
+                canAutoFit: true,
+                child: _buildInlineViewsCard(activeFunds),
+              ),
+              if (autoRows.isNotEmpty)
+                DashboardItem(
+                  id: 'bl_auto_comparison',
+                  title: 'Auto View Comparison',
+                  defaultFullWidth: true,
+                  defaultRows: 7,
+                  canAutoFit: true,
+                  child: _buildAutoComparisonCard(res, autoRows),
+                ),
+              DashboardItem(
+                id: 'bl_posterior_table',
+                title: 'Posterior Asset Table',
+                defaultFullWidth: true,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildPosteriorTable(res),
+              ),
+              if (sweepPoints.length >= 2)
+                DashboardItem(
+                  id: 'bl_conf_sweep',
+                  title: 'View Confidence Sweep',
+                  defaultSpan: 6,
+                  defaultRows: 10,
+                  preferredAspectRatio: 1.9,
+                  child: _buildConfidenceSweepCard(res, sweepPoints),
+                ),
+              if (returnSweepPoints.length >= 2)
+                DashboardItem(
+                  id: 'bl_ret_sweep',
+                  title: 'Return Assumption Sweep',
+                  defaultSpan: 6,
+                  defaultRows: 10,
+                  preferredAspectRatio: 1.9,
+                  child: _buildReturnSweepCard(res, returnSweepPoints),
+                ),
+              if (scenarioRows.isNotEmpty)
+                DashboardItem(
+                  id: 'bl_scenario_matrix',
+                  title: 'Bear / Base / Bull Scenario Matrix',
+                  defaultFullWidth: true,
+                  defaultRows: 7,
+                  canAutoFit: true,
+                  child: _buildScenarioMatrixCard(res, scenarioRows),
+                ),
+              DashboardItem(
+                id: 'bl_rolling_drift',
+                title: 'Rolling Allocation Drift',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: _buildRollingDriftCard(res),
+              ),
+            ],
           ),
-          _buildInlineViewsCard(activeFunds),
-          if (autoRows.isNotEmpty) _buildAutoComparisonCard(res, autoRows),
-          _buildPosteriorTable(res),
-          if (sweepPoints.length >= 2)
-            _buildConfidenceSweepCard(res, sweepPoints),
-          if (returnSweepPoints.length >= 2)
-            _buildReturnSweepCard(res, returnSweepPoints),
-          if (scenarioRows.isNotEmpty)
-            _buildScenarioMatrixCard(res, scenarioRows),
-          _buildRollingDriftCard(res),
         ],
       ],
     );

@@ -13,6 +13,7 @@ import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import '../widgets/backtest_charts.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
@@ -530,196 +531,349 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
         else if (result != null) ...[
           // 1. Highlights (BLUF)
           _buildHighlightsBluf(result, benchFund.ticker),
-          // 2. Portfolio Allocation Donut
-          ChartCard(
-            title: 'Portfolio Allocation',
-            infoText: 'Target sleeve weights normalized to 100%. Compare this against Risk Contribution below to see if one volatile asset dominates total risk.',
-            child: AllocationDonutChart(
-              slices: [
-                for (int i = 0; i < result.holdingContributions.length; i++)
-                  DonutSlice(
-                    label: result.holdingContributions[i].ticker,
-                    valuePct: result.holdingContributions[i].weightPct,
-                    color: paletteColor(i),
+          CustomizableDashboardGrid(
+            storageKey: 'portfolio_backtest_summary',
+            items: [
+              DashboardItem(
+                id: 'bt_alloc_donut',
+                title: 'Portfolio Allocation',
+                defaultSpan: 4,
+                defaultRows: 9,
+                preferredAspectRatio: 1.3,
+                child: ChartCard(
+                  title: 'Portfolio Allocation',
+                  infoText: 'Target sleeve weights normalized to 100%. Compare this against Risk Contribution below to see if one volatile asset dominates total risk.',
+                  child: AllocationDonutChart(
+                    slices: [
+                      for (int i = 0; i < result.holdingContributions.length; i++)
+                        DonutSlice(
+                          label: result.holdingContributions[i].ticker,
+                          valuePct: result.holdingContributions[i].weightPct,
+                          color: paletteColor(i),
+                        ),
+                    ],
                   ),
-              ],
-            ),
-          ),
-          // 3. Performance Summary
-          _buildSummaryTable(result, benchFund.ticker),
-          // 4. Portfolio Growth
-          ChartCard(
-            title: 'Portfolio Growth (\$k) vs. ${benchFund.ticker}',
-            infoText: 'Cumulative dollar growth of your initial balance plus any cashflows. Look for consistent separation above the benchmark and how quickly the portfolio recovers after dips.',
-            child: MultiSeriesLineChart(
-              storageId: 'bt_growth',
-              unitSuffix: 'k',
-              series: [
-                OverlayLineSeries(
-                  label: 'Portfolio',
-                  color: AppColors.accent,
-                  dates: [for (final p in result.trajectory) p.date],
-                  values: [
-                    for (final p in result.trajectory)
-                      p.portfolioValue / 1000.0,
-                  ],
                 ),
-                OverlayLineSeries(
-                  label: benchFund.ticker,
-                  color: AppColors.warning,
-                  dates: [for (final p in result.trajectory) p.date],
-                  values: [
-                    for (final p in result.trajectory)
-                      p.benchmarkValue / 1000.0,
-                  ],
+              ),
+              DashboardItem(
+                id: 'bt_summary_table',
+                title: 'Performance Summary',
+                defaultSpan: 8,
+                defaultRows: 9,
+                canAutoFit: true,
+                child: _buildSummaryTable(result, benchFund.ticker),
+              ),
+              DashboardItem(
+                id: 'bt_growth_chart',
+                title: 'Portfolio Growth (\$k)',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'Portfolio Growth (\$k) vs. ${benchFund.ticker}',
+                  infoText: 'Cumulative dollar growth of your initial balance plus any cashflows. Look for consistent separation above the benchmark and how quickly the portfolio recovers after dips.',
+                  child: MultiSeriesLineChart(
+                    storageId: 'bt_growth',
+                    unitSuffix: 'k',
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Portfolio',
+                        color: AppColors.accent,
+                        dates: [for (final p in result.trajectory) p.date],
+                        values: [
+                          for (final p in result.trajectory)
+                            p.portfolioValue / 1000.0,
+                        ],
+                      ),
+                      OverlayLineSeries(
+                        label: benchFund.ticker,
+                        color: AppColors.warning,
+                        dates: [for (final p in result.trajectory) p.date],
+                        values: [
+                          for (final p in result.trajectory)
+                            p.benchmarkValue / 1000.0,
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ),
-          // 5. Annual Returns Grouped Bar Chart
-          ChartCard(
-            title: 'Annual Returns vs. ${benchFund.ticker}',
-            infoText: 'Calendar-year total returns side by side. Reveals whether outperformance is steady across years or driven by a single outlier year.',
-            child: AnnualComparisonBarChart(
-              storageId: 'bt_annual',
-              benchmarkLabel: benchFund.ticker,
-              rows: result.annualReturns,
-            ),
-          ),
-          // 6. Trailing Returns Table
-          _buildTrailingTable(result.trailingReturns, benchFund.ticker),
-          // 7. Portfolio Holdings Breakdown & Risk Contribution
-          _buildHoldingsContributionTable(result.holdingContributions),
-          if (result.holdingContributions.length >= 2)
-            ChartCard(
-              title: 'Risk Contribution Breakdown (%)',
-              child: AllocationDonutChart(
-                slices: [
-                  for (int i = 0; i < result.holdingContributions.length; i++)
-                    DonutSlice(
-                      label: result.holdingContributions[i].ticker,
-                      valuePct: result
-                          .holdingContributions[i]
-                          .riskContributionPct
-                          .clamp(0.0, 100.0),
-                      color: paletteColor(i),
+              ),
+              DashboardItem(
+                id: 'bt_annual_chart',
+                title: 'Annual Returns vs. ${benchFund.ticker}',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'Annual Returns vs. ${benchFund.ticker}',
+                  infoText: 'Calendar-year total returns side by side. Reveals whether outperformance is steady across years or driven by a single outlier year.',
+                  child: AnnualComparisonBarChart(
+                    storageId: 'bt_annual',
+                    benchmarkLabel: benchFund.ticker,
+                    rows: result.annualReturns,
+                  ),
+                ),
+              ),
+              DashboardItem(
+                id: 'bt_trailing_table',
+                title: 'Trailing Returns',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildTrailingTable(
+                  result.trailingReturns,
+                  benchFund.ticker,
+                ),
+              ),
+              DashboardItem(
+                id: 'bt_holdings_table',
+                title: 'Holdings Breakdown & Risk Contribution',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildHoldingsContributionTable(
+                  result.holdingContributions,
+                ),
+              ),
+              if (result.holdingContributions.length >= 2)
+                DashboardItem(
+                  id: 'bt_risk_donut',
+                  title: 'Risk Contribution Breakdown (%)',
+                  defaultSpan: 4,
+                  defaultRows: 9,
+                  preferredAspectRatio: 1.3,
+                  child: ChartCard(
+                    title: 'Risk Contribution Breakdown (%)',
+                    child: AllocationDonutChart(
+                      slices: [
+                        for (int i = 0; i < result.holdingContributions.length; i++)
+                          DonutSlice(
+                            label: result.holdingContributions[i].ticker,
+                            valuePct: result
+                                .holdingContributions[i]
+                                .riskContributionPct
+                                .clamp(0.0, 100.0),
+                            color: paletteColor(i),
+                          ),
+                      ],
                     ),
-                ],
-              ),
-            ),
-          // 8. Underwater Drawdown
-          ChartCard(
-            title: 'Drawdowns — Underwater (%) vs. ${benchFund.ticker}',
-            infoText: 'Percentage decline from each prior all-time peak. Smaller drops and shorter recovery periods mean lower sequence-of-returns risk.',
-            child: MultiSeriesLineChart(
-              storageId: 'bt_drawdown',
-              unitSuffix: '%',
-              series: [
-                OverlayLineSeries(
-                  label: 'Portfolio DD',
-                  color: AppColors.negative,
-                  dates: [for (final p in result.trajectory) p.date],
-                  values: [
-                    for (final p in result.trajectory)
-                      p.portfolioDrawdown * 100.0,
-                  ],
+                  ),
                 ),
-                OverlayLineSeries(
-                  label: '${benchFund.ticker} DD',
-                  color: AppColors.textSecondary,
-                  dates: [for (final p in result.trajectory) p.date],
-                  values: [
-                    for (final p in result.trajectory)
-                      p.benchmarkDrawdown * 100.0,
-                  ],
+              DashboardItem(
+                id: 'bt_drawdown_chart',
+                title: 'Drawdowns — Underwater (%)',
+                defaultSpan: result.holdingContributions.length >= 2 ? 8 : 12,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'Drawdowns — Underwater (%) vs. ${benchFund.ticker}',
+                  infoText: 'Percentage decline from each prior all-time peak. Smaller drops and shorter recovery periods mean lower sequence-of-returns risk.',
+                  child: MultiSeriesLineChart(
+                    storageId: 'bt_drawdown',
+                    unitSuffix: '%',
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Portfolio DD',
+                        color: AppColors.negative,
+                        dates: [for (final p in result.trajectory) p.date],
+                        values: [
+                          for (final p in result.trajectory)
+                            p.portfolioDrawdown * 100.0,
+                        ],
+                      ),
+                      OverlayLineSeries(
+                        label: '${benchFund.ticker} DD',
+                        color: AppColors.textSecondary,
+                        dates: [for (final p in result.trajectory) p.date],
+                        values: [
+                          for (final p in result.trajectory)
+                            p.benchmarkDrawdown * 100.0,
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              DashboardItem(
+                id: 'bt_histogram_chart',
+                title: 'Monthly Return Distribution Histogram',
+                defaultSpan: 6,
+                defaultRows: 9,
+                preferredAspectRatio: 1.9,
+                child: ChartCard(
+                  title: 'Monthly Return Distribution Histogram',
+                  infoText: 'Frequency of monthly returns. Left-skewed tails indicate larger crash months; a tighter bell curve indicates steadier compounding.',
+                  child: ReturnHistogramChart(
+                    storageId: 'bt_histogram',
+                    bins: result.histogramBins,
+                  ),
+                ),
+              ),
+              DashboardItem(
+                id: 'bt_risk_table',
+                title: 'Risk & Return Metrics',
+                defaultSpan: 6,
+                defaultRows: 9,
+                canAutoFit: true,
+                child: _buildRiskAndReturnTable(result, benchFund.ticker),
+              ),
+              if (result.rolling36M.length >= 2)
+                DashboardItem(
+                  id: 'bt_rolling_chart',
+                  title: 'Rolling 36M Annualized Return',
+                  defaultFullWidth: true,
+                  defaultRows: 10,
+                  preferredAspectRatio: 2.5,
+                  child: ChartCard(
+                    title: 'Rolling 36-Month Annualized Return (CAGR %)',
+                    infoText: '3-year annualized return rolled month-by-month. Eliminates start/end date luck and shows how reliably the portfolio beats its benchmark over 3-year horizons.',
+                    child: MultiSeriesLineChart(
+                      storageId: 'bt_rolling_36m',
+                      unitSuffix: '%',
+                      series: [
+                        OverlayLineSeries(
+                          label: 'Portfolio 3Y CAGR',
+                          color: AppColors.accent,
+                          dates: [for (final r in result.rolling36M) r.date],
+                          values: [
+                            for (final r in result.rolling36M)
+                              r.portfolioCagr * 100.0,
+                          ],
+                        ),
+                        OverlayLineSeries(
+                          label: '${benchFund.ticker} 3Y CAGR',
+                          color: AppColors.warning,
+                          dates: [for (final r in result.rolling36M) r.date],
+                          values: [
+                            for (final r in result.rolling36M)
+                              r.benchmarkCagr * 100.0,
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              DashboardItem(
+                id: 'bt_monthly_heatmap',
+                title: 'Monthly Returns Calendar Heatmap',
+                defaultFullWidth: true,
+                defaultRows: 8,
+                canAutoFit: true,
+                child: _buildMonthlyHeatmapTable(
+                  result.trajectory,
+                  result.annualReturns,
+                ),
+              ),
+              if (result.holdingTickers.length >= 2)
+                DashboardItem(
+                  id: 'bt_corr_matrix',
+                  title: 'Asset Correlations Matrix',
+                  defaultSpan: 6,
+                  defaultRows: 8,
+                  canAutoFit: true,
+                  child: ChartCard(
+                    title: 'Asset Correlations Matrix',
+                    infoText: 'Pairwise return correlations (-1.0 to +1.0). Values near 0 or negative provide genuine diversification during market stress.',
+                    child: CorrelationHeatmapGrid(
+                      labels: result.holdingTickers,
+                      matrix: result.correlationMatrix,
+                    ),
+                  ),
+                ),
+              if (_displayIncome && result.incomeRows.isNotEmpty) ...[
+                DashboardItem(
+                  id: 'bt_income_chart',
+                  title: 'Estimated Annual Income (\$)',
+                  defaultFullWidth: true,
+                  defaultRows: 10,
+                  preferredAspectRatio: 2.5,
+                  child: _buildIncomeChartCard(
+                    result.incomeRows,
+                    benchFund.ticker,
+                  ),
+                ),
+                DashboardItem(
+                  id: 'bt_income_table',
+                  title: 'Annual Income Breakdown',
+                  defaultFullWidth: true,
+                  defaultRows: 8,
+                  canAutoFit: true,
+                  child: _buildIncomeTableCard(
+                    result.incomeRows,
+                    benchFund.ticker,
+                  ),
                 ),
               ],
-            ),
-          ),
-          // 9. Return Distribution Histogram
-          ChartCard(
-            title: 'Monthly Return Distribution Histogram',
-            infoText: 'Frequency of monthly returns. Left-skewed tails indicate larger crash months; a tighter bell curve indicates steadier compounding.',
-            child: ReturnHistogramChart(
-              storageId: 'bt_histogram',
-              bins: result.histogramBins,
-            ),
-          ),
-          // 10. Risk & Return Metrics Table
-          _buildRiskAndReturnTable(result, benchFund.ticker),
-          // 11. Rolling 36M Returns
-          if (result.rolling36M.length >= 2)
-            ChartCard(
-              title: 'Rolling 36-Month Annualized Return (CAGR %)',
-              infoText: '3-year annualized return rolled month-by-month. Eliminates start/end date luck and shows how reliably the portfolio beats its benchmark over 3-year horizons.',
-              child: MultiSeriesLineChart(
-                storageId: 'bt_rolling_36m',
-                unitSuffix: '%',
-                series: [
-                  OverlayLineSeries(
-                    label: 'Portfolio 3Y CAGR',
-                    color: AppColors.accent,
-                    dates: [for (final r in result.rolling36M) r.date],
-                    values: [
-                      for (final r in result.rolling36M)
-                        r.portfolioCagr * 100.0,
-                    ],
-                  ),
-                  OverlayLineSeries(
-                    label: '${benchFund.ticker} 3Y CAGR',
-                    color: AppColors.warning,
-                    dates: [for (final r in result.rolling36M) r.date],
-                    values: [
-                      for (final r in result.rolling36M)
-                        r.benchmarkCagr * 100.0,
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          // 12. Monthly Returns Calendar Heatmap
-          _buildMonthlyHeatmapTable(result.trajectory, result.annualReturns),
-          // 13. Asset Correlations Matrix
-          if (result.holdingTickers.length >= 2)
-            ChartCard(
-              title: 'Asset Correlations Matrix',
-              infoText: 'Pairwise return correlations (-1.0 to +1.0). Values near 0 or negative provide genuine diversification during market stress.',
-              child: CorrelationHeatmapGrid(
-                labels: result.holdingTickers,
-                matrix: result.correlationMatrix,
-              ),
-            ),
-          // 14. Optional: Estimated Annual Income
-          if (_displayIncome && result.incomeRows.isNotEmpty)
-            _buildIncomeSection(result.incomeRows, benchFund.ticker),
-          // 15. Optional: Style Analysis (FF3)
-          if (_styleAnalysis && styleReg != null)
-            _buildStyleAnalysisCard(styleReg),
-          // 16. Optional: Factor Regression (FF6)
-          if (_factorRegression && fullFactorReg != null)
-            _buildFactorRegressionCard(fullFactorReg),
-          if ((_styleAnalysis || _factorRegression) && factorNote != null)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text(
-                  factorNote,
-                  style: const TextStyle(
-                    color: AppColors.warning,
-                    fontSize: 13,
+              if (_styleAnalysis && styleReg != null)
+                DashboardItem(
+                  id: 'bt_style_card',
+                  title: 'Style Analysis (FF3)',
+                  defaultSpan: 6,
+                  defaultRows: 9,
+                  preferredAspectRatio: 1.6,
+                  child: _buildStyleAnalysisCard(styleReg),
+                ),
+              if (_factorRegression && fullFactorReg != null)
+                DashboardItem(
+                  id: 'bt_factor_table',
+                  title: 'Portfolio Factor Regression (FF6)',
+                  defaultSpan: 6,
+                  defaultRows: 8,
+                  canAutoFit: true,
+                  child: _buildFactorRegressionCard(fullFactorReg),
+                ),
+              if ((_styleAnalysis || _factorRegression) && factorNote != null)
+                DashboardItem(
+                  id: 'bt_factor_note',
+                  title: 'Factor Note',
+                  defaultFullWidth: true,
+                  defaultRows: 3,
+                  canAutoFit: true,
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Text(
+                        factorNote,
+                        style: const TextStyle(
+                          color: AppColors.warning,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          // 17. Optional: Regime Performance
-          if (_regimeMode != RegimeMode.none && result.regimeRows.isNotEmpty)
-            _buildRegimeTable(result.regimeRows, benchFund.ticker),
-          // 18. Historical Crisis Replay
-          if (result.crisisRows.isNotEmpty)
-            _buildCrisisReplayTable(result.crisisRows, benchFund.ticker),
-          // 19. 10-Year Forward Monte Carlo Projection
-          if (result.monteCarlo.length >= 2)
-            _buildMonteCarloCard(result.monteCarlo),
+              if (_regimeMode != RegimeMode.none && result.regimeRows.isNotEmpty)
+                DashboardItem(
+                  id: 'bt_regime_table',
+                  title: 'Regime Performance',
+                  defaultSpan: 6,
+                  defaultRows: 7,
+                  canAutoFit: true,
+                  child: _buildRegimeTable(result.regimeRows, benchFund.ticker),
+                ),
+              if (result.crisisRows.isNotEmpty)
+                DashboardItem(
+                  id: 'bt_crisis_table',
+                  title: 'Historical Crisis Replay',
+                  defaultSpan: 6,
+                  defaultRows: 7,
+                  canAutoFit: true,
+                  child: _buildCrisisReplayTable(
+                    result.crisisRows,
+                    benchFund.ticker,
+                  ),
+                ),
+              if (result.monteCarlo.length >= 2)
+                DashboardItem(
+                  id: 'bt_mc_card',
+                  title: '10-Year Forward Monte Carlo',
+                  defaultFullWidth: true,
+                  defaultRows: 10,
+                  preferredAspectRatio: 2.5,
+                  child: _buildMonteCarloCard(result.monteCarlo),
+                ),
+            ],
+          ),
         ],
       ],
     );
@@ -2041,11 +2195,8 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
     );
   }
 
-  Widget _buildIncomeSection(List<AnnualIncomeRow> rows, String benchTicker) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ChartCard(
+  Widget _buildIncomeChartCard(List<AnnualIncomeRow> rows, String benchTicker) {
+    return ChartCard(
           title:
               'Estimated Annual Income (\$) vs. $benchTicker (${_estimatedYieldPct.toStringAsFixed(1)}% Yield)',
           infoText:
@@ -2068,9 +2219,11 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 14),
-        AnalyticsTableCard(
+        );
+  }
+
+  Widget _buildIncomeTableCard(List<AnnualIncomeRow> rows, String benchTicker) {
+    return AnalyticsTableCard(
           title:
               'Annual Income Breakdown (${_reinvestDividends ? 'Reinvested' : 'Paid Out'})',
           columns: [
@@ -2106,9 +2259,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                 ),
               )
               .toList(),
-        ),
-      ],
-    );
+        );
   }
 
   Widget _buildStyleAnalysisCard(RegressionResult reg) {

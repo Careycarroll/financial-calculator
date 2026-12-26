@@ -570,6 +570,13 @@ class ReturnHistogramChart extends StatelessWidget {
   Widget build(BuildContext context) {
     if (bins.isEmpty) return const SizedBox(height: 160);
     final stats = _BinSummaryStats.fromBins(bins);
+    final scope = DashboardCardSizeScope.maybeOf(context);
+    final boxHeight = scope != null
+        ? math.max(120.0, scope.height - 70.0)
+        : 200.0;
+    final histHeight = scope != null
+        ? math.max(120.0, scope.height - 70.0)
+        : 240.0;
     return SwitchableChartHost(
       shape: ChartDataShape.distribution,
       allowed: const [
@@ -584,7 +591,7 @@ class ReturnHistogramChart extends StatelessWidget {
       builder: (_, type) {
         if (type == ChartType.boxWhisker && stats != null) {
           return InteractiveChartFrame(
-            height: 200,
+            height: boxHeight,
             painterBuilder: (hoverPos) => _BoxWhiskerPainter(stats, hoverPos),
             hitTest: (pos, _) => ChartHoverResult(
               anchor: pos,
@@ -631,7 +638,7 @@ class ReturnHistogramChart extends StatelessWidget {
         }
 
         return InteractiveChartFrame(
-          height: 240,
+          height: histHeight,
           painterBuilder: (hoverPos) => _HistogramPainter(
             bins,
             hoverPos,
@@ -996,7 +1003,9 @@ class FrontierTransitionChart extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         InteractiveChartFrame(
-          height: 280,
+          height: DashboardCardSizeScope.maybeOf(context) != null
+              ? math.max(120.0, DashboardCardSizeScope.maybeOf(context)!.height - 78.0)
+              : 280,
           painterBuilder: (hoverPos) =>
               _FrontierTransitionPainter(tickers, frontier, hoverPos),
           hitTest: (pos, size) {

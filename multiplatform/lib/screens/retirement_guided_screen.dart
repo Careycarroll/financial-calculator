@@ -6,6 +6,7 @@ import '../engine/retirement_fire_engine.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/retirement_plan_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
@@ -1074,105 +1075,131 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
           ],
         ),
         const SizedBox(height: 16),
-        ChartCard(
-          title:
-              'Lifetime Portfolio Trajectory (Age $_currentAge → Age $_lifeExpectancy)',
-          subtitle:
-              'Growth up to Age $_retirementAge followed by annual retirement drawdown (Peak P50: ${_fmtK(lifetime.peakWealthP50)} at Age ${lifetime.peakAge})',
-          child: MultiSeriesLineChart(
-            unitPrefix: r'$',
-            unitSuffix: '',
-            sortDates: false,
-            series: [
-              OverlayLineSeries(
-                label: 'P90 Upside',
-                color: AppColors.positive,
-                dates: lifetime.ages,
-                values: lifetime.p90Curve,
-              ),
-              OverlayLineSeries(
-                label: 'Guardrail P50',
-                color: AppColors.accent,
-                dates: lifetime.ages,
-                values: lifetime.guardrailP50Curve,
-              ),
-              OverlayLineSeries(
-                label: 'Fixed Spending P50',
-                color: AppColors.warning,
-                dates: lifetime.ages,
-                values: lifetime.p50Curve,
-              ),
-              OverlayLineSeries(
-                label: 'P10 Downside',
-                color: AppColors.negative,
-                dates: lifetime.ages,
-                values: lifetime.p10Curve,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        ChartCard(
-          title: 'Retirement Drawdown Stress Test (Real Dollars)',
-          subtitle: 'P10/P50/P90 Fixed Spending vs. Guardrail P50 & 2000-Style Bear Crash',
-          child: MultiSeriesLineChart(
-            unitPrefix: r'$',
-            unitSuffix: '',
-            sortDates: false,
-            series: [
-              OverlayLineSeries(
-                label: 'P90 Upside',
-                color: AppColors.positive,
-                dates: dd.years,
-                values: dd.p90Path,
-              ),
-              OverlayLineSeries(
-                label: 'Guardrail P50',
-                color: AppColors.accent,
-                dates: dd.years,
-                values: dd.guardrailPath,
-              ),
-              OverlayLineSeries(
-                label: 'Fixed Base P50',
-                color: AppColors.warning,
-                dates: dd.years,
-                values: dd.basePath,
-              ),
-              OverlayLineSeries(
-                label: 'Crash Stress',
-                color: AppColors.negative,
-                dates: dd.years,
-                values: dd.crashStressPath,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        AnalyticsTableCard(
-          title: 'Safe Withdrawal Rate Sensitivity Matrix',
-          columns: const [
-            DataColumn(label: Text('Initial SWR'), numeric: true),
-            DataColumn(label: Text('20-Yr Survival'), numeric: true),
-            DataColumn(label: Text('30-Yr Survival'), numeric: true),
-            DataColumn(label: Text('40-Yr Survival'), numeric: true),
-          ],
-          rows: dd.swrMatrix
-              .map(
-                (r) => DataRow(
-                  cells: [
-                    DataCell(
-                      Text(
-                        '${r.swrPct.toStringAsFixed(1)}%',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+        CustomizableDashboardGrid(
+          storageKey: 'retirement_guided_summary',
+          items: [
+            DashboardItem(
+              id: 'rg_lifetime_chart',
+              title: 'Lifetime Portfolio Trajectory',
+              defaultFullWidth: true,
+              defaultRows: 10,
+              preferredAspectRatio: 2.5,
+              child: ChartCard(
+                title:
+                    'Lifetime Portfolio Trajectory (Age $_currentAge → Age $_lifeExpectancy)',
+                subtitle:
+                    'Growth up to Age $_retirementAge followed by annual retirement drawdown (Peak P50: ${_fmtK(lifetime.peakWealthP50)} at Age ${lifetime.peakAge})',
+                child: MultiSeriesLineChart(
+                  unitPrefix: r'$',
+                  unitSuffix: '',
+                  sortDates: false,
+                  series: [
+                    OverlayLineSeries(
+                      label: 'P90 Upside',
+                      color: AppColors.positive,
+                      dates: lifetime.ages,
+                      values: lifetime.p90Curve,
                     ),
-                    DataCell(Text('${r.surv20YrPct.toStringAsFixed(0)}%')),
-                    DataCell(Text('${r.surv30YrPct.toStringAsFixed(0)}%')),
-                    DataCell(Text('${r.surv40YrPct.toStringAsFixed(0)}%')),
+                    OverlayLineSeries(
+                      label: 'Guardrail P50',
+                      color: AppColors.accent,
+                      dates: lifetime.ages,
+                      values: lifetime.guardrailP50Curve,
+                    ),
+                    OverlayLineSeries(
+                      label: 'Fixed Spending P50',
+                      color: AppColors.warning,
+                      dates: lifetime.ages,
+                      values: lifetime.p50Curve,
+                    ),
+                    OverlayLineSeries(
+                      label: 'P10 Downside',
+                      color: AppColors.negative,
+                      dates: lifetime.ages,
+                      values: lifetime.p10Curve,
+                    ),
                   ],
                 ),
-              )
-              .toList(),
+              ),
+            ),
+            DashboardItem(
+              id: 'rg_drawdown_chart',
+              title: 'Retirement Drawdown Stress Test',
+              defaultSpan: 7,
+              defaultRows: 10,
+              preferredAspectRatio: 1.9,
+              child: ChartCard(
+                title: 'Retirement Drawdown Stress Test (Real Dollars)',
+                subtitle: 'P10/P50/P90 Fixed Spending vs. Guardrail P50 & 2000-Style Bear Crash',
+                child: MultiSeriesLineChart(
+                  unitPrefix: r'$',
+                  unitSuffix: '',
+                  sortDates: false,
+                  series: [
+                    OverlayLineSeries(
+                      label: 'P90 Upside',
+                      color: AppColors.positive,
+                      dates: dd.years,
+                      values: dd.p90Path,
+                    ),
+                    OverlayLineSeries(
+                      label: 'Guardrail P50',
+                      color: AppColors.accent,
+                      dates: dd.years,
+                      values: dd.guardrailPath,
+                    ),
+                    OverlayLineSeries(
+                      label: 'Fixed Base P50',
+                      color: AppColors.warning,
+                      dates: dd.years,
+                      values: dd.basePath,
+                    ),
+                    OverlayLineSeries(
+                      label: 'Crash Stress',
+                      color: AppColors.negative,
+                      dates: dd.years,
+                      values: dd.crashStressPath,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            DashboardItem(
+              id: 'rg_swr_matrix',
+              title: 'SWR Sensitivity Matrix',
+              defaultSpan: 5,
+              defaultRows: 9,
+              canAutoFit: true,
+              child: AnalyticsTableCard(
+                title: 'Safe Withdrawal Rate Sensitivity Matrix',
+                columns: const [
+                  DataColumn(label: Text('Initial SWR'), numeric: true),
+                  DataColumn(label: Text('20-Yr Survival'), numeric: true),
+                  DataColumn(label: Text('30-Yr Survival'), numeric: true),
+                  DataColumn(label: Text('40-Yr Survival'), numeric: true),
+                ],
+                rows: dd.swrMatrix
+                    .map(
+                      (r) => DataRow(
+                        cells: [
+                          DataCell(
+                            Text(
+                              '${r.swrPct.toStringAsFixed(1)}%',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          DataCell(Text('${r.surv20YrPct.toStringAsFixed(0)}%')),
+                          DataCell(Text('${r.surv30YrPct.toStringAsFixed(0)}%')),
+                          DataCell(Text('${r.surv40YrPct.toStringAsFixed(0)}%')),
+                        ],
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ],
         ),
       ],
     );

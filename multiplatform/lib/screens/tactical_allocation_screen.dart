@@ -5,6 +5,7 @@ import '../engine/tactical_engine.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../models/saved_portfolio.dart';
@@ -272,77 +273,118 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
         else if (res != null) ...[
           _buildScorecards(res),
           _buildCurrentSignalBanner(res),
-          if (res.modelComparison.isNotEmpty) _buildModelComparisonTable(res),
-          ChartCard(
-            title: 'Tactical vs. Buy-and-Hold Growth (\$10,000 Initial)',
-            infoText: 'Compares the dynamic tactical allocation against equal-weight Buy-and-Hold and the Workspace Benchmark.',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              series: [
-                OverlayLineSeries(
-                  label: 'Tactical (${_model.label})',
-                  color: AppColors.positive,
-                  dates: res.dates,
-                  values: res.tacticalGrowth,
+          CustomizableDashboardGrid(
+            storageKey: 'tactical_allocation_main',
+            items: [
+              if (res.modelComparison.isNotEmpty)
+                DashboardItem(
+                  id: 'tac_model_comp',
+                  title: 'Model Comparison',
+                  defaultFullWidth: true,
+                  defaultRows: 7,
+                  canAutoFit: true,
+                  child: _buildModelComparisonTable(res),
                 ),
-                OverlayLineSeries(
-                  label: 'Buy & Hold (1/N)',
-                  color: AppColors.accent,
-                  dates: res.dates,
-                  values: res.buyHoldGrowth,
+              DashboardItem(
+                id: 'tac_growth_chart',
+                title: 'Tactical vs. Buy-and-Hold Growth',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'Tactical vs. Buy-and-Hold Growth (\$10,000 Initial)',
+                  infoText: 'Compares the dynamic tactical allocation against equal-weight Buy-and-Hold and the Workspace Benchmark.',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Tactical (${_model.label})',
+                        color: AppColors.positive,
+                        dates: res.dates,
+                        values: res.tacticalGrowth,
+                      ),
+                      OverlayLineSeries(
+                        label: 'Buy & Hold (1/N)',
+                        color: AppColors.accent,
+                        dates: res.dates,
+                        values: res.buyHoldGrowth,
+                      ),
+                      OverlayLineSeries(
+                        label: benchFund.ticker,
+                        color: AppColors.warning,
+                        dates: res.dates,
+                        values: res.benchmarkGrowth,
+                      ),
+                    ],
+                  ),
                 ),
-                OverlayLineSeries(
-                  label: benchFund.ticker,
-                  color: AppColors.warning,
-                  dates: res.dates,
-                  values: res.benchmarkGrowth,
+              ),
+              DashboardItem(
+                id: 'tac_drawdown_chart',
+                title: 'Drawdown Comparison (%)',
+                defaultSpan: 6,
+                defaultRows: 9,
+                preferredAspectRatio: 1.9,
+                child: ChartCard(
+                  title: 'Drawdown Comparison (%)',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '%',
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Tactical DD',
+                        color: AppColors.positive,
+                        dates: res.dates,
+                        values: res.tacticalDrawdownPct,
+                      ),
+                      OverlayLineSeries(
+                        label: 'Buy & Hold DD',
+                        color: AppColors.negative,
+                        dates: res.dates,
+                        values: res.buyHoldDrawdownPct,
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+              DashboardItem(
+                id: 'tac_alloc_chart',
+                title: 'Risk-On vs. Safe-Haven Allocation',
+                defaultSpan: 6,
+                defaultRows: 9,
+                preferredAspectRatio: 1.9,
+                child: ChartCard(
+                  title: 'Risk-On vs. Safe-Haven Allocation (%)',
+                  infoText:
+                      'Tracks monthly shifts between Risk Assets and Safe Haven (${res.safeHavenLabel}).',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '%',
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Risk Assets %',
+                        color: AppColors.accent,
+                        dates: res.dates,
+                        values: res.riskWeightPctSeries,
+                      ),
+                      OverlayLineSeries(
+                        label: 'Safe Haven (${res.safeHavenLabel}) %',
+                        color: AppColors.warning,
+                        dates: res.dates,
+                        values: res.safeWeightPctSeries,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              DashboardItem(
+                id: 'tac_signal_log',
+                title: 'Signal Log',
+                defaultFullWidth: true,
+                defaultRows: 8,
+                canAutoFit: true,
+                child: _buildSignalLogTable(res),
+              ),
+            ],
           ),
-          ChartCard(
-            title: 'Drawdown Comparison (%)',
-            child: MultiSeriesLineChart(
-              unitSuffix: '%',
-              series: [
-                OverlayLineSeries(
-                  label: 'Tactical DD',
-                  color: AppColors.positive,
-                  dates: res.dates,
-                  values: res.tacticalDrawdownPct,
-                ),
-                OverlayLineSeries(
-                  label: 'Buy & Hold DD',
-                  color: AppColors.negative,
-                  dates: res.dates,
-                  values: res.buyHoldDrawdownPct,
-                ),
-              ],
-            ),
-          ),
-          ChartCard(
-            title: 'Risk-On vs. Safe-Haven Allocation (%)',
-            infoText:
-                'Tracks monthly shifts between Risk Assets and Safe Haven (${res.safeHavenLabel}).',
-            child: MultiSeriesLineChart(
-              unitSuffix: '%',
-              series: [
-                OverlayLineSeries(
-                  label: 'Risk Assets %',
-                  color: AppColors.accent,
-                  dates: res.dates,
-                  values: res.riskWeightPctSeries,
-                ),
-                OverlayLineSeries(
-                  label: 'Safe Haven (${res.safeHavenLabel}) %',
-                  color: AppColors.warning,
-                  dates: res.dates,
-                  values: res.safeWeightPctSeries,
-                ),
-              ],
-            ),
-          ),
-          _buildSignalLogTable(res),
         ],
       ],
     );

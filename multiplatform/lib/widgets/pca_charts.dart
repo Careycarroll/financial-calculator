@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import 'chart_interaction.dart';
 import 'chart_registry.dart';
+import 'customizable_dashboard_grid.dart';
 
 class ScreePlotChart extends StatelessWidget {
   final List<double> varianceRatios;
@@ -49,7 +50,9 @@ class ScreePlotChart extends StatelessWidget {
         ],
       ),
       builder: (_, type) => InteractiveChartFrame(
-        height: 240,
+        height: DashboardCardSizeScope.maybeOf(context) != null
+            ? math.max(120.0, DashboardCardSizeScope.maybeOf(context)!.height - 78.0)
+            : 240,
         painterBuilder: (hoverPos) => _ScreePainter(
           varianceRatios,
           cumulativeRatios,

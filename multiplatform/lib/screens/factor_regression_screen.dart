@@ -5,6 +5,7 @@ import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
@@ -417,8 +418,15 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             ),
           ],
           if (_deepDiveMode == _DeepDiveMode.overlay && allAnalyses.length > 1)
-            ..._buildOverlaySections(allAnalyses, model)
-          else if (_deepDiveMode == _DeepDiveMode.all && allAnalyses.length > 1)
+            CustomizableDashboardGrid(
+              storageKey: 'factor_regression_overlay',
+              items: [
+                ..._buildOverlayDashboardItems(allAnalyses, model),
+                if (factorStats != null)
+                  ..._buildFactorStatsDashboardItems(factorStats),
+              ],
+            )
+          else if (_deepDiveMode == _DeepDiveMode.all && allAnalyses.length > 1) ...[
             for (final item in allAnalyses) ...[
               _buildScorecards(item.fund, item.reg),
               _buildLoadingsTable(item.fund, model, item.reg),
@@ -465,81 +473,144 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                   fitted: item.reg.fitted,
                 ),
               ),
-            ]
-          else ...[
+            ],
+            if (factorStats != null) _buildFactorStatsSection(factorStats),
+          ] else ...[
             _buildScorecards(focusFund, regression),
-            _buildLoadingsTable(focusFund, model, regression),
-            ChartCard(
-              title: '${focusFund.ticker} Exposure Profile',
-              infoText: 'Visualizes factor betas (MKT, SMB, HML, etc.) and statistical significance stars (* p<0.1, ** p<0.05, *** p<0.01). Large positive SMB/HML bars indicate Small-Cap Value tilt.',
-              child: FactorLoadingsChart(
-                storageId: 'fac_loadings',
-                loadings: regression.loadings,
-              ),
+            CustomizableDashboardGrid(
+              storageKey: 'factor_regression_single',
+              items: [
+                DashboardItem(
+                  id: 'fac_loadings_table',
+                  title: 'Factor Loadings Table',
+                  defaultSpan: 6,
+                  defaultRows: 8,
+                  canAutoFit: true,
+                  child: _buildLoadingsTable(focusFund, model, regression),
+                ),
+                DashboardItem(
+                  id: 'fac_loadings_chart',
+                  title: 'Exposure Profile',
+                  defaultSpan: 6,
+                  defaultRows: 9,
+                  preferredAspectRatio: 1.5,
+                  child: ChartCard(
+                    title: '${focusFund.ticker} Exposure Profile',
+                    infoText: 'Visualizes factor betas (MKT, SMB, HML, etc.) and statistical significance stars (* p<0.1, ** p<0.05, *** p<0.01). Large positive SMB/HML bars indicate Small-Cap Value tilt.',
+                    child: FactorLoadingsChart(
+                      storageId: 'fac_loadings',
+                      loadings: regression.loadings,
+                    ),
+                  ),
+                ),
+                DashboardItem(
+                  id: 'fac_rolling_chart',
+                  title: 'Rolling Factor Drift',
+                  defaultFullWidth: true,
+                  defaultRows: 10,
+                  preferredAspectRatio: 2.5,
+                  child: ChartCard(
+                    title:
+                        '${focusFund.ticker} Rolling Factor Drift (${_rollingMonths}M Window)',
+                    infoText: 'Tracks whether the fund\'s style exposures stay constant over time or drift across market cycles.',
+                    trailing: Wrap(
+                      spacing: 6,
+                      children: [24, 36, 48, 60].map((w) {
+                        return ChoiceChip(
+                          label: Text('${w}M'),
+                          selected: _rollingMonths == w,
+                          onSelected: (_) => setState(() => _rollingMonths = w),
+                        );
+                      }).toList(),
+                    ),
+                    child: RollingLoadingsChart(
+                      storageId: 'fac_rolling',
+                      points: rolling,
+                      factorMeta: regression.loadings,
+                    ),
+                  ),
+                ),
+                DashboardItem(
+                  id: 'fac_alpha_r2_chart',
+                  title: 'Rolling Alpha & R²',
+                  defaultSpan: 6,
+                  defaultRows: 10,
+                  preferredAspectRatio: 1.9,
+                  child: ChartCard(
+                    title:
+                        '${focusFund.ticker} Rolling Alpha & R² (${_rollingMonths}M Window)',
+                    infoText: 'Rolling annualized alpha (unexplained outperformance) and R² (how tightly the factor model explains returns).',
+                    child: RollingAlphaR2Chart(
+                      storageId: 'fac_alpha_r2',
+                      points: rolling,
+                    ),
+                  ),
+                ),
+                DashboardItem(
+                  id: 'fac_cum_chart',
+                  title: 'Cumulative Excess vs. Model',
+                  defaultSpan: 6,
+                  defaultRows: 10,
+                  preferredAspectRatio: 1.9,
+                  child: ChartCard(
+                    title:
+                        '${focusFund.ticker} Cumulative Excess Return vs. Factor Model',
+                    infoText: 'Compares actual cumulative excess return against the return predicted by factor exposures. The gap between lines is cumulative alpha.',
+                    child: CumulativeAttributionChart(
+                      storageId: 'fac_cum',
+                      dates: regression.dates,
+                      actualExcess: regression.actualExcess,
+                      fitted: regression.fitted,
+                    ),
+                  ),
+                ),
+                DashboardItem(
+                  id: 'fac_residuals_chart',
+                  title: 'Monthly Regression Residuals',
+                  defaultSpan: 6,
+                  defaultRows: 9,
+                  preferredAspectRatio: 1.9,
+                  child: ChartCard(
+                    title: '${focusFund.ticker} Monthly Regression Residuals (ε)',
+                    subtitle:
+                        'Unexplained monthly return around 0% · Durbin-Watson: ${regression.durbinWatson.toStringAsFixed(2)}',
+                    child: ResidualsTimeSeriesChart(
+                      storageId: 'fac_residuals',
+                      dates: regression.dates,
+                      residuals: regression.residuals,
+                    ),
+                  ),
+                ),
+                DashboardItem(
+                  id: 'fac_actual_vs_pred',
+                  title: 'Actual vs. Predicted Excess',
+                  defaultSpan: 6,
+                  defaultRows: 9,
+                  preferredAspectRatio: 1.6,
+                  child: ChartCard(
+                    title:
+                        '${focusFund.ticker} Actual vs. Predicted Monthly Excess Return',
+                    subtitle: 'Monthly actual excess return (Y) vs. factor-model fitted return (X) with 45° reference',
+                    child: ActualVsPredictedChart(
+                      actualExcess: regression.actualExcess,
+                      fitted: regression.fitted,
+                    ),
+                  ),
+                ),
+                if (attribution != null)
+                  DashboardItem(
+                    id: 'fac_attribution_card',
+                    title: 'Return Attribution',
+                    defaultFullWidth: true,
+                    defaultRows: 8,
+                    canAutoFit: true,
+                    child: _buildAttributionCard(focusFund, attribution),
+                  ),
+                if (factorStats != null)
+                  ..._buildFactorStatsDashboardItems(factorStats),
+              ],
             ),
-            ChartCard(
-              title:
-                  '${focusFund.ticker} Rolling Factor Drift (${_rollingMonths}M Window)',
-              infoText: 'Tracks whether the fund\'s style exposures stay constant over time or drift across market cycles.',
-              trailing: Wrap(
-                spacing: 6,
-                children: [24, 36, 48, 60].map((w) {
-                  return ChoiceChip(
-                    label: Text('${w}M'),
-                    selected: _rollingMonths == w,
-                    onSelected: (_) => setState(() => _rollingMonths = w),
-                  );
-                }).toList(),
-              ),
-              child: RollingLoadingsChart(
-                storageId: 'fac_rolling',
-                points: rolling,
-                factorMeta: regression.loadings,
-              ),
-            ),
-            ChartCard(
-              title:
-                  '${focusFund.ticker} Rolling Alpha & R² (${_rollingMonths}M Window)',
-              infoText: 'Rolling annualized alpha (unexplained outperformance) and R² (how tightly the factor model explains returns).',
-              child: RollingAlphaR2Chart(
-                storageId: 'fac_alpha_r2',
-                points: rolling,
-              ),
-            ),
-            ChartCard(
-              title:
-                  '${focusFund.ticker} Cumulative Excess Return vs. Factor Model',
-              infoText: 'Compares actual cumulative excess return against the return predicted by factor exposures. The gap between lines is cumulative alpha.',
-              child: CumulativeAttributionChart(
-                storageId: 'fac_cum',
-                dates: regression.dates,
-                actualExcess: regression.actualExcess,
-                fitted: regression.fitted,
-              ),
-            ),
-            ChartCard(
-              title: '${focusFund.ticker} Monthly Regression Residuals (ε)',
-              subtitle:
-                  'Unexplained monthly return around 0% · Durbin-Watson: ${regression.durbinWatson.toStringAsFixed(2)}',
-              child: ResidualsTimeSeriesChart(
-                storageId: 'fac_residuals',
-                dates: regression.dates,
-                residuals: regression.residuals,
-              ),
-            ),
-            ChartCard(
-              title:
-                  '${focusFund.ticker} Actual vs. Predicted Monthly Excess Return',
-              subtitle: 'Monthly actual excess return (Y) vs. factor-model fitted return (X) with 45° reference',
-              child: ActualVsPredictedChart(
-                actualExcess: regression.actualExcess,
-                fitted: regression.fitted,
-              ),
-            ),
-            if (attribution != null)
-              _buildAttributionCard(focusFund, attribution),
           ],
-          if (factorStats != null) _buildFactorStatsSection(factorStats),
         ],
       ],
     );
@@ -1093,6 +1164,129 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
           unitSuffix: '',
         ),
       ),
+    ];
+  }
+
+  List<DashboardItem> _buildOverlayDashboardItems(
+    List<
+      ({
+        FactorFund fund,
+        RegressionResult reg,
+        FactorAttributionResult attr,
+        List<RollingRegressionPoint> rolling,
+      })
+    >
+    items,
+    FactorModel model,
+  ) {
+    final cards = _buildOverlaySections(items, model);
+    return [
+      DashboardItem(
+        id: 'fac_ov_grouped',
+        title: 'Grouped Factor Exposure Profile',
+        defaultSpan: 6,
+        defaultRows: 10,
+        preferredAspectRatio: 1.5,
+        child: cards[0],
+      ),
+      DashboardItem(
+        id: 'fac_ov_cum',
+        title: 'Cumulative Excess Return Overlay',
+        defaultSpan: 6,
+        defaultRows: 10,
+        preferredAspectRatio: 1.9,
+        child: cards[1],
+      ),
+      DashboardItem(
+        id: 'fac_ov_alpha',
+        title: 'Rolling Alpha Overlay',
+        defaultSpan: 6,
+        defaultRows: 10,
+        preferredAspectRatio: 1.9,
+        child: cards[2],
+      ),
+      DashboardItem(
+        id: 'fac_ov_r2',
+        title: 'Rolling R² Overlay',
+        defaultSpan: 6,
+        defaultRows: 10,
+        preferredAspectRatio: 1.9,
+        child: cards[3],
+      ),
+      DashboardItem(
+        id: 'fac_ov_drift',
+        title: 'Rolling Factor Drift Overlay',
+        defaultFullWidth: true,
+        defaultRows: 10,
+        preferredAspectRatio: 2.5,
+        child: cards[4],
+      ),
+    ];
+  }
+
+  List<DashboardItem> _buildFactorStatsDashboardItems(FactorStatsResult stats) {
+    return [
+      DashboardItem(
+        id: 'fac_stats_table',
+        title: 'Factor Returns',
+        defaultSpan: stats.rows.length >= 2 ? 6 : 12,
+        defaultRows: 7,
+        canAutoFit: true,
+        child: AnalyticsTableCard(
+          title:
+              'Factor Returns (${stats.startDate} to ${stats.endDate} · ${stats.sampleMonths}M)',
+          columns: const [
+            DataColumn(label: Text('Factor')),
+            DataColumn(label: Text('Annual Return'), numeric: true),
+            DataColumn(label: Text('Annual Vol'), numeric: true),
+            DataColumn(label: Text('Sharpe'), numeric: true),
+          ],
+          rows: stats.rows.map((r) {
+            final retPct = (r.annualizedReturn * 100).toStringAsFixed(2);
+            return DataRow(
+              cells: [
+                DataCell(
+                  Text(
+                    r.symbol,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    '${r.annualizedReturn >= 0 ? '+' : ''}$retPct%',
+                    style: TextStyle(
+                      color: r.annualizedReturn >= 0
+                          ? AppColors.positive
+                          : AppColors.negative,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                DataCell(
+                  Text('${(r.annualizedVol * 100).toStringAsFixed(2)}%'),
+                ),
+                DataCell(Text(r.sharpeRatio.toStringAsFixed(2))),
+              ],
+            );
+          }).toList(),
+        ),
+      ),
+      if (stats.rows.length >= 2)
+        DashboardItem(
+          id: 'fac_stats_corr',
+          title: 'Factor Correlation Matrix',
+          defaultSpan: 6,
+          defaultRows: 8,
+          canAutoFit: true,
+          child: ChartCard(
+            title: 'Factor Correlation Matrix',
+            infoText: 'Correlations between the factors themselves (e.g., MKT-RF, SMB, HML). Low correlations confirm the factors capture distinct return premia.',
+            child: CorrelationHeatmapGrid(
+              labels: [for (final r in stats.rows) r.symbol],
+              matrix: stats.correlationMatrix,
+            ),
+          ),
+        ),
     ];
   }
 

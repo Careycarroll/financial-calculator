@@ -4,6 +4,7 @@ import '../engine/tax_location_engine.dart';
 import '../engine/tax_phase2_engine.dart';
 import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
@@ -1016,129 +1017,153 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      ChartCard(
-                        title:
-                            'After-Tax Spendable Wealth: Roth vs. Traditional (Real Dollars)',
-                        subtitle:
-                            '$_yearsToRetirement-year projection in today\'s purchasing power',
-                        child: MultiSeriesLineChart(
-                          unitPrefix: r'$',
-                          unitSuffix: '',
-                          sortDates: false,
-                          series: [
-                            OverlayLineSeries(
-                              label: 'Roth (Tax-Free)',
-                              color: AppColors.accent,
-                              dates: res.years,
-                              values: res.rothAfterTaxCurve,
-                            ),
-                            OverlayLineSeries(
-                              label: _investTaxSavings
-                                  ? 'Traditional + Side Fund'
-                                  : 'Traditional After-Tax',
-                              color: AppColors.positive,
-                              dates: res.years,
-                              values: res.tradWithSideAfterTaxCurve,
-                            ),
-                            if (_investTaxSavings)
-                              OverlayLineSeries(
-                                label: 'Traditional Only (No Side Fund)',
-                                color: AppColors.warning,
-                                dates: res.years,
-                                values: res.tradOnlyAfterTaxCurve,
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      AnalyticsTableCard(
-                        title: 'Retirement Tax Rate Sensitivity',
-                        columns: const [
-                          DataColumn(label: Text('Ret. Tax'), numeric: true),
-                          DataColumn(label: Text('Roth'), numeric: true),
-                          DataColumn(label: Text('Trad + Side'), numeric: true),
-                          DataColumn(label: Text('Winner')),
-                        ],
-                        rows: res.sensitivityRows
-                            .map(
-                              (r) => DataRow(
-                                cells: [
-                                  DataCell(Text(
-                                      '${r.retirementTaxPct.toStringAsFixed(0)}%')),
-                                  DataCell(Text(_fmtK(r.rothAfterTax))),
-                                  DataCell(Text(_fmtK(r.tradWithSideAfterTax))),
-                                  DataCell(
-                                    Text(
-                                      r.winner,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        color: r.winner == 'Roth'
-                                            ? AppColors.accent
-                                            : r.winner == 'Traditional'
-                                                ? AppColors.positive
-                                                : AppColors.warning,
-                                      ),
-                                    ),
+                      CustomizableDashboardGrid(
+                        storageKey: 'roth_traditional_main',
+                        items: [
+                          DashboardItem(
+                            id: 'rt_wealth_chart',
+                            title: 'After-Tax Spendable Wealth',
+                            defaultFullWidth: true,
+                            defaultRows: 10,
+                            preferredAspectRatio: 2.3,
+                            child: ChartCard(
+                              title:
+                                  'After-Tax Spendable Wealth: Roth vs. Traditional (Real Dollars)',
+                              subtitle:
+                                  '$_yearsToRetirement-year projection in today\'s purchasing power',
+                              child: MultiSeriesLineChart(
+                                unitPrefix: r'$',
+                                unitSuffix: '',
+                                sortDates: false,
+                                series: [
+                                  OverlayLineSeries(
+                                    label: 'Roth (Tax-Free)',
+                                    color: AppColors.accent,
+                                    dates: res.years,
+                                    values: res.rothAfterTaxCurve,
                                   ),
+                                  OverlayLineSeries(
+                                    label: _investTaxSavings
+                                        ? 'Traditional + Side Fund'
+                                        : 'Traditional After-Tax',
+                                    color: AppColors.positive,
+                                    dates: res.years,
+                                    values: res.tradWithSideAfterTaxCurve,
+                                  ),
+                                  if (_investTaxSavings)
+                                    OverlayLineSeries(
+                                      label: 'Traditional Only (No Side Fund)',
+                                      color: AppColors.warning,
+                                      dates: res.years,
+                                      values: res.tradOnlyAfterTaxCurve,
+                                    ),
                                 ],
                               ),
-                            )
-                            .toList(),
-                      ),
-                      const SizedBox(height: 16),
-                      const Card(
-                        child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(Icons.lightbulb_outline,
-                                      size: 18, color: AppColors.accent),
-                                  SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'How to Decide: Key Concepts',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              SizedBox(height: 10),
-                              Text(
-                                '• Marginal Today vs. Effective in Retirement: Your contribution today avoids (or pays) your top marginal bracket. In retirement, withdrawals fill up the standard deduction (0%), 10%, and 12% brackets first—so your effective retirement tax rate is often lower than your working marginal rate.',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                  height: 1.45,
-                                ),
-                              ),
-                              SizedBox(height: 8),
-                              Text(
-                                '• Why "Trad + Side Fund" Matters: Traditional saves you taxes today. If you invest those tax savings in a brokerage account, Traditional often pulls ahead. If you spend those tax savings instead, compare Roth directly against "Trad only".',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                  height: 1.45,
-                                ),
-                              ),
-                              SizedBox(height: 8),
-                              Text(
-                                '• Employer Match & Tax Diversification: Employer 401(k) matches always go into the Traditional (pre-tax) bucket. Contributing to Roth gives you both buckets in retirement so you can control your taxable income.',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                  height: 1.45,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
+                          DashboardItem(
+                            id: 'rt_sensitivity_table',
+                            title: 'Retirement Tax Rate Sensitivity',
+                            defaultSpan: 6,
+                            defaultRows: 8,
+                            canAutoFit: true,
+                            child: AnalyticsTableCard(
+                              title: 'Retirement Tax Rate Sensitivity',
+                              columns: const [
+                                DataColumn(label: Text('Ret. Tax'), numeric: true),
+                                DataColumn(label: Text('Roth'), numeric: true),
+                                DataColumn(label: Text('Trad + Side'), numeric: true),
+                                DataColumn(label: Text('Winner')),
+                              ],
+                              rows: res.sensitivityRows
+                                  .map(
+                                    (r) => DataRow(
+                                      cells: [
+                                        DataCell(Text(
+                                            '${r.retirementTaxPct.toStringAsFixed(0)}%')),
+                                        DataCell(Text(_fmtK(r.rothAfterTax))),
+                                        DataCell(Text(_fmtK(r.tradWithSideAfterTax))),
+                                        DataCell(
+                                          Text(
+                                            r.winner,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              color: r.winner == 'Roth'
+                                                  ? AppColors.accent
+                                                  : r.winner == 'Traditional'
+                                                      ? AppColors.positive
+                                                      : AppColors.warning,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ),
+                          const DashboardItem(
+                            id: 'rt_concepts',
+                            title: 'How to Decide: Key Concepts',
+                            defaultSpan: 6,
+                            defaultRows: 9,
+                            canAutoFit: true,
+                            child: Card(
+                              child: Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(Icons.lightbulb_outline,
+                                            size: 18, color: AppColors.accent),
+                                        SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'How to Decide: Key Concepts',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    SizedBox(height: 10),
+                                    Text(
+                                      '• Marginal Today vs. Effective in Retirement: Your contribution today avoids (or pays) your top marginal bracket. In retirement, withdrawals fill up the standard deduction (0%), 10%, and 12% brackets first—so your effective retirement tax rate is often lower than your working marginal rate.',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.textSecondary,
+                                        height: 1.45,
+                                      ),
+                                    ),
+                                    SizedBox(height: 8),
+                                    Text(
+                                      '• Why "Trad + Side Fund" Matters: Traditional saves you taxes today. If you invest those tax savings in a brokerage account, Traditional often pulls ahead. If you spend those tax savings instead, compare Roth directly against "Trad only".',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.textSecondary,
+                                        height: 1.45,
+                                      ),
+                                    ),
+                                    SizedBox(height: 8),
+                                    Text(
+                                      '• Employer Match & Tax Diversification: Employer 401(k) matches always go into the Traditional (pre-tax) bucket. Contributing to Roth gives you both buckets in retirement so you can control your taxable income.',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.textSecondary,
+                                        height: 1.45,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   );

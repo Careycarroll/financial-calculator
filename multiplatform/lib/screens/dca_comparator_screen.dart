@@ -5,6 +5,7 @@ import '../engine/factor_engine.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../models/saved_portfolio.dart';
@@ -288,55 +289,81 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
           )
         else if (res != null) ...[
           _buildScorecards(res),
-          ChartCard(
-            title: 'Portfolio Value: Lump Sum vs. ${_dcaMonths}M DCA',
-            infoText:
-                'Lump Sum invests 100% on Day 1. DCA deploys equal monthly tranches over $_dcaMonths months while uninvested cash ${_cashEarnsRf ? "earns risk-free yield" : "sits idle at 0%"}.',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              series: [
-                OverlayLineSeries(
-                  label: 'Lump Sum',
-                  color: AppColors.positive,
-                  dates: res.dates,
-                  values: res.lumpSumCurve,
+          CustomizableDashboardGrid(
+            storageKey: 'dca_comparator_main',
+            items: [
+              DashboardItem(
+                id: 'dca_value_chart',
+                title: 'Lump Sum vs. DCA Value',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'Portfolio Value: Lump Sum vs. ${_dcaMonths}M DCA',
+                  infoText:
+                      'Lump Sum invests 100% on Day 1. DCA deploys equal monthly tranches over $_dcaMonths months while uninvested cash ${_cashEarnsRf ? "earns risk-free yield" : "sits idle at 0%"}.',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Lump Sum',
+                        color: AppColors.positive,
+                        dates: res.dates,
+                        values: res.lumpSumCurve,
+                      ),
+                      OverlayLineSeries(
+                        label: '${_dcaMonths}M DCA (Total)',
+                        color: AppColors.accent,
+                        dates: res.dates,
+                        values: res.dcaTotalCurve,
+                      ),
+                      OverlayLineSeries(
+                        label: 'DCA Invested Sleeve',
+                        color: AppColors.warning,
+                        dates: res.dates,
+                        values: res.dcaInvestedCurve,
+                      ),
+                    ],
+                  ),
                 ),
-                OverlayLineSeries(
-                  label: '${_dcaMonths}M DCA (Total)',
-                  color: AppColors.accent,
-                  dates: res.dates,
-                  values: res.dcaTotalCurve,
+              ),
+              DashboardItem(
+                id: 'dca_drawdown_chart',
+                title: 'Drawdown Cushion (%)',
+                defaultSpan: 6,
+                defaultRows: 9,
+                preferredAspectRatio: 1.9,
+                child: ChartCard(
+                  title: 'Drawdown Cushion: Lump Sum vs. DCA (%)',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '%',
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Lump Sum DD',
+                        color: AppColors.negative,
+                        dates: res.dates,
+                        values: res.lumpSumDdPct,
+                      ),
+                      OverlayLineSeries(
+                        label: 'DCA DD',
+                        color: AppColors.positive,
+                        dates: res.dates,
+                        values: res.dcaDdPct,
+                      ),
+                    ],
+                  ),
                 ),
-                OverlayLineSeries(
-                  label: 'DCA Invested Sleeve',
-                  color: AppColors.warning,
-                  dates: res.dates,
-                  values: res.dcaInvestedCurve,
-                ),
-              ],
-            ),
+              ),
+              DashboardItem(
+                id: 'dca_per_fund_table',
+                title: 'Per-Fund DCA Comparison',
+                defaultSpan: 6,
+                defaultRows: 8,
+                canAutoFit: true,
+                child: _buildPerFundTable(res),
+              ),
+            ],
           ),
-          ChartCard(
-            title: 'Drawdown Cushion: Lump Sum vs. DCA (%)',
-            child: MultiSeriesLineChart(
-              unitSuffix: '%',
-              series: [
-                OverlayLineSeries(
-                  label: 'Lump Sum DD',
-                  color: AppColors.negative,
-                  dates: res.dates,
-                  values: res.lumpSumDdPct,
-                ),
-                OverlayLineSeries(
-                  label: 'DCA DD',
-                  color: AppColors.positive,
-                  dates: res.dates,
-                  values: res.dcaDdPct,
-                ),
-              ],
-            ),
-          ),
-          _buildPerFundTable(res),
         ],
       ],
     );

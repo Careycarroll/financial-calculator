@@ -5,6 +5,7 @@ import '../models/sensitivity_grid.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/export_menu_button.dart';
@@ -213,96 +214,115 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title:
-                'Stochastic Real FIRE Fan Chart (P10 / P50 / P90 vs. Target)',
-            infoText:
-                'Models sequence-of-returns uncertainty (${_annualVolPct.toStringAsFixed(0)}% vol${_fatTails ? ", Student-t fat tails" : ""}). P10 is adverse downside; P50 is median.',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'P90 (Upside)',
-                  color: AppColors.positive,
-                  dates: fire.ages,
-                  values: fire.p90Curve,
-                ),
-                OverlayLineSeries(
-                  label: 'P50 (Median)',
-                  color: AppColors.accent,
-                  dates: fire.ages,
-                  values: fire.portfolioCurve,
-                ),
-                OverlayLineSeries(
-                  label: 'P10 (Downside)',
-                  color: AppColors.negative,
-                  dates: fire.ages,
-                  values: fire.p10Curve,
-                ),
-                OverlayLineSeries(
-                  label: 'FIRE Target',
-                  color: AppColors.warning,
-                  dates: fire.ages,
-                  values: fire.fireTargetCurve,
-                ),
-              ],
-            ),
-          ),
-          SensitivityHeatmapCard(
-            grid: () {
-              final key =
-                  '$_currentAge|$_retirementAge|$_annualIncome|$_annualExpenses|'
-                  '$_currentSavings|$_monthlyContribution|$_nominalReturnPct|'
-                  '$_inflationPct|$_swrPct|$_annualVolPct|$_fatTails';
-              if (_cachedFireGrid == null || _cachedFireGridKey != key) {
-                _cachedFireGridKey = key;
-                _cachedFireGrid = PerfTimer.measure(
-                  'FIRE.Heatmap (5x5)',
-                  () => SensitivityGrid.compute(
-                    xLabel: 'Nominal Return',
-                    yLabel: 'Inflation',
-                    metricLabel:
-                        'Prob. Reaching FI by Age $_retirementAge (target ${_fmtK(fire.regularFireTarget)})',
-                    xValues: SensitivityGrid.axisRange(
-                      center: _nominalReturnPct,
-                      stepSize: 1.5,
-                      steps: 5,
-                      min: 1.0,
-                      max: 16.0,
-                    ),
-                    yValues: SensitivityGrid.axisRange(
-                      center: _inflationPct,
-                      stepSize: 0.75,
-                      steps: 5,
-                      min: 0.5,
-                      max: 8.0,
-                    ),
-                    baselineX: _nominalReturnPct,
-                    baselineY: _inflationPct,
-                    threshold: 80.0,
-                    evaluate: (retPct, infPct) => computeFirePlan(
-                      currentAge: _currentAge,
-                      retirementAge: _retirementAge,
-                      annualIncome: _annualIncome,
-                      annualExpenses: _annualExpenses,
-                      currentSavings: _currentSavings,
-                      monthlyContribution: _monthlyContribution,
-                      expectedNominalReturnPct: retPct,
-                      inflationPct: infPct,
-                      swrPct: _swrPct,
-                      annualVolPct: _annualVolPct,
-                      fatTails: _fatTails,
-                      simulations: 200,
-                    ).probReachFiByTargetAgePct,
+          CustomizableDashboardGrid(
+            storageKey: 'retirement_fire_tab0',
+            items: [
+              DashboardItem(
+                id: 'fire_fan_chart',
+                title: 'Stochastic Real FIRE Fan Chart',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title:
+                      'Stochastic Real FIRE Fan Chart (P10 / P50 / P90 vs. Target)',
+                  infoText:
+                      'Models sequence-of-returns uncertainty (${_annualVolPct.toStringAsFixed(0)}% vol${_fatTails ? ", Student-t fat tails" : ""}). P10 is adverse downside; P50 is median.',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'P90 (Upside)',
+                        color: AppColors.positive,
+                        dates: fire.ages,
+                        values: fire.p90Curve,
+                      ),
+                      OverlayLineSeries(
+                        label: 'P50 (Median)',
+                        color: AppColors.accent,
+                        dates: fire.ages,
+                        values: fire.portfolioCurve,
+                      ),
+                      OverlayLineSeries(
+                        label: 'P10 (Downside)',
+                        color: AppColors.negative,
+                        dates: fire.ages,
+                        values: fire.p10Curve,
+                      ),
+                      OverlayLineSeries(
+                        label: 'FIRE Target',
+                        color: AppColors.warning,
+                        dates: fire.ages,
+                        values: fire.fireTargetCurve,
+                      ),
+                    ],
                   ),
-                );
-              }
-              return _cachedFireGrid!;
-            }(),
-            formatX: (x) => '${x.toStringAsFixed(1)}%',
-            formatY: (y) => '${y.toStringAsFixed(2)}%',
-            formatValue: (v) => '${v.toStringAsFixed(0)}%',
+                ),
+              ),
+              DashboardItem(
+                id: 'fire_heatmap',
+                title: 'FI Probability Sensitivity Heatmap',
+                defaultFullWidth: true,
+                defaultRows: 9,
+                canAutoFit: true,
+                child: SensitivityHeatmapCard(
+                  grid: () {
+                    final key =
+                        '$_currentAge|$_retirementAge|$_annualIncome|$_annualExpenses|'
+                        '$_currentSavings|$_monthlyContribution|$_nominalReturnPct|'
+                        '$_inflationPct|$_swrPct|$_annualVolPct|$_fatTails';
+                    if (_cachedFireGrid == null || _cachedFireGridKey != key) {
+                      _cachedFireGridKey = key;
+                      _cachedFireGrid = PerfTimer.measure(
+                        'FIRE.Heatmap (5x5)',
+                        () => SensitivityGrid.compute(
+                          xLabel: 'Nominal Return',
+                          yLabel: 'Inflation',
+                          metricLabel:
+                              'Prob. Reaching FI by Age $_retirementAge (target ${_fmtK(fire.regularFireTarget)})',
+                          xValues: SensitivityGrid.axisRange(
+                            center: _nominalReturnPct,
+                            stepSize: 1.5,
+                            steps: 5,
+                            min: 1.0,
+                            max: 16.0,
+                          ),
+                          yValues: SensitivityGrid.axisRange(
+                            center: _inflationPct,
+                            stepSize: 0.75,
+                            steps: 5,
+                            min: 0.5,
+                            max: 8.0,
+                          ),
+                          baselineX: _nominalReturnPct,
+                          baselineY: _inflationPct,
+                          threshold: 80.0,
+                          evaluate: (retPct, infPct) => computeFirePlan(
+                            currentAge: _currentAge,
+                            retirementAge: _retirementAge,
+                            annualIncome: _annualIncome,
+                            annualExpenses: _annualExpenses,
+                            currentSavings: _currentSavings,
+                            monthlyContribution: _monthlyContribution,
+                            expectedNominalReturnPct: retPct,
+                            inflationPct: infPct,
+                            swrPct: _swrPct,
+                            annualVolPct: _annualVolPct,
+                            fatTails: _fatTails,
+                            simulations: 200,
+                          ).probReachFiByTargetAgePct,
+                        ),
+                      );
+                    }
+                    return _cachedFireGrid!;
+                  }(),
+                  formatX: (x) => '${x.toStringAsFixed(1)}%',
+                  formatY: (y) => '${y.toStringAsFixed(2)}%',
+                  formatValue: (v) => '${v.toStringAsFixed(0)}%',
+                ),
+              ),
+            ],
           ),
         ] else if (_tab == 1) ...[
           ScorecardGrid(
@@ -335,79 +355,102 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title:
-                'Compounding Breakdown: Nominal vs. Real vs. Cash Contributed',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'Nominal Balance',
-                  color: AppColors.positive,
-                  dates: [for (final r in proj) 'Yr ${r.year}'],
-                  values: [for (final r in proj) r.nominalBalance],
-                ),
-                OverlayLineSeries(
-                  label: 'Real (CPI-Adj)',
-                  color: AppColors.accent,
-                  dates: [for (final r in proj) 'Yr ${r.year}'],
-                  values: [for (final r in proj) r.realBalance],
-                ),
-                OverlayLineSeries(
-                  label: 'Cash Contributed',
-                  color: AppColors.warning,
-                  dates: [for (final r in proj) 'Yr ${r.year}'],
-                  values: [for (final r in proj) r.cashContributed],
-                ),
-              ],
-            ),
-          ),
-          AnalyticsTableCard(
-            title: '5-Year Compounding Milestone Schedule',
-            columns: const [
-              DataColumn(label: Text('Year'), numeric: true),
-              DataColumn(label: Text('Cash Contributed'), numeric: true),
-              DataColumn(label: Text('Annual Growth'), numeric: true),
-              DataColumn(label: Text('Total Gain'), numeric: true),
-              DataColumn(label: Text('Nominal'), numeric: true),
-              DataColumn(label: Text('Real (CPI-Adj)'), numeric: true),
-            ],
-            rows: proj
-                .where(
-                  (r) =>
-                      r.year == 0 ||
-                      r.year % 5 == 0 ||
-                      r.year == proj.last.year,
-                )
-                .map(
-                  (r) => DataRow(
-                    cells: [
-                      DataCell(Text('Yr ${r.year}')),
-                      DataCell(Text(_fmtK(r.cashContributed))),
-                      DataCell(
-                        Text(
-                          _fmtK(r.annualGrowth),
-                          style: const TextStyle(color: AppColors.positive),
-                        ),
+          CustomizableDashboardGrid(
+            storageKey: 'retirement_fire_tab1',
+            items: [
+              DashboardItem(
+                id: 'fire_proj_chart',
+                title: 'Compounding Breakdown',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title:
+                      'Compounding Breakdown: Nominal vs. Real vs. Cash Contributed',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Nominal Balance',
+                        color: AppColors.positive,
+                        dates: [for (final r in proj) 'Yr ${r.year}'],
+                        values: [for (final r in proj) r.nominalBalance],
                       ),
-                      DataCell(Text(_fmtK(r.growthGain))),
-                      DataCell(
-                        Text(
-                          _fmtK(r.nominalBalance),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
+                      OverlayLineSeries(
+                        label: 'Real (CPI-Adj)',
+                        color: AppColors.accent,
+                        dates: [for (final r in proj) 'Yr ${r.year}'],
+                        values: [for (final r in proj) r.realBalance],
                       ),
-                      DataCell(
-                        Text(
-                          _fmtK(r.realBalance),
-                          style: const TextStyle(color: AppColors.accent),
-                        ),
+                      OverlayLineSeries(
+                        label: 'Cash Contributed',
+                        color: AppColors.warning,
+                        dates: [for (final r in proj) 'Yr ${r.year}'],
+                        values: [for (final r in proj) r.cashContributed],
                       ),
                     ],
                   ),
-                )
-                .toList(),
+                ),
+              ),
+              DashboardItem(
+                id: 'fire_proj_table',
+                title: '5-Year Milestone Schedule',
+                defaultFullWidth: true,
+                defaultRows: 8,
+                canAutoFit: true,
+                child: AnalyticsTableCard(
+                  title: '5-Year Compounding Milestone Schedule',
+                  columns: const [
+                    DataColumn(label: Text('Year'), numeric: true),
+                    DataColumn(label: Text('Cash Contributed'), numeric: true),
+                    DataColumn(label: Text('Annual Growth'), numeric: true),
+                    DataColumn(label: Text('Total Gain'), numeric: true),
+                    DataColumn(label: Text('Nominal'), numeric: true),
+                    DataColumn(label: Text('Real (CPI-Adj)'), numeric: true),
+                  ],
+                  rows: proj
+                      .where(
+                        (r) =>
+                            r.year == 0 ||
+                            r.year % 5 == 0 ||
+                            r.year == proj.last.year,
+                      )
+                      .map(
+                        (r) => DataRow(
+                          cells: [
+                            DataCell(Text('Yr ${r.year}')),
+                            DataCell(Text(_fmtK(r.cashContributed))),
+                            DataCell(
+                              Text(
+                                _fmtK(r.annualGrowth),
+                                style: const TextStyle(
+                                  color: AppColors.positive,
+                                ),
+                              ),
+                            ),
+                            DataCell(Text(_fmtK(r.growthGain))),
+                            DataCell(
+                              Text(
+                                _fmtK(r.nominalBalance),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              Text(
+                                _fmtK(r.realBalance),
+                                style: const TextStyle(color: AppColors.accent),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ],
           ),
         ] else ...[
           ScorecardGrid(
@@ -449,113 +492,139 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title: '30-Year Stochastic Drawdown Fan (P10 / P50 / Guardrails / Bear Stress)',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'P90 (Upside)',
-                  color: AppColors.positive,
-                  dates: dd.years,
-                  values: dd.p90Path,
-                ),
-                OverlayLineSeries(
-                  label:
-                      'Guardrail P50 (±${_guardrailBandPct.toStringAsFixed(0)}%)',
-                  color: const Color(0xFFA855F7),
-                  dates: dd.years,
-                  values: dd.guardrailPath,
-                ),
-                OverlayLineSeries(
-                  label: 'Base P50 (Fixed)',
-                  color: AppColors.accent,
-                  dates: dd.years,
-                  values: dd.basePath,
-                ),
-                OverlayLineSeries(
-                  label: 'P10 (Downside)',
-                  color: AppColors.warning,
-                  dates: dd.years,
-                  values: dd.p10Path,
-                ),
-                OverlayLineSeries(
-                  label: '2000-Style Bear Stress',
-                  color: AppColors.negative,
-                  dates: dd.years,
-                  values: dd.crashStressPath,
-                ),
-              ],
-            ),
-          ),
-          ChartCard(
-            title: 'Annual Cash-Flow Bridge: Portfolio Drawdown vs. Social Security',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              height: 240,
-              series: [
-                OverlayLineSeries(
-                  label: 'Net Portfolio Withdrawal',
-                  color: AppColors.warning,
-                  dates: dd.years,
-                  values: dd.netDrawdownSeries,
-                ),
-                OverlayLineSeries(
-                  label: 'Social Security / Pension',
-                  color: AppColors.positive,
-                  dates: dd.years,
-                  values: dd.ssBridgeSeries,
-                ),
-              ],
-            ),
-          ),
-          AnalyticsTableCard(
-            title: 'Safe Withdrawal Rate (SWR) Survival Matrix',
-            infoText: 'Probability of portfolio surviving 20, 30, and 40 years across withdrawal rates.',
-            columns: const [
-              DataColumn(label: Text('Initial WR %'), numeric: true),
-              DataColumn(label: Text('20-Year Surv'), numeric: true),
-              DataColumn(label: Text('30-Year Surv'), numeric: true),
-              DataColumn(label: Text('40-Year Surv'), numeric: true),
-            ],
-            rows: dd.swrMatrix.map((r) {
-              Color col(double s) => s >= 90
-                  ? AppColors.positive
-                  : (s >= 75 ? AppColors.warning : AppColors.negative);
-              return DataRow(
-                cells: [
-                  DataCell(
-                    Text(
-                      '${r.swrPct.toStringAsFixed(1)}%',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  DataCell(
-                    Text(
-                      '${r.surv20YrPct.toStringAsFixed(0)}%',
-                      style: TextStyle(color: col(r.surv20YrPct)),
-                    ),
-                  ),
-                  DataCell(
-                    Text(
-                      '${r.surv30YrPct.toStringAsFixed(0)}%',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: col(r.surv30YrPct),
+          CustomizableDashboardGrid(
+            storageKey: 'retirement_fire_tab2',
+            items: [
+              DashboardItem(
+                id: 'fire_dd_fan',
+                title: '30-Year Stochastic Drawdown Fan',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: '30-Year Stochastic Drawdown Fan (P10 / P50 / Guardrails / Bear Stress)',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'P90 (Upside)',
+                        color: AppColors.positive,
+                        dates: dd.years,
+                        values: dd.p90Path,
                       ),
-                    ),
+                      OverlayLineSeries(
+                        label:
+                            'Guardrail P50 (±${_guardrailBandPct.toStringAsFixed(0)}%)',
+                        color: const Color(0xFFA855F7),
+                        dates: dd.years,
+                        values: dd.guardrailPath,
+                      ),
+                      OverlayLineSeries(
+                        label: 'Base P50 (Fixed)',
+                        color: AppColors.accent,
+                        dates: dd.years,
+                        values: dd.basePath,
+                      ),
+                      OverlayLineSeries(
+                        label: 'P10 (Downside)',
+                        color: AppColors.warning,
+                        dates: dd.years,
+                        values: dd.p10Path,
+                      ),
+                      OverlayLineSeries(
+                        label: '2000-Style Bear Stress',
+                        color: AppColors.negative,
+                        dates: dd.years,
+                        values: dd.crashStressPath,
+                      ),
+                    ],
                   ),
-                  DataCell(
-                    Text(
-                      '${r.surv40YrPct.toStringAsFixed(0)}%',
-                      style: TextStyle(color: col(r.surv40YrPct)),
-                    ),
+                ),
+              ),
+              DashboardItem(
+                id: 'fire_dd_bridge',
+                title: 'Cash-Flow Bridge',
+                defaultSpan: 7,
+                defaultRows: 9,
+                preferredAspectRatio: 2.0,
+                child: ChartCard(
+                  title: 'Annual Cash-Flow Bridge: Portfolio Drawdown vs. Social Security',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    height: 240,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Net Portfolio Withdrawal',
+                        color: AppColors.warning,
+                        dates: dd.years,
+                        values: dd.netDrawdownSeries,
+                      ),
+                      OverlayLineSeries(
+                        label: 'Social Security / Pension',
+                        color: AppColors.positive,
+                        dates: dd.years,
+                        values: dd.ssBridgeSeries,
+                      ),
+                    ],
                   ),
-                ],
-              );
-            }).toList(),
+                ),
+              ),
+              DashboardItem(
+                id: 'fire_dd_swr',
+                title: 'SWR Survival Matrix',
+                defaultSpan: 5,
+                defaultRows: 9,
+                canAutoFit: true,
+                child: AnalyticsTableCard(
+                  title: 'Safe Withdrawal Rate (SWR) Survival Matrix',
+                  infoText: 'Probability of portfolio surviving 20, 30, and 40 years across withdrawal rates.',
+                  columns: const [
+                    DataColumn(label: Text('Initial WR %'), numeric: true),
+                    DataColumn(label: Text('20-Year Surv'), numeric: true),
+                    DataColumn(label: Text('30-Year Surv'), numeric: true),
+                    DataColumn(label: Text('40-Year Surv'), numeric: true),
+                  ],
+                  rows: dd.swrMatrix.map((r) {
+                    Color col(double s) => s >= 90
+                        ? AppColors.positive
+                        : (s >= 75 ? AppColors.warning : AppColors.negative);
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            '${r.swrPct.toStringAsFixed(1)}%',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${r.surv20YrPct.toStringAsFixed(0)}%',
+                            style: TextStyle(color: col(r.surv20YrPct)),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${r.surv30YrPct.toStringAsFixed(0)}%',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: col(r.surv30YrPct),
+                            ),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${r.surv40YrPct.toStringAsFixed(0)}%',
+                            style: TextStyle(color: col(r.surv40YrPct)),
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
           ),
         ],
       ],

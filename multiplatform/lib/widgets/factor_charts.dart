@@ -36,7 +36,14 @@ class FactorLoadingsChart extends StatelessWidget {
       ChartType.lollipop,
       if (loadings.length >= 3) ChartType.radar,
     ];
-    final barHeight = math.max(160.0, loadings.length * 42.0 + 36.0);
+    final scope = DashboardCardSizeScope.maybeOf(context);
+    final defaultBarHeight = math.max(160.0, loadings.length * 42.0 + 36.0);
+    final barHeight = scope != null
+        ? math.max(120.0, scope.height - 72.0)
+        : defaultBarHeight;
+    final radarHeight = scope != null
+        ? math.max(160.0, scope.height - 72.0)
+        : 260.0;
 
     return SwitchableChartHost(
       shape: ChartDataShape.comparison,
@@ -48,7 +55,7 @@ class FactorLoadingsChart extends StatelessWidget {
       builder: (_, type) {
         if (type == ChartType.radar && loadings.length >= 3) {
           return InteractiveChartFrame(
-            height: 260,
+            height: radarHeight,
             painterBuilder: (hoverPos) => _FactorRadarPainter(
               labels: [for (final l in loadings) l.symbol],
               series: [
@@ -328,7 +335,9 @@ class RollingLoadingsChart extends StatelessWidget {
         }).toList(),
       ),
       builder: (_, type) => InteractiveChartFrame(
-        height: 260,
+        height: DashboardCardSizeScope.maybeOf(context) != null
+            ? math.max(120.0, DashboardCardSizeScope.maybeOf(context)!.height - 78.0)
+            : 260,
         painterBuilder: (hoverPos) => _RollingLoadingsPainter(
           points,
           factorMeta,
@@ -583,7 +592,9 @@ class ResidualsTimeSeriesChart extends StatelessWidget {
       showSwitcher: showTypeSwitcher,
       headerSpacing: 6,
       builder: (_, type) => InteractiveChartFrame(
-        height: 220,
+        height: DashboardCardSizeScope.maybeOf(context) != null
+            ? math.max(110.0, DashboardCardSizeScope.maybeOf(context)!.height - 72.0)
+            : 220,
         painterBuilder: (hoverPos) => _ResidualsPainter(
           dates,
           residuals,
@@ -784,7 +795,9 @@ class RollingAlphaR2Chart extends StatelessWidget {
         ],
       ),
       builder: (_, type) => InteractiveChartFrame(
-        height: 260,
+        height: DashboardCardSizeScope.maybeOf(context) != null
+            ? math.max(120.0, DashboardCardSizeScope.maybeOf(context)!.height - 78.0)
+            : 260,
         painterBuilder: (hoverPos) =>
             _RollingAlphaR2Painter(points, hoverPos, chartType: type),
         hitTest: (pos, size) {
@@ -1000,8 +1013,9 @@ class ActualVsPredictedChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (actualExcess.length < 3) return const SizedBox(height: 200);
+    final scope = DashboardCardSizeScope.maybeOf(context);
     return InteractiveChartFrame(
-      height: 280,
+      height: scope != null ? math.max(120.0, scope.height - 62.0) : 280,
       painterBuilder: (hoverPos) =>
           _ActualVsPredictedPainter(actualExcess, fitted, hoverPos),
       hitTest: (pos, size) {
@@ -1473,10 +1487,20 @@ class GroupedExposureChart extends StatelessWidget {
       ChartType.dumbbell,
       if (factors.length >= 3) ChartType.radar,
     ];
-    final height = math.max(
+    final scope = DashboardCardSizeScope.maybeOf(context);
+    final defaultHeight = math.max(
       180.0,
       factors.length * (funds.length * 14.0 + 22.0) + 28.0,
     );
+    final height = scope != null
+        ? math.max(130.0, scope.height - 78.0)
+        : defaultHeight;
+    final radarHeight = scope != null
+        ? math.max(160.0, scope.height - 78.0)
+        : 270.0;
+    final dumbbellHeight = scope != null
+        ? math.max(130.0, scope.height - 78.0)
+        : math.max(180.0, factors.length * 38.0 + 32.0);
     return SwitchableChartHost(
       shape: ChartDataShape.comparison,
       allowed: allowed,
@@ -1494,7 +1518,7 @@ class GroupedExposureChart extends StatelessWidget {
       builder: (_, type) {
         if (type == ChartType.radar && factors.length >= 3) {
           return InteractiveChartFrame(
-            height: 270,
+            height: radarHeight,
             painterBuilder: (hoverPos) => _FactorRadarPainter(
               labels: [for (final f in factors) f.symbol],
               series: [
@@ -1531,9 +1555,7 @@ class GroupedExposureChart extends StatelessWidget {
         }
 
         return InteractiveChartFrame(
-          height: type == ChartType.dumbbell
-              ? math.max(180.0, factors.length * 38.0 + 32.0)
-              : height,
+          height: type == ChartType.dumbbell ? dumbbellHeight : height,
           painterBuilder: (_) => _GroupedExposurePainter(
             factors,
             funds,

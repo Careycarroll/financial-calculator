@@ -11,6 +11,7 @@ import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import '../widgets/backtest_charts.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
@@ -566,206 +567,297 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           ),
         ],
       ),
-      if (fundCapm != null && benchCapm != null) ...[
-        _buildReturnStatisticsTable(
-          focusFund,
-          benchFund,
-          res,
-          fundCapm,
-          benchCapm,
-        ),
-        _buildRiskAndReturnTable(
-          focusFund,
-          benchFund,
-          fundCapm,
-          benchCapm,
-          fundTail,
-          benchTail,
-        ),
-      ],
-      ChartCard(
-        title: '${focusFund.ticker} Growth of \$10,000 vs. ${benchFund.ticker}',
-        infoText: 'Compares cumulative wealth of \$10,000 invested in the manager vs. the benchmark. Look for steady outperformance rather than a single lucky spike.',
-        child: MultiSeriesLineChart(
-          storageId: 'mgr_growth',
-          unitSuffix: 'k',
-          series: [
-            OverlayLineSeries(
-              label: focusFund.ticker,
-              color: AppColors.accent,
-              dates: [for (final p in res.series) p.date],
-              values: [for (final p in res.series) p.fundWealth / 1000.0],
-            ),
-            OverlayLineSeries(
-              label: benchFund.ticker,
-              color: AppColors.warning,
-              dates: [for (final p in res.series) p.date],
-              values: [for (final p in res.series) p.benchWealth / 1000.0],
-            ),
-          ],
-        ),
-      ),
-      ChartCard(
-        title:
-            '${focusFund.ticker} Monthly Active Return vs. ${benchFund.ticker}',
-        infoText: 'Month-by-month active excess return (Fund − Benchmark). Clusters of positive or negative bars reveal regime-dependent skill.',
-        child: ResidualsTimeSeriesChart(
-          storageId: 'mgr_active_ret',
-          dates: [for (final p in res.series) p.date],
-          residuals: [for (final p in res.series) p.monthlyExcess],
-        ),
-      ),
-      ChartCard(
-        title:
-            'Underwater Drawdown (%) — ${focusFund.ticker} vs. ${benchFund.ticker}',
-        infoText: 'Percentage decline from prior peak. Shallower troughs and faster recoveries indicate stronger downside protection.',
-        child: MultiSeriesLineChart(
-          storageId: 'mgr_drawdown',
-          unitSuffix: '%',
-          series: [
-            OverlayLineSeries(
-              label: focusFund.ticker,
-              color: AppColors.negative,
-              dates: [for (final p in res.series) p.date],
-              values: [for (final p in res.series) p.fundDrawdown * 100.0],
-            ),
-            OverlayLineSeries(
-              label: benchFund.ticker,
-              color: AppColors.textSecondary,
-              dates: [for (final p in res.series) p.date],
-              values: [for (final p in res.series) p.benchDrawdown * 100.0],
-            ),
-          ],
-        ),
-      ),
-      ChartCard(
-        title:
-            '${focusFund.ticker} Rolling ${_rollingMonths}M Active Excess Return',
-        infoText: 'Rolling annualized active return and tracking error. Consistent positive active return with stable tracking error signals repeatable manager skill.',
-        trailing: Wrap(
-          spacing: 6,
-          children: [24, 36, 48, 60].map((w) {
-            return ChoiceChip(
-              label: Text('${w}M'),
-              selected: _rollingMonths == w,
-              onSelected: (_) => setState(() => _rollingMonths = w),
-            );
-          }).toList(),
-        ),
-        child: MultiSeriesLineChart(
-          storageId: 'mgr_rolling_excess',
-          unitSuffix: '%',
-          series: [
-            OverlayLineSeries(
-              label: 'Rolling Excess Return',
-              color: AppColors.accent,
-              dates: [for (final p in res.rolling) p.date],
-              values: [for (final p in res.rolling) p.excessReturn * 100.0],
-            ),
-            OverlayLineSeries(
-              label: 'Rolling Tracking Error',
-              color: AppColors.warning,
-              dates: [for (final p in res.rolling) p.date],
-              values: [for (final p in res.rolling) p.trackingError * 100.0],
-            ),
-          ],
-        ),
-      ),
-      ChartCard(
-        title: 'Annual Returns — ${focusFund.ticker} vs. ${benchFund.ticker}',
-        child: AnnualComparisonBarChart(
-          storageId: 'mgr_annual',
-          portfolioLabel: focusFund.ticker,
-          benchmarkLabel: benchFund.ticker,
-          rows: [
-            for (final r in res.annual)
-              BacktestAnnualRow(
-                year: r.year,
-                portfolioReturn: r.fundReturn,
-                benchmarkReturn: r.benchReturn,
+      CustomizableDashboardGrid(
+        storageKey: 'manager_performance_perf',
+        items: [
+          if (fundCapm != null && benchCapm != null) ...[
+            DashboardItem(
+              id: 'mgr_return_stats',
+              title: 'Performance Summary',
+              defaultSpan: 6,
+              defaultRows: 10,
+              canAutoFit: true,
+              child: _buildReturnStatisticsTable(
+                focusFund,
+                benchFund,
+                res,
+                fundCapm,
+                benchCapm,
               ),
+            ),
+            DashboardItem(
+              id: 'mgr_risk_return',
+              title: 'Risk & Return Metrics',
+              defaultSpan: 6,
+              defaultRows: 10,
+              canAutoFit: true,
+              child: _buildRiskAndReturnTable(
+                focusFund,
+                benchFund,
+                fundCapm,
+                benchCapm,
+                fundTail,
+                benchTail,
+              ),
+            ),
           ],
-        ),
-      ),
-      AnalyticsTableCard(
-        title: 'Trailing Performance vs. ${benchFund.ticker}',
-        columns: const [
-          DataColumn(label: Text('Period')),
-          DataColumn(label: Text('Fund CAGR'), numeric: true),
-          DataColumn(label: Text('Bench CAGR'), numeric: true),
-          DataColumn(label: Text('Excess'), numeric: true),
-          DataColumn(label: Text('Track Err'), numeric: true),
-          DataColumn(label: Text('Info Ratio'), numeric: true),
+          DashboardItem(
+            id: 'mgr_growth_card',
+            title: 'Growth of \$10,000',
+            defaultFullWidth: true,
+            defaultRows: 10,
+            preferredAspectRatio: 2.5,
+            child: ChartCard(
+              title:
+                  '${focusFund.ticker} Growth of \$10,000 vs. ${benchFund.ticker}',
+              infoText: 'Compares cumulative wealth of \$10,000 invested in the manager vs. the benchmark. Look for steady outperformance rather than a single lucky spike.',
+              child: MultiSeriesLineChart(
+                storageId: 'mgr_growth',
+                unitSuffix: 'k',
+                series: [
+                  OverlayLineSeries(
+                    label: focusFund.ticker,
+                    color: AppColors.accent,
+                    dates: [for (final p in res.series) p.date],
+                    values: [for (final p in res.series) p.fundWealth / 1000.0],
+                  ),
+                  OverlayLineSeries(
+                    label: benchFund.ticker,
+                    color: AppColors.warning,
+                    dates: [for (final p in res.series) p.date],
+                    values: [
+                      for (final p in res.series) p.benchWealth / 1000.0,
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          DashboardItem(
+            id: 'mgr_active_ret_card',
+            title: 'Monthly Active Return',
+            defaultSpan: 6,
+            defaultRows: 9,
+            preferredAspectRatio: 2.0,
+            child: ChartCard(
+              title:
+                  '${focusFund.ticker} Monthly Active Return vs. ${benchFund.ticker}',
+              infoText: 'Month-by-month active excess return (Fund − Benchmark). Clusters of positive or negative bars reveal regime-dependent skill.',
+              child: ResidualsTimeSeriesChart(
+                storageId: 'mgr_active_ret',
+                dates: [for (final p in res.series) p.date],
+                residuals: [for (final p in res.series) p.monthlyExcess],
+              ),
+            ),
+          ),
+          DashboardItem(
+            id: 'mgr_drawdown_card',
+            title: 'Underwater Drawdown (%)',
+            defaultSpan: 6,
+            defaultRows: 9,
+            preferredAspectRatio: 2.0,
+            child: ChartCard(
+              title:
+                  'Underwater Drawdown (%) — ${focusFund.ticker} vs. ${benchFund.ticker}',
+              infoText: 'Percentage decline from prior peak. Shallower troughs and faster recoveries indicate stronger downside protection.',
+              child: MultiSeriesLineChart(
+                storageId: 'mgr_drawdown',
+                unitSuffix: '%',
+                series: [
+                  OverlayLineSeries(
+                    label: focusFund.ticker,
+                    color: AppColors.negative,
+                    dates: [for (final p in res.series) p.date],
+                    values: [
+                      for (final p in res.series) p.fundDrawdown * 100.0,
+                    ],
+                  ),
+                  OverlayLineSeries(
+                    label: benchFund.ticker,
+                    color: AppColors.textSecondary,
+                    dates: [for (final p in res.series) p.date],
+                    values: [
+                      for (final p in res.series) p.benchDrawdown * 100.0,
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          DashboardItem(
+            id: 'mgr_rolling_card',
+            title: 'Rolling ${_rollingMonths}M Active Excess',
+            defaultFullWidth: true,
+            defaultRows: 10,
+            preferredAspectRatio: 2.5,
+            child: ChartCard(
+              title:
+                  '${focusFund.ticker} Rolling ${_rollingMonths}M Active Excess Return',
+              infoText: 'Rolling annualized active return and tracking error. Consistent positive active return with stable tracking error signals repeatable manager skill.',
+              trailing: Wrap(
+                spacing: 6,
+                children: [24, 36, 48, 60].map((w) {
+                  return ChoiceChip(
+                    label: Text('${w}M'),
+                    selected: _rollingMonths == w,
+                    onSelected: (_) => setState(() => _rollingMonths = w),
+                  );
+                }).toList(),
+              ),
+              child: MultiSeriesLineChart(
+                storageId: 'mgr_rolling_excess',
+                unitSuffix: '%',
+                series: [
+                  OverlayLineSeries(
+                    label: 'Rolling Excess Return',
+                    color: AppColors.accent,
+                    dates: [for (final p in res.rolling) p.date],
+                    values: [
+                      for (final p in res.rolling) p.excessReturn * 100.0,
+                    ],
+                  ),
+                  OverlayLineSeries(
+                    label: 'Rolling Tracking Error',
+                    color: AppColors.warning,
+                    dates: [for (final p in res.rolling) p.date],
+                    values: [
+                      for (final p in res.rolling) p.trackingError * 100.0,
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          DashboardItem(
+            id: 'mgr_annual_chart',
+            title: 'Annual Returns Chart',
+            defaultFullWidth: true,
+            defaultRows: 10,
+            preferredAspectRatio: 2.5,
+            child: ChartCard(
+              title:
+                  'Annual Returns — ${focusFund.ticker} vs. ${benchFund.ticker}',
+              child: AnnualComparisonBarChart(
+                storageId: 'mgr_annual',
+                portfolioLabel: focusFund.ticker,
+                benchmarkLabel: benchFund.ticker,
+                rows: [
+                  for (final r in res.annual)
+                    BacktestAnnualRow(
+                      year: r.year,
+                      portfolioReturn: r.fundReturn,
+                      benchmarkReturn: r.benchReturn,
+                    ),
+                ],
+              ),
+            ),
+          ),
+          DashboardItem(
+            id: 'mgr_trailing_table',
+            title: 'Trailing Performance',
+            defaultSpan: 6,
+            defaultRows: 7,
+            canAutoFit: true,
+            child: AnalyticsTableCard(
+              title: 'Trailing Performance vs. ${benchFund.ticker}',
+              columns: const [
+                DataColumn(label: Text('Period')),
+                DataColumn(label: Text('Fund CAGR'), numeric: true),
+                DataColumn(label: Text('Bench CAGR'), numeric: true),
+                DataColumn(label: Text('Excess'), numeric: true),
+                DataColumn(label: Text('Track Err'), numeric: true),
+                DataColumn(label: Text('Info Ratio'), numeric: true),
+              ],
+              rows: res.trailing.map((r) {
+                return DataRow(
+                  cells: [
+                    DataCell(
+                      Text(
+                        r.label,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    DataCell(
+                      Text(
+                        '${(r.fundReturn * 100).toStringAsFixed(2)}%',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: benchmarkCompareColor(
+                            r.fundReturn,
+                            r.benchReturn,
+                          ),
+                        ),
+                      ),
+                    ),
+                    DataCell(
+                      Text('${(r.benchReturn * 100).toStringAsFixed(2)}%'),
+                    ),
+                    DataCell(
+                      Text(
+                        '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(2)}%',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: r.excessReturn >= 0
+                              ? AppColors.positive
+                              : AppColors.negative,
+                        ),
+                      ),
+                    ),
+                    DataCell(
+                      Text('${(r.trackingError * 100).toStringAsFixed(2)}%'),
+                    ),
+                    DataCell(Text(r.informationRatio.toStringAsFixed(2))),
+                  ],
+                );
+              }).toList(),
+            ),
+          ),
+          DashboardItem(
+            id: 'mgr_annual_table',
+            title: 'Annual Returns Table',
+            defaultSpan: 6,
+            defaultRows: 7,
+            canAutoFit: true,
+            child: AnalyticsTableCard(
+              title: 'Annual Returns vs. ${benchFund.ticker}',
+              columns: [
+                const DataColumn(label: Text('Year')),
+                DataColumn(label: Text(focusFund.ticker), numeric: true),
+                DataColumn(label: Text(benchFund.ticker), numeric: true),
+                const DataColumn(label: Text('Active Excess'), numeric: true),
+              ],
+              rows: res.annual.reversed.map((a) {
+                return DataRow(
+                  cells: [
+                    DataCell(
+                      Text(
+                        a.year,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    DataCell(
+                      Text('${(a.fundReturn * 100).toStringAsFixed(2)}%'),
+                    ),
+                    DataCell(
+                      Text('${(a.benchReturn * 100).toStringAsFixed(2)}%'),
+                    ),
+                    DataCell(
+                      Text(
+                        '${a.excessReturn >= 0 ? '+' : ''}${(a.excessReturn * 100).toStringAsFixed(2)}%',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: a.excessReturn >= 0
+                              ? AppColors.positive
+                              : AppColors.negative,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }).toList(),
+            ),
+          ),
         ],
-        rows: res.trailing.map((r) {
-          return DataRow(
-            cells: [
-              DataCell(
-                Text(
-                  r.label,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-              DataCell(
-                Text(
-                  '${(r.fundReturn * 100).toStringAsFixed(2)}%',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: benchmarkCompareColor(r.fundReturn, r.benchReturn),
-                  ),
-                ),
-              ),
-              DataCell(Text('${(r.benchReturn * 100).toStringAsFixed(2)}%')),
-              DataCell(
-                Text(
-                  '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(2)}%',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: r.excessReturn >= 0
-                        ? AppColors.positive
-                        : AppColors.negative,
-                  ),
-                ),
-              ),
-              DataCell(Text('${(r.trackingError * 100).toStringAsFixed(2)}%')),
-              DataCell(Text(r.informationRatio.toStringAsFixed(2))),
-            ],
-          );
-        }).toList(),
-      ),
-      AnalyticsTableCard(
-        title: 'Annual Returns vs. ${benchFund.ticker}',
-        columns: [
-          const DataColumn(label: Text('Year')),
-          DataColumn(label: Text(focusFund.ticker), numeric: true),
-          DataColumn(label: Text(benchFund.ticker), numeric: true),
-          const DataColumn(label: Text('Active Excess'), numeric: true),
-        ],
-        rows: res.annual.reversed.map((a) {
-          return DataRow(
-            cells: [
-              DataCell(
-                Text(
-                  a.year,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-              DataCell(Text('${(a.fundReturn * 100).toStringAsFixed(2)}%')),
-              DataCell(Text('${(a.benchReturn * 100).toStringAsFixed(2)}%')),
-              DataCell(
-                Text(
-                  '${a.excessReturn >= 0 ? '+' : ''}${(a.excessReturn * 100).toStringAsFixed(2)}%',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: a.excessReturn >= 0
-                        ? AppColors.positive
-                        : AppColors.negative,
-                  ),
-                ),
-              ),
-            ],
-          );
-        }).toList(),
       ),
     ];
   }
@@ -1068,57 +1160,77 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           ),
         ],
       ),
-      AnalyticsTableCard(
-        title: 'Optimal Replicating Portfolio Weights',
-        infoText: 'Best-fit factor ETF blend that replicates the manager\'s historical returns. Compare the manager\'s fee and alpha against this low-cost factor clone.',
-        columns: const [
-          DataColumn(label: Text('Candidate Ticker')),
-          DataColumn(label: Text('Optimal Weight'), numeric: true),
-        ],
-        rows: [
-          for (int i = 0; i < candidateNames.length; i++)
-            DataRow(
-              cells: [
-                DataCell(
-                  Text(
-                    candidateNames[i],
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+      CustomizableDashboardGrid(
+        storageKey: 'manager_performance_match',
+        items: [
+          DashboardItem(
+            id: 'match_weights',
+            title: 'Optimal Replicating Portfolio Weights',
+            defaultSpan: 6,
+            defaultRows: 7,
+            canAutoFit: true,
+            child: AnalyticsTableCard(
+              title: 'Optimal Replicating Portfolio Weights',
+              infoText: 'Best-fit factor ETF blend that replicates the manager\'s historical returns. Compare the manager\'s fee and alpha against this low-cost factor clone.',
+              columns: const [
+                DataColumn(label: Text('Candidate Ticker')),
+                DataColumn(label: Text('Optimal Weight'), numeric: true),
+              ],
+              rows: [
+                for (int i = 0; i < candidateNames.length; i++)
+                  DataRow(
+                    cells: [
+                      DataCell(
+                        Text(
+                          candidateNames[i],
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      DataCell(
+                        Text('${(matchRes.weights[i] * 100).toStringAsFixed(1)}%'),
+                      ),
+                    ],
                   ),
-                ),
-                DataCell(
-                  Text('${(matchRes.weights[i] * 100).toStringAsFixed(1)}%'),
-                ),
               ],
             ),
-        ],
-      ),
-      AnalyticsTableCard(
-        title: 'Target vs. Matched Factor Exposures',
-        columns: const [
-          DataColumn(label: Text('Factor')),
-          DataColumn(label: Text('Target β'), numeric: true),
-          DataColumn(label: Text('Matched β'), numeric: true),
-          DataColumn(label: Text('Tracking Gap'), numeric: true),
-        ],
-        rows: [
-          for (int k = 0; k < 3; k++)
-            DataRow(
-              cells: [
-                DataCell(
-                  Text(
-                    labels[k],
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          DashboardItem(
+            id: 'match_betas',
+            title: 'Target vs. Matched Factor Exposures',
+            defaultSpan: 6,
+            defaultRows: 7,
+            canAutoFit: true,
+            child: AnalyticsTableCard(
+              title: 'Target vs. Matched Factor Exposures',
+              columns: const [
+                DataColumn(label: Text('Factor')),
+                DataColumn(label: Text('Target β'), numeric: true),
+                DataColumn(label: Text('Matched β'), numeric: true),
+                DataColumn(label: Text('Tracking Gap'), numeric: true),
+              ],
+              rows: [
+                for (int k = 0; k < 3; k++)
+                  DataRow(
+                    cells: [
+                      DataCell(
+                        Text(
+                          labels[k],
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      DataCell(Text(targets[k].toStringAsFixed(3))),
+                      DataCell(Text(matchRes.matchedBetas[k].toStringAsFixed(3))),
+                      DataCell(
+                        Text(
+                          (matchRes.matchedBetas[k] - targets[k])
+                              .toStringAsFixed(3),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                DataCell(Text(targets[k].toStringAsFixed(3))),
-                DataCell(Text(matchRes.matchedBetas[k].toStringAsFixed(3))),
-                DataCell(
-                  Text(
-                    (matchRes.matchedBetas[k] - targets[k]).toStringAsFixed(3),
-                  ),
-                ),
               ],
             ),
+          ),
         ],
       ),
     ];

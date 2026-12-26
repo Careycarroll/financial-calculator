@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/tvm_loan_engine.dart';
 import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
@@ -170,20 +171,32 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title: 'Present Value Balance Drawdown Curve',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'Remaining PV',
-                  color: AppColors.accent,
-                  dates: tvm.periods,
-                  values: tvm.balanceCurve,
+          CustomizableDashboardGrid(
+            storageKey: 'tvm_loan_tab0',
+            items: [
+              DashboardItem(
+                id: 'tvm_pv_chart',
+                title: 'PV Balance Drawdown Curve',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'Present Value Balance Drawdown Curve',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Remaining PV',
+                        color: AppColors.accent,
+                        dates: tvm.periods,
+                        values: tvm.balanceCurve,
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ] else if (_tab == 1) ...[
           ScorecardGrid(
@@ -213,20 +226,32 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title: 'NPV Sensitivity Profile (Discount Rate 0% → 24%)',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'NPV (\$)',
-                  color: AppColors.positive,
-                  dates: npvRes.rates,
-                  values: npvRes.npvProfile,
+          CustomizableDashboardGrid(
+            storageKey: 'tvm_loan_tab1',
+            items: [
+              DashboardItem(
+                id: 'npv_profile_chart',
+                title: 'NPV Sensitivity Profile',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'NPV Sensitivity Profile (Discount Rate 0% → 24%)',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'NPV (\$)',
+                        color: AppColors.positive,
+                        dates: npvRes.rates,
+                        values: npvRes.npvProfile,
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ] else ...[
           ScorecardGrid(
@@ -265,48 +290,73 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title: 'Principal Balance Paydown: Standard vs. Accelerated',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'Standard Balance',
-                  color: AppColors.warning,
-                  dates: loan.years,
-                  values: loan.standardBalanceCurve,
-                ),
-                OverlayLineSeries(
-                  label: 'Accelerated Balance',
-                  color: AppColors.positive,
-                  dates: loan.years,
-                  values: loan.acceleratedBalanceCurve,
-                ),
-              ],
-            ),
-          ),
-          AnalyticsTableCard(
-            title: 'Annual Amortization Schedule (Accelerated)',
-            columns: const [
-              DataColumn(label: Text('Year'), numeric: true),
-              DataColumn(label: Text('Principal Paid'), numeric: true),
-              DataColumn(label: Text('Interest Paid'), numeric: true),
-              DataColumn(label: Text('Ending Balance'), numeric: true),
-            ],
-            rows: loan.schedule
-                .take(15)
-                .map(
-                  (r) => DataRow(
-                    cells: [
-                      DataCell(Text('${r.year}')),
-                      DataCell(Text('\$${r.principalPaid.toStringAsFixed(0)}')),
-                      DataCell(Text('\$${r.interestPaid.toStringAsFixed(0)}')),
-                      DataCell(Text('\$${r.endingBalance.toStringAsFixed(0)}')),
+          CustomizableDashboardGrid(
+            storageKey: 'tvm_loan_tab2',
+            items: [
+              DashboardItem(
+                id: 'loan_balance_chart',
+                title: 'Principal Balance Paydown',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: 'Principal Balance Paydown: Standard vs. Accelerated',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Standard Balance',
+                        color: AppColors.warning,
+                        dates: loan.years,
+                        values: loan.standardBalanceCurve,
+                      ),
+                      OverlayLineSeries(
+                        label: 'Accelerated Balance',
+                        color: AppColors.positive,
+                        dates: loan.years,
+                        values: loan.acceleratedBalanceCurve,
+                      ),
                     ],
                   ),
-                )
-                .toList(),
+                ),
+              ),
+              DashboardItem(
+                id: 'loan_amort_table',
+                title: 'Annual Amortization Schedule',
+                defaultFullWidth: true,
+                defaultRows: 8,
+                canAutoFit: true,
+                child: AnalyticsTableCard(
+                  title: 'Annual Amortization Schedule (Accelerated)',
+                  columns: const [
+                    DataColumn(label: Text('Year'), numeric: true),
+                    DataColumn(label: Text('Principal Paid'), numeric: true),
+                    DataColumn(label: Text('Interest Paid'), numeric: true),
+                    DataColumn(label: Text('Ending Balance'), numeric: true),
+                  ],
+                  rows: loan.schedule
+                      .take(15)
+                      .map(
+                        (r) => DataRow(
+                          cells: [
+                            DataCell(Text('${r.year}')),
+                            DataCell(
+                              Text('\$${r.principalPaid.toStringAsFixed(0)}'),
+                            ),
+                            DataCell(
+                              Text('\$${r.interestPaid.toStringAsFixed(0)}'),
+                            ),
+                            DataCell(
+                              Text('\$${r.endingBalance.toStringAsFixed(0)}'),
+                            ),
+                          ],
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ],
           ),
         ],
       ],

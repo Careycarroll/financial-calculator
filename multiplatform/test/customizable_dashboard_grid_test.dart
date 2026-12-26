@@ -1,7 +1,19 @@
 import 'dart:convert';
 
+import 'package:financial_calculator/engine/factor_engine.dart';
+import 'package:financial_calculator/engine/optimization_engine.dart';
+import 'package:financial_calculator/engine/portfolio_backtest_engine.dart';
+import 'package:financial_calculator/screens/econ_cost_screen.dart';
+import 'package:financial_calculator/screens/fixed_income_screen.dart';
+import 'package:financial_calculator/screens/options_stress_screen.dart';
+import 'package:financial_calculator/screens/retirement_fire_screen.dart';
+import 'package:financial_calculator/screens/tvm_loan_screen.dart';
+import 'package:financial_calculator/screens/valuation_screen.dart';
 import 'package:financial_calculator/services/display_settings.dart';
+import 'package:financial_calculator/widgets/backtest_charts.dart';
 import 'package:financial_calculator/widgets/customizable_dashboard_grid.dart';
+import 'package:financial_calculator/widgets/factor_charts.dart';
+import 'package:financial_calculator/widgets/pca_charts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -505,5 +517,203 @@ void main() {
       expect(find.text('Customize Grid'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('DashboardCardSizeScope chart resizing (#218)', () {
+    testWidgets('chart widgets scale with compact and tall scope heights',
+        (tester) async {
+      _setTestViewport(tester, width: 1200, height: 1000);
+      const loadings = [
+        FactorLoadingResult(
+          key: 'mkt',
+          symbol: 'MKT',
+          name: 'Market',
+          colorHex: '#38BDF8',
+          beta: 1.0,
+          stdError: 0.04,
+          tStat: 25.0,
+          pVal: 0.0001,
+          stars: '***',
+        ),
+        FactorLoadingResult(
+          key: 'smb',
+          symbol: 'SMB',
+          name: 'Size',
+          colorHex: '#34D399',
+          beta: 0.25,
+          stdError: 0.05,
+          tStat: 5.0,
+          pVal: 0.0001,
+          stars: '***',
+        ),
+        FactorLoadingResult(
+          key: 'hml',
+          symbol: 'HML',
+          name: 'Value',
+          colorHex: '#FBBF24',
+          beta: -0.15,
+          stdError: 0.05,
+          tStat: -3.0,
+          pVal: 0.003,
+          stars: '**',
+        ),
+      ];
+      const rolling = [
+        RollingRegressionPoint(
+          date: '2022-01',
+          alphaAnnualized: 0.02,
+          rSquared: 0.85,
+          loadings: {'mkt': 1.0, 'smb': 0.2, 'hml': -0.1},
+        ),
+        RollingRegressionPoint(
+          date: '2023-01',
+          alphaAnnualized: -0.01,
+          rSquared: 0.78,
+          loadings: {'mkt': 0.95, 'smb': 0.3, 'hml': -0.2},
+        ),
+      ];
+      const frontier = [
+        PortfolioOptPoint(
+          label: 'GMV',
+          weights: [0.3, 0.7],
+          expectedReturn: 0.06,
+          volatility: 0.09,
+          sharpeRatio: 0.44,
+          riskContributionsPct: [40, 60],
+          diversificationRatio: 1.2,
+          effectiveBets: 1.8,
+        ),
+        PortfolioOptPoint(
+          label: 'Max',
+          weights: [0.9, 0.1],
+          expectedReturn: 0.11,
+          volatility: 0.17,
+          sharpeRatio: 0.53,
+          riskContributionsPct: [92, 8],
+          diversificationRatio: 1.05,
+          effectiveBets: 1.1,
+        ),
+      ];
+
+      final charts = <String, Widget>{
+        'ReturnHistogramChart': const ReturnHistogramChart(
+          bins: [
+            HistogramBin(label: '-3%', count: 4, midpointPct: -3.0),
+            HistogramBin(label: '0%', count: 12, midpointPct: 0.0),
+            HistogramBin(label: '+3%', count: 8, midpointPct: 3.0),
+          ],
+        ),
+        'FrontierTransitionChart': const FrontierTransitionChart(
+          tickers: ['VTI', 'BND'],
+          frontier: frontier,
+        ),
+        'FactorLoadingsChart': const FactorLoadingsChart(loadings: loadings),
+        'RollingLoadingsChart': const RollingLoadingsChart(
+          points: rolling,
+          factorMeta: loadings,
+        ),
+        'ResidualsTimeSeriesChart': const ResidualsTimeSeriesChart(
+          dates: ['2022-01', '2022-02', '2022-03'],
+          residuals: [0.01, -0.02, 0.015],
+        ),
+        'RollingAlphaR2Chart': const RollingAlphaR2Chart(points: rolling),
+        'ActualVsPredictedChart': const ActualVsPredictedChart(
+          actualExcess: [0.01, -0.02, 0.03, 0.005],
+          fitted: [0.008, -0.015, 0.025, 0.01],
+        ),
+        'GroupedExposureChart': const GroupedExposureChart(
+          factors: [
+            (key: 'mkt', symbol: 'MKT'),
+            (key: 'smb', symbol: 'SMB'),
+            (key: 'hml', symbol: 'HML'),
+          ],
+          funds: [
+            GroupedExposureFund(
+              ticker: 'VTI',
+              color: Colors.lightBlueAccent,
+              betasByFactorKey: {'mkt': 1.0, 'smb': 0.0, 'hml': 0.0},
+            ),
+            GroupedExposureFund(
+              ticker: 'AVUV',
+              color: Colors.amberAccent,
+              betasByFactorKey: {'mkt': 1.1, 'smb': 0.8, 'hml': 0.6},
+            ),
+          ],
+        ),
+        'ScreePlotChart': const ScreePlotChart(
+          varianceRatios: [0.7, 0.2, 0.1],
+          cumulativeRatios: [0.7, 0.9, 1.0],
+        ),
+      };
+
+      for (final h in [220.0, 480.0]) {
+        for (final entry in charts.entries) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 640,
+                    height: h,
+                    child: DashboardCardSizeScope(
+                      width: 640,
+                      height: h,
+                      child: SingleChildScrollView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: entry.value,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: '${entry.key} threw at scope height $h',
+          );
+          final frameSize = tester.getSize(find.byWidget(entry.value));
+          expect(
+            frameSize.height,
+            lessThanOrEqualTo(h + 12.0),
+            reason: '${entry.key} exceeded scope height $h',
+          );
+        }
+      }
+    });
+
+    final rolloutScreens = <String, Widget Function()>{
+      'FixedIncomeScreen': () => const FixedIncomeScreen(),
+      'ValuationScreen': () => const ValuationScreen(),
+      'OptionsStressScreen': () => const OptionsStressScreen(),
+      'TvmLoanScreen': () => const TvmLoanScreen(),
+      'EconCostScreen': () => const EconCostScreen(),
+      'RetirementFireScreen': () => const RetirementFireScreen(),
+    };
+
+    for (final entry in rolloutScreens.entries) {
+      testWidgets(
+        '${entry.key} renders CustomizableDashboardGrid at 1.35x text scale',
+        (tester) async {
+          _setTestViewport(tester, width: 1280, height: 900);
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(1280, 900),
+                  textScaler: TextScaler.linear(1.35),
+                ),
+                child: Scaffold(body: entry.value()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byType(CustomizableDashboardGrid), findsWidgets);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
   });
 }

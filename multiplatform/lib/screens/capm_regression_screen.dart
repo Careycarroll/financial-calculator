@@ -6,6 +6,7 @@ import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/sml_chart.dart';
@@ -285,20 +286,39 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
       sidebar: _buildSidebar(allFunds, benchFund),
       sections: [
         if (focusAnalysis != null) _buildScorecards(focusAnalysis),
-        ChartCard(
-          title: 'Security Market Line: Risk (β) vs. Annualized Return',
-          infoText: 'Plots each fund\'s realized return against its Market Beta (β). Funds sitting above the dashed Security Market Line delivered positive CAPM alpha per unit of systematic risk.',
-          subtitle:
-              'Funds above the dashed SML generated positive CAPM alpha vs. ${benchFund.ticker}',
-          child: SmlScatterChart(
-            analyses: analyses,
-            benchmarkTicker: benchFund.ticker,
-            benchmarkCagr: benchAnalysis?.risk.cagr ?? 0.10,
-            annualRf: rf,
-            focusTicker: _ws.focusTicker,
-          ),
+        CustomizableDashboardGrid(
+          storageKey: 'capm_regression_main',
+          items: [
+            DashboardItem(
+              id: 'capm_sml_chart',
+              title: 'Security Market Line',
+              defaultFullWidth: true,
+              defaultRows: 11,
+              preferredAspectRatio: 2.1,
+              child: ChartCard(
+                title: 'Security Market Line: Risk (β) vs. Annualized Return',
+                infoText: 'Plots each fund\'s realized return against its Market Beta (β). Funds sitting above the dashed Security Market Line delivered positive CAPM alpha per unit of systematic risk.',
+                subtitle:
+                    'Funds above the dashed SML generated positive CAPM alpha vs. ${benchFund.ticker}',
+                child: SmlScatterChart(
+                  analyses: analyses,
+                  benchmarkTicker: benchFund.ticker,
+                  benchmarkCagr: benchAnalysis?.risk.cagr ?? 0.10,
+                  annualRf: rf,
+                  focusTicker: _ws.focusTicker,
+                ),
+              ),
+            ),
+            DashboardItem(
+              id: 'capm_scorecard_table',
+              title: 'CAPM Scorecard Table',
+              defaultFullWidth: true,
+              defaultRows: 7,
+              canAutoFit: true,
+              child: _buildScorecardTable(analyses, benchFund.ticker),
+            ),
+          ],
         ),
-        _buildScorecardTable(analyses, benchFund.ticker),
       ],
     );
   }

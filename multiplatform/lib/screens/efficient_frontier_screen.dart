@@ -7,6 +7,7 @@ import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import '../widgets/backtest_charts.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
@@ -368,129 +369,179 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
           )
         else if (res != null && selectedOpt != null) ...[
           _buildScorecards(selectedOpt, res.equalWeight),
-          // Tangency & Minimum Variance Allocation Donuts
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final tangencyCard = ChartCard(
+          CustomizableDashboardGrid(
+            storageKey: 'efficient_frontier_main',
+            items: [
+              DashboardItem(
+                id: 'ef_tangency_donut',
                 title: 'Tangency Portfolio (Max Sharpe)',
-                infoText: 'Optimal weight mix achieving the highest excess return per unit of volatility (Sharpe Ratio) given your constraints.',
-                subtitle:
-                    'Return: ${(res!.tangency.expectedReturn * 100).toStringAsFixed(2)}% · Vol: ${(res.tangency.volatility * 100).toStringAsFixed(2)}% · Sharpe: ${res.tangency.sharpeRatio.toStringAsFixed(2)}',
-                child: AllocationDonutChart(
-                  slices: [
-                    for (int i = 0; i < res.stats.tickers.length; i++)
-                      if (res.tangency.weights[i] >= 0.005)
-                        DonutSlice(
-                          label: res.stats.tickers[i],
-                          valuePct: res.tangency.weights[i] * 100.0,
-                          color: paletteColor(i),
-                        ),
-                  ],
-                ),
-              );
-              final gmvCard = ChartCard(
-                title: 'Minimum Variance Portfolio (GMV)',
-                infoText: 'Lowest-volatility portfolio achievable from your asset pool regardless of expected returns. Useful as a defensive anchor.',
-                subtitle:
-                    'Return: ${(res.gmv.expectedReturn * 100).toStringAsFixed(2)}% · Vol: ${(res.gmv.volatility * 100).toStringAsFixed(2)}% · Sharpe: ${res.gmv.sharpeRatio.toStringAsFixed(2)}',
-                child: AllocationDonutChart(
-                  slices: [
-                    for (int i = 0; i < res.stats.tickers.length; i++)
-                      if (res.gmv.weights[i] >= 0.005)
-                        DonutSlice(
-                          label: res.stats.tickers[i],
-                          valuePct: res.gmv.weights[i] * 100.0,
-                          color: paletteColor(i),
-                        ),
-                  ],
-                ),
-              );
-              if (constraints.maxWidth >= 820) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: tangencyCard),
-                    const SizedBox(width: 14),
-                    Expanded(child: gmvCard),
-                  ],
-                );
-              }
-              return Column(
-                children: [tangencyCard, const SizedBox(height: 14), gmvCard],
-              );
-            },
-          ),
-          ChartCard(
-            title:
-                '${_robustOptimization ? 'Robust ' : ''}${_excessReturnFrontier ? 'Excess Return ' : 'Mean-Variance '}Efficient Frontier (${res.stats.sampleMonths}M)',
-            infoText: 'Each point on the curve represents the lowest possible volatility for a given return target. Assets lying well below the curve are dominated by diversified combinations.',
-            subtitle:
-                'Hover over any point to inspect ${_excessReturnFrontier ? 'Excess Return' : 'Expected Return'} & Volatility',
-            child: EfficientFrontierChart(
-              frontierCurve: [
-                for (final pt in res.frontier)
-                  FrontierPoint(
-                    label: '',
-                    risk: pt.volatility * 100.0,
-                    ret: pt.expectedReturn * 100.0,
+                defaultSpan: 6,
+                defaultRows: 9,
+                preferredAspectRatio: 1.4,
+                child: ChartCard(
+                  title: 'Tangency Portfolio (Max Sharpe)',
+                  infoText: 'Optimal weight mix achieving the highest excess return per unit of volatility (Sharpe Ratio) given your constraints.',
+                  subtitle:
+                      'Return: ${(res.tangency.expectedReturn * 100).toStringAsFixed(2)}% · Vol: ${(res.tangency.volatility * 100).toStringAsFixed(2)}% · Sharpe: ${res.tangency.sharpeRatio.toStringAsFixed(2)}',
+                  child: AllocationDonutChart(
+                    slices: [
+                      for (int i = 0; i < res.stats.tickers.length; i++)
+                        if (res.tangency.weights[i] >= 0.005)
+                          DonutSlice(
+                            label: res.stats.tickers[i],
+                            valuePct: res.tangency.weights[i] * 100.0,
+                            color: paletteColor(i),
+                          ),
+                    ],
                   ),
-              ],
-              assets: [
-                for (int i = 0; i < res.stats.tickers.length; i++)
-                  FrontierPoint(
-                    label: res.stats.tickers[i],
-                    risk: res.stats.volatilities[i] * 100.0,
-                    ret: res.stats.expectedReturns[i] * 100.0,
-                  ),
-                FrontierPoint(
-                  label: 'Equal (1/N)',
-                  risk: res.equalWeight.volatility * 100.0,
-                  ret: res.equalWeight.expectedReturn * 100.0,
                 ),
-                FrontierPoint(
-                  label: 'GMV',
-                  risk: res.gmv.volatility * 100.0,
-                  ret: res.gmv.expectedReturn * 100.0,
-                  isPortfolio: _goal == _OptGoal.gmv,
-                ),
-                FrontierPoint(
-                  label: 'Max Sharpe',
-                  risk: res.tangency.volatility * 100.0,
-                  ret: res.tangency.expectedReturn * 100.0,
-                  isPortfolio: _goal == _OptGoal.tangency,
-                ),
-                if (_goal == _OptGoal.riskParity)
-                  FrontierPoint(
-                    label: 'Risk Parity',
-                    risk: res.riskParity.volatility * 100.0,
-                    ret: res.riskParity.expectedReturn * 100.0,
-                    isPortfolio: true,
-                  ),
-              ],
-            ),
-          ),
-          ChartCard(
-            title: 'Transition Map — Asset Weights Along the Frontier',
-            infoText: 'Shows how optimal asset weights shift as you move from Minimum Variance (left) to Maximum Return (right). Smooth transitions indicate stable diversification.',
-            subtitle: 'Hover across volatility levels from Min Variance (left) to Max Return (right)',
-            child: FrontierTransitionChart(
-              tickers: res.stats.tickers,
-              frontier: res.frontier,
-            ),
-          ),
-          _buildWeightsTable(res.stats, selectedOpt),
-          _buildComparisonTable(res),
-          if (res.stats.corrMatrix.isNotEmpty)
-            ChartCard(
-              title: 'Asset Correlations Matrix',
-              infoText: 'Pairwise return correlations (-1.0 to +1.0). Lower correlations allow the optimizer to reduce portfolio volatility below individual asset volatilities.',
-              child: CorrelationHeatmapGrid(
-                labels: res.stats.tickers,
-                matrix: res.stats.corrMatrix,
               ),
-            ),
-          _buildWalkForwardSection(wfRes),
-          _buildFrontierPortfoliosTable(res),
+              DashboardItem(
+                id: 'ef_gmv_donut',
+                title: 'Minimum Variance Portfolio (GMV)',
+                defaultSpan: 6,
+                defaultRows: 9,
+                preferredAspectRatio: 1.4,
+                child: ChartCard(
+                  title: 'Minimum Variance Portfolio (GMV)',
+                  infoText: 'Lowest-volatility portfolio achievable from your asset pool regardless of expected returns. Useful as a defensive anchor.',
+                  subtitle:
+                      'Return: ${(res.gmv.expectedReturn * 100).toStringAsFixed(2)}% · Vol: ${(res.gmv.volatility * 100).toStringAsFixed(2)}% · Sharpe: ${res.gmv.sharpeRatio.toStringAsFixed(2)}',
+                  child: AllocationDonutChart(
+                    slices: [
+                      for (int i = 0; i < res.stats.tickers.length; i++)
+                        if (res.gmv.weights[i] >= 0.005)
+                          DonutSlice(
+                            label: res.stats.tickers[i],
+                            valuePct: res.gmv.weights[i] * 100.0,
+                            color: paletteColor(i),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+              DashboardItem(
+                id: 'ef_frontier_chart',
+                title: 'Efficient Frontier Curve',
+                defaultSpan: 6,
+                defaultRows: 11,
+                preferredAspectRatio: 1.45,
+                child: ChartCard(
+                  title:
+                      '${_robustOptimization ? 'Robust ' : ''}${_excessReturnFrontier ? 'Excess Return ' : 'Mean-Variance '}Efficient Frontier (${res.stats.sampleMonths}M)',
+                  infoText: 'Each point on the curve represents the lowest possible volatility for a given return target. Assets lying well below the curve are dominated by diversified combinations.',
+                  subtitle:
+                      'Hover over any point to inspect ${_excessReturnFrontier ? 'Excess Return' : 'Expected Return'} & Volatility',
+                  child: EfficientFrontierChart(
+                    frontierCurve: [
+                      for (final pt in res.frontier)
+                        FrontierPoint(
+                          label: '',
+                          risk: pt.volatility * 100.0,
+                          ret: pt.expectedReturn * 100.0,
+                        ),
+                    ],
+                    assets: [
+                      for (int i = 0; i < res.stats.tickers.length; i++)
+                        FrontierPoint(
+                          label: res.stats.tickers[i],
+                          risk: res.stats.volatilities[i] * 100.0,
+                          ret: res.stats.expectedReturns[i] * 100.0,
+                        ),
+                      FrontierPoint(
+                        label: 'Equal (1/N)',
+                        risk: res.equalWeight.volatility * 100.0,
+                        ret: res.equalWeight.expectedReturn * 100.0,
+                      ),
+                      FrontierPoint(
+                        label: 'GMV',
+                        risk: res.gmv.volatility * 100.0,
+                        ret: res.gmv.expectedReturn * 100.0,
+                        isPortfolio: _goal == _OptGoal.gmv,
+                      ),
+                      FrontierPoint(
+                        label: 'Max Sharpe',
+                        risk: res.tangency.volatility * 100.0,
+                        ret: res.tangency.expectedReturn * 100.0,
+                        isPortfolio: _goal == _OptGoal.tangency,
+                      ),
+                      if (_goal == _OptGoal.riskParity)
+                        FrontierPoint(
+                          label: 'Risk Parity',
+                          risk: res.riskParity.volatility * 100.0,
+                          ret: res.riskParity.expectedReturn * 100.0,
+                          isPortfolio: true,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              DashboardItem(
+                id: 'ef_transition_chart',
+                title: 'Frontier Transition Map',
+                defaultSpan: 6,
+                defaultRows: 11,
+                preferredAspectRatio: 1.45,
+                child: ChartCard(
+                  title: 'Transition Map — Asset Weights Along the Frontier',
+                  infoText: 'Shows how optimal asset weights shift as you move from Minimum Variance (left) to Maximum Return (right). Smooth transitions indicate stable diversification.',
+                  subtitle: 'Hover across volatility levels from Min Variance (left) to Max Return (right)',
+                  child: FrontierTransitionChart(
+                    tickers: res.stats.tickers,
+                    frontier: res.frontier,
+                  ),
+                ),
+              ),
+              DashboardItem(
+                id: 'ef_weights_table',
+                title: 'Optimal Weights',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildWeightsTable(res.stats, selectedOpt),
+              ),
+              DashboardItem(
+                id: 'ef_comparison_table',
+                title: 'Portfolio Comparison',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildComparisonTable(res),
+              ),
+              if (res.stats.corrMatrix.isNotEmpty)
+                DashboardItem(
+                  id: 'ef_corr_matrix',
+                  title: 'Asset Correlations Matrix',
+                  defaultSpan: 6,
+                  defaultRows: 8,
+                  canAutoFit: true,
+                  child: ChartCard(
+                    title: 'Asset Correlations Matrix',
+                    infoText: 'Pairwise return correlations (-1.0 to +1.0). Lower correlations allow the optimizer to reduce portfolio volatility below individual asset volatilities.',
+                    child: CorrelationHeatmapGrid(
+                      labels: res.stats.tickers,
+                      matrix: res.stats.corrMatrix,
+                    ),
+                  ),
+                ),
+              DashboardItem(
+                id: 'ef_walk_forward',
+                title: 'Walk-Forward Validation',
+                defaultFullWidth: true,
+                defaultRows: 13,
+                canAutoFit: true,
+                child: _buildWalkForwardSection(wfRes),
+              ),
+              DashboardItem(
+                id: 'ef_frontier_table',
+                title: 'Frontier Portfolios',
+                defaultFullWidth: true,
+                defaultRows: 8,
+                canAutoFit: true,
+                child: _buildFrontierPortfoliosTable(res),
+              ),
+            ],
+          ),
         ],
       ],
     );

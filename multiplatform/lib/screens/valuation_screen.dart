@@ -5,6 +5,7 @@ import '../models/sensitivity_grid.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/export_menu_button.dart';
@@ -174,78 +175,98 @@ class _ValuationScreenState extends State<ValuationScreen> {
               ),
             ],
           ),
-          ChartCard(
-            title: '10-Year Projected vs. Discounted FCF / Share (\$)',
-            child: MultiSeriesLineChart(
-              unitSuffix: '',
-              sortDates: false,
-              series: [
-                OverlayLineSeries(
-                  label: 'Projected FCF/sh',
-                  color: AppColors.positive,
-                  dates: dcf.years,
-                  values: dcf.projectedFcfPerShare,
-                ),
-                OverlayLineSeries(
-                  label: 'Discounted PV/sh',
-                  color: AppColors.accent,
-                  dates: dcf.years,
-                  values: dcf.discountedFcfPerShare,
-                ),
-              ],
-            ),
-          ),
-          SensitivityHeatmapCard(
-            grid: () {
-              final key =
-                  '$_sharePrice|$_fcfPerShare|$_stage1Growth|$_terminalGrowth|'
-                  '$_wacc|$_mos|$_eps|$_bvps';
-              if (_cachedDcfGrid == null || _cachedDcfGridKey != key) {
-                _cachedDcfGridKey = key;
-                _cachedDcfGrid = PerfTimer.measure(
-                  'Valuation.DCFHeatmap (5x5)',
-                  () => SensitivityGrid.compute(
-                    xLabel: 'WACC',
-                    yLabel: 'Terminal Growth',
-                    metricLabel:
-                        'Implied Fair Value / Share (vs \$${_sharePrice.toStringAsFixed(0)} price)',
-                    xValues: SensitivityGrid.axisRange(
-                      center: _wacc,
-                      stepSize: 1.0,
-                      steps: 5,
-                      min: 4.5,
-                      max: 20.0,
-                    ),
-                    yValues: SensitivityGrid.axisRange(
-                      center: _terminalGrowth,
-                      stepSize: 0.5,
-                      steps: 5,
-                      min: 0.0,
-                      max: 5.0,
-                    ),
-                    baselineX: _wacc,
-                    baselineY: _terminalGrowth,
-                    threshold: _sharePrice,
-                    evaluate: (wacc, gt) => wacc <= gt + 0.5
-                        ? double.nan
-                        : computeDcfValuation(
-                            sharePrice: _sharePrice,
-                            fcfPerShare: _fcfPerShare,
-                            stage1GrowthPct: _stage1Growth,
-                            terminalGrowthPct: gt,
-                            waccPct: wacc,
-                            marginOfSafetyPct: _mos,
-                            eps: _eps,
-                            bookValuePerShare: _bvps,
-                          ).intrinsicValuePerShare,
+          CustomizableDashboardGrid(
+            storageKey: 'valuation_tab0',
+            items: [
+              DashboardItem(
+                id: 'val_fcf_chart',
+                title: 'Projected vs. Discounted FCF',
+                defaultFullWidth: true,
+                defaultRows: 10,
+                preferredAspectRatio: 2.5,
+                child: ChartCard(
+                  title: '10-Year Projected vs. Discounted FCF / Share (\$)',
+                  child: MultiSeriesLineChart(
+                    unitSuffix: '',
+                    sortDates: false,
+                    series: [
+                      OverlayLineSeries(
+                        label: 'Projected FCF/sh',
+                        color: AppColors.positive,
+                        dates: dcf.years,
+                        values: dcf.projectedFcfPerShare,
+                      ),
+                      OverlayLineSeries(
+                        label: 'Discounted PV/sh',
+                        color: AppColors.accent,
+                        dates: dcf.years,
+                        values: dcf.discountedFcfPerShare,
+                      ),
+                    ],
                   ),
-                );
-              }
-              return _cachedDcfGrid!;
-            }(),
-            formatX: (x) => '${x.toStringAsFixed(1)}%',
-            formatY: (y) => '${y.toStringAsFixed(1)}%',
-            formatValue: (v) => v.isFinite ? '\$${v.toStringAsFixed(0)}' : 'N/A',
+                ),
+              ),
+              DashboardItem(
+                id: 'val_dcf_heatmap',
+                title: 'DCF Sensitivity Heatmap',
+                defaultFullWidth: true,
+                defaultRows: 9,
+                canAutoFit: true,
+                child: SensitivityHeatmapCard(
+                  grid: () {
+                    final key =
+                        '$_sharePrice|$_fcfPerShare|$_stage1Growth|$_terminalGrowth|'
+                        '$_wacc|$_mos|$_eps|$_bvps';
+                    if (_cachedDcfGrid == null || _cachedDcfGridKey != key) {
+                      _cachedDcfGridKey = key;
+                      _cachedDcfGrid = PerfTimer.measure(
+                        'Valuation.DCFHeatmap (5x5)',
+                        () => SensitivityGrid.compute(
+                          xLabel: 'WACC',
+                          yLabel: 'Terminal Growth',
+                          metricLabel:
+                              'Implied Fair Value / Share (vs \$${_sharePrice.toStringAsFixed(0)} price)',
+                          xValues: SensitivityGrid.axisRange(
+                            center: _wacc,
+                            stepSize: 1.0,
+                            steps: 5,
+                            min: 4.5,
+                            max: 20.0,
+                          ),
+                          yValues: SensitivityGrid.axisRange(
+                            center: _terminalGrowth,
+                            stepSize: 0.5,
+                            steps: 5,
+                            min: 0.0,
+                            max: 5.0,
+                          ),
+                          baselineX: _wacc,
+                          baselineY: _terminalGrowth,
+                          threshold: _sharePrice,
+                          evaluate: (wacc, gt) => wacc <= gt + 0.5
+                              ? double.nan
+                              : computeDcfValuation(
+                                  sharePrice: _sharePrice,
+                                  fcfPerShare: _fcfPerShare,
+                                  stage1GrowthPct: _stage1Growth,
+                                  terminalGrowthPct: gt,
+                                  waccPct: wacc,
+                                  marginOfSafetyPct: _mos,
+                                  eps: _eps,
+                                  bookValuePerShare: _bvps,
+                                ).intrinsicValuePerShare,
+                        ),
+                      );
+                    }
+                    return _cachedDcfGrid!;
+                  }(),
+                  formatX: (x) => '${x.toStringAsFixed(1)}%',
+                  formatY: (y) => '${y.toStringAsFixed(1)}%',
+                  formatValue: (v) =>
+                      v.isFinite ? '\$${v.toStringAsFixed(0)}' : 'N/A',
+                ),
+              ),
+            ],
           ),
         ] else ...[
           ScorecardGrid(

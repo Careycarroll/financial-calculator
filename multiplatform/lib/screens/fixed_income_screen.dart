@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/fixed_income_engine.dart';
 import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/studio_templates.dart';
@@ -134,16 +135,94 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
       sidebar: _buildSidebar(),
       sections: [
         _buildScorecards(res, pctOfPar),
-        _buildPrePostInflationCard(res),
-        if (res.taxSummary != null) _buildTaxEquivalentCard(res.taxSummary!),
-        if (res.horizonResult != null) _buildHorizonCard(res.horizonResult!),
-        if (res.ladderSummary != null) _buildLadderCard(res.ladderSummary!),
-        _buildTermStructureChart(res),
-        _buildYieldShockChart(res),
-        _buildYieldShockTable(res),
-        _buildKrdSection(res),
-        _buildCurveScenariosTable(res),
-        _buildCashFlowTable(res),
+        CustomizableDashboardGrid(
+          storageKey: 'fixed_income_main',
+          items: [
+            DashboardItem(
+              id: 'fi_pre_post',
+              title: 'Pre- vs. Post-Inflation Yield',
+              defaultSpan: 6,
+              defaultRows: 6,
+              canAutoFit: true,
+              child: _buildPrePostInflationCard(res),
+            ),
+            if (res.taxSummary != null)
+              DashboardItem(
+                id: 'fi_tax_equiv',
+                title: 'Tax-Equivalent Yield',
+                defaultSpan: 6,
+                defaultRows: 6,
+                canAutoFit: true,
+                child: _buildTaxEquivalentCard(res.taxSummary!),
+              ),
+            if (res.horizonResult != null)
+              DashboardItem(
+                id: 'fi_horizon',
+                title: 'Horizon Total Return',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildHorizonCard(res.horizonResult!),
+              ),
+            if (res.ladderSummary != null)
+              DashboardItem(
+                id: 'fi_ladder',
+                title: 'Bond Ladder Summary',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildLadderCard(res.ladderSummary!),
+              ),
+            DashboardItem(
+              id: 'fi_term_structure',
+              title: 'Yield Curve / Term Structure',
+              defaultSpan: 6,
+              defaultRows: 10,
+              preferredAspectRatio: 1.9,
+              child: _buildTermStructureChart(res),
+            ),
+            DashboardItem(
+              id: 'fi_yield_shock_chart',
+              title: 'Price vs. Yield Shock Curve',
+              defaultSpan: 6,
+              defaultRows: 10,
+              preferredAspectRatio: 1.9,
+              child: _buildYieldShockChart(res),
+            ),
+            DashboardItem(
+              id: 'fi_yield_shock_table',
+              title: 'Yield Shock Table',
+              defaultSpan: 6,
+              defaultRows: 7,
+              canAutoFit: true,
+              child: _buildYieldShockTable(res),
+            ),
+            DashboardItem(
+              id: 'fi_krd',
+              title: 'Key Rate Durations',
+              defaultSpan: 6,
+              defaultRows: 7,
+              canAutoFit: true,
+              child: _buildKrdSection(res),
+            ),
+            DashboardItem(
+              id: 'fi_curve_scenarios',
+              title: 'Curve Scenario Table',
+              defaultSpan: 6,
+              defaultRows: 7,
+              canAutoFit: true,
+              child: _buildCurveScenariosTable(res),
+            ),
+            DashboardItem(
+              id: 'fi_cash_flows',
+              title: 'Cash Flow Schedule',
+              defaultSpan: 6,
+              defaultRows: 8,
+              canAutoFit: true,
+              child: _buildCashFlowTable(res),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -225,12 +304,15 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Text(
-                  'Coupon Frequency',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                const Flexible(
+                  child: Text(
+                    'Coupon Frequency',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 5),
@@ -304,12 +386,15 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                const Text(
-                  'Bond Tax Regime',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                const Flexible(
+                  child: Text(
+                    'Bond Tax Regime',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 5),

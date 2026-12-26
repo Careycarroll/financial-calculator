@@ -13,6 +13,7 @@ import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import '../widgets/backtest_charts.dart';
+import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
@@ -356,155 +357,240 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
       sidebar: _buildSidebar(allFunds),
       sections: [
         _buildScorecards(res),
-        if (activeFunds.isNotEmpty)
-          ChartCard(
-            title: 'Simulated Portfolio Allocation',
-            infoText: 'Active Workspace weights used to generate historical bootstrap returns or blended parameters.',
-            child: AllocationDonutChart(
-              slices: [
-                for (int i = 0; i < activeFunds.length; i++)
-                  if ((weightsMap[activeFunds[i].ticker] ?? 0.0) >= 0.5)
-                    DonutSlice(
-                      label: activeFunds[i].ticker,
-                      valuePct: weightsMap[activeFunds[i].ticker] ?? 0.0,
-                      color: paletteColor(i),
-                    ),
-              ],
-            ),
-          ),
-        if (res.percentileSummaries.isNotEmpty)
-          _buildPerformanceSummaryTable(res),
-        _buildFanChart(res),
-        _buildCashVsGrowthChart(res),
-        ChartCard(
-          title: 'Terminal Real Wealth Distribution (\$k)',
-          infoText:
-              'Distribution of inflation-adjusted ending balances across all $_numSims simulated paths (capped at P95 to keep the bulk readable).',
-          child: ReturnHistogramChart(
-            storageId: 'mc_terminal_hist',
-            bins: res.terminalBins,
-          ),
-        ),
-        if (res.cagrBins.isNotEmpty)
-          ChartCard(
-            title: 'Annualized Real Return Distribution (CAGR %)',
-            infoText:
-                'Distribution of simulated compound annual real returns across all $_numSims trials. Shows the spread between lucky and unlucky market paths.',
-            child: ReturnHistogramChart(
-              storageId: 'mc_cagr_hist',
-              bins: res.cagrBins,
-            ),
-          ),
-        if (res.expectedReturnByHorizon.isNotEmpty)
-          _buildExpectedReturnHorizonTable(res),
-        if (res.survivalByYear.isNotEmpty) _buildSurvivalTable(res),
-        _buildMilestoneTable(res),
-        if (!_showHeatmap)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  const Icon(Icons.grid_on, size: 18, color: AppColors.accent),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Sensitivity Heatmap (5×5 Return × Inflation) — deferred on load for faster startup',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
+        CustomizableDashboardGrid(
+          storageKey: 'monte_carlo_main',
+          items: [
+            if (activeFunds.isNotEmpty)
+              DashboardItem(
+                id: 'mc_alloc_donut',
+                title: 'Simulated Portfolio Allocation',
+                defaultSpan: 4,
+                defaultRows: 9,
+                preferredAspectRatio: 1.3,
+                child: ChartCard(
+                  title: 'Simulated Portfolio Allocation',
+                  infoText: 'Active Workspace weights used to generate historical bootstrap returns or blended parameters.',
+                  child: AllocationDonutChart(
+                    slices: [
+                      for (int i = 0; i < activeFunds.length; i++)
+                        if ((weightsMap[activeFunds[i].ticker] ?? 0.0) >= 0.5)
+                          DonutSlice(
+                            label: activeFunds[i].ticker,
+                            valuePct: weightsMap[activeFunds[i].ticker] ?? 0.0,
+                            color: paletteColor(i),
+                          ),
+                    ],
                   ),
-                  FilledButton.icon(
-                    onPressed: () => setState(() => _showHeatmap = true),
-                    icon: const Icon(Icons.play_arrow, size: 15),
-                    label: const Text('Compute Grid'),
-                  ),
-                ],
+                ),
+              ),
+            if (res.percentileSummaries.isNotEmpty)
+              DashboardItem(
+                id: 'mc_perf_summary',
+                title: 'Performance Summary',
+                defaultSpan: activeFunds.isNotEmpty ? 8 : 12,
+                defaultRows: 9,
+                canAutoFit: true,
+                child: _buildPerformanceSummaryTable(res),
+              ),
+            DashboardItem(
+              id: 'mc_fan_chart',
+              title: 'Percentile Wealth Fan',
+              defaultFullWidth: true,
+              defaultRows: 10,
+              preferredAspectRatio: 2.5,
+              child: _buildFanChart(res),
+            ),
+            DashboardItem(
+              id: 'mc_cash_growth',
+              title: 'Cash Added vs. Growth',
+              defaultFullWidth: true,
+              defaultRows: 10,
+              preferredAspectRatio: 2.5,
+              child: _buildCashVsGrowthChart(res),
+            ),
+            DashboardItem(
+              id: 'mc_terminal_hist_card',
+              title: 'Terminal Real Wealth Distribution',
+              defaultSpan: res.cagrBins.isNotEmpty ? 6 : 12,
+              defaultRows: 9,
+              preferredAspectRatio: 1.9,
+              child: ChartCard(
+                title: 'Terminal Real Wealth Distribution (\$k)',
+                infoText:
+                    'Distribution of inflation-adjusted ending balances across all $_numSims simulated paths (capped at P95 to keep the bulk readable).',
+                child: ReturnHistogramChart(
+                  storageId: 'mc_terminal_hist',
+                  bins: res.terminalBins,
+                ),
               ),
             ),
-          )
-        else
-          () {
-            final key =
-                '$_initialBalance|$_horizonYears|$_paramReturnPct|$_paramVolPct|'
-                '$_inflationPct|$_useGlidePath|$_yearsToRetire|$_glidePathYears|'
-                '$_endReturnPct|$_endVolPct|${histAnnuals.length}';
-            if (_cachedHeatmap == null || _cachedHeatmapKey != key) {
-              _cachedHeatmapKey = key;
-              final nominalByRet = <double, double>{};
-              _cachedHeatmap = PerfTimer.measure(
-                'MonteCarlo.SensitivityHeatmap (5x5)',
-                () => SensitivityGrid.compute(
-                  xLabel: 'Expected Return',
-                  yLabel: 'Inflation',
-                  metricLabel:
-                      'Median Final Real ($_horizonYears-yr sensitivity)',
-                  xValues: SensitivityGrid.axisRange(
-                    center: _paramReturnPct / 100.0,
-                    stepSize: 0.015,
-                    steps: 5,
-                    min: 0.01,
-                    max: 0.25,
+            if (res.cagrBins.isNotEmpty)
+              DashboardItem(
+                id: 'mc_cagr_hist_card',
+                title: 'Annualized Real Return Distribution',
+                defaultSpan: 6,
+                defaultRows: 9,
+                preferredAspectRatio: 1.9,
+                child: ChartCard(
+                  title: 'Annualized Real Return Distribution (CAGR %)',
+                  infoText:
+                      'Distribution of simulated compound annual real returns across all $_numSims trials. Shows the spread between lucky and unlucky market paths.',
+                  child: ReturnHistogramChart(
+                    storageId: 'mc_cagr_hist',
+                    bins: res.cagrBins,
                   ),
-                  yValues: SensitivityGrid.axisRange(
-                    center: _inflationPct / 100.0,
-                    stepSize: 0.01,
-                    steps: 5,
-                    min: 0.0,
-                    max: 0.12,
-                  ),
-                  baselineX: _paramReturnPct / 100.0,
-                  baselineY: _inflationPct / 100.0,
-                  threshold: _initialBalance,
-                  evaluate: (ret, inf) {
-                    final deflator =
-                        math.pow(1.0 + inf, _horizonYears).toDouble();
-                    final vol = _paramVolPct / 100.0;
-                    // Closed-form lognormal median when glide path is off.
-                    if (!_useGlidePath) {
-                      final medianNom = _initialBalance *
-                          math.exp((ret - 0.5 * vol * vol) * _horizonYears);
-                      return medianNom / deflator;
-                    }
-                    // Staged cache: simulate each return column ONCE with zero
-                    // inflation and computeSwrTargets: false, then deflate.
-                    final medianNom = nominalByRet.putIfAbsent(
-                      ret,
-                      () => runMonteCarloSimulation(
-                        initialBalance: _initialBalance,
-                        horizonYears: _horizonYears,
-                        numSimulations: 60,
-                        model: MonteCarloModel.parameterized,
-                        historicalAnnualReturns: histAnnuals,
-                        expectedAnnualReturn: ret,
-                        annualVolatility: vol,
-                        useGlidePath: _useGlidePath,
-                        yearsToRetire: _yearsToRetire,
-                        glidePathYears: _glidePathYears,
-                        endStageReturn: _endReturnPct / 100.0,
-                        endStageVol: _endVolPct / 100.0,
-                        useHistoricalInflation: false,
-                        fixedInflationRate: 0.0,
-                        computeSwrTargets: false,
-                        seed: 42,
-                      ).medianFinalNominal,
-                    );
-                    return medianNom / deflator;
-                  },
                 ),
-              );
-            }
-            return SensitivityHeatmapCard(
-              grid: _cachedHeatmap!,
-              formatX: (x) => '${(x * 100).toStringAsFixed(1)}%',
-              formatY: (y) => '${(y * 100).toStringAsFixed(1)}%',
-              formatValue: (v) => v.abs() >= 1000000
-                  ? '\$${(v / 1000000).toStringAsFixed(2)}M'
-                  : '\$${(v / 1000).toStringAsFixed(0)}k',
-            );
-          }(),
+              ),
+            if (res.expectedReturnByHorizon.isNotEmpty)
+              DashboardItem(
+                id: 'mc_exp_ret_table',
+                title: 'Expected Return by Horizon',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildExpectedReturnHorizonTable(res),
+              ),
+            if (res.survivalByYear.isNotEmpty)
+              DashboardItem(
+                id: 'mc_survival_table',
+                title: 'Survival Probability by Year',
+                defaultSpan: 6,
+                defaultRows: 7,
+                canAutoFit: true,
+                child: _buildSurvivalTable(res),
+              ),
+            DashboardItem(
+              id: 'mc_milestone_table',
+              title: 'Milestone Probabilities',
+              defaultFullWidth: true,
+              defaultRows: 7,
+              canAutoFit: true,
+              child: _buildMilestoneTable(res),
+            ),
+            DashboardItem(
+              id: 'mc_heatmap',
+              title: 'Sensitivity Heatmap',
+              defaultFullWidth: true,
+              defaultRows: _showHeatmap ? 9 : 3,
+              canAutoFit: true,
+              child: !_showHeatmap
+                  ? Card(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.grid_on,
+                              size: 18,
+                              color: AppColors.accent,
+                            ),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'Sensitivity Heatmap (5×5 Return × Inflation) — deferred on load for faster startup',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            FilledButton.icon(
+                              onPressed: () =>
+                                  setState(() => _showHeatmap = true),
+                              icon: const Icon(Icons.play_arrow, size: 15),
+                              label: const Text('Compute Grid'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : () {
+                      final key =
+                          '$_initialBalance|$_horizonYears|$_paramReturnPct|$_paramVolPct|'
+                          '$_inflationPct|$_useGlidePath|$_yearsToRetire|$_glidePathYears|'
+                          '$_endReturnPct|$_endVolPct|${histAnnuals.length}';
+                      if (_cachedHeatmap == null || _cachedHeatmapKey != key) {
+                        _cachedHeatmapKey = key;
+                        final nominalByRet = <double, double>{};
+                        _cachedHeatmap = PerfTimer.measure(
+                          'MonteCarlo.SensitivityHeatmap (5x5)',
+                          () => SensitivityGrid.compute(
+                            xLabel: 'Expected Return',
+                            yLabel: 'Inflation',
+                            metricLabel:
+                                'Median Final Real ($_horizonYears-yr sensitivity)',
+                            xValues: SensitivityGrid.axisRange(
+                              center: _paramReturnPct / 100.0,
+                              stepSize: 0.015,
+                              steps: 5,
+                              min: 0.01,
+                              max: 0.25,
+                            ),
+                            yValues: SensitivityGrid.axisRange(
+                              center: _inflationPct / 100.0,
+                              stepSize: 0.01,
+                              steps: 5,
+                              min: 0.0,
+                              max: 0.12,
+                            ),
+                            baselineX: _paramReturnPct / 100.0,
+                            baselineY: _inflationPct / 100.0,
+                            threshold: _initialBalance,
+                            evaluate: (ret, inf) {
+                              final deflator =
+                                  math.pow(1.0 + inf, _horizonYears).toDouble();
+                              final vol = _paramVolPct / 100.0;
+                              // Closed-form lognormal median when glide path is off.
+                              if (!_useGlidePath) {
+                                final medianNom = _initialBalance *
+                                    math.exp(
+                                      (ret - 0.5 * vol * vol) * _horizonYears,
+                                    );
+                                return medianNom / deflator;
+                              }
+                              // Staged cache: simulate each return column ONCE with zero
+                              // inflation and computeSwrTargets: false, then deflate.
+                              final medianNom = nominalByRet.putIfAbsent(
+                                ret,
+                                () => runMonteCarloSimulation(
+                                  initialBalance: _initialBalance,
+                                  horizonYears: _horizonYears,
+                                  numSimulations: 60,
+                                  model: MonteCarloModel.parameterized,
+                                  historicalAnnualReturns: histAnnuals,
+                                  expectedAnnualReturn: ret,
+                                  annualVolatility: vol,
+                                  useGlidePath: _useGlidePath,
+                                  yearsToRetire: _yearsToRetire,
+                                  glidePathYears: _glidePathYears,
+                                  endStageReturn: _endReturnPct / 100.0,
+                                  endStageVol: _endVolPct / 100.0,
+                                  useHistoricalInflation: false,
+                                  fixedInflationRate: 0.0,
+                                  computeSwrTargets: false,
+                                  seed: 42,
+                                ).medianFinalNominal,
+                              );
+                              return medianNom / deflator;
+                            },
+                          ),
+                        );
+                      }
+                      return SensitivityHeatmapCard(
+                        grid: _cachedHeatmap!,
+                        formatX: (x) => '${(x * 100).toStringAsFixed(1)}%',
+                        formatY: (y) => '${(y * 100).toStringAsFixed(1)}%',
+                        formatValue: (v) => v.abs() >= 1000000
+                            ? '\$${(v / 1000000).toStringAsFixed(2)}M'
+                            : '\$${(v / 1000).toStringAsFixed(0)}k',
+                      );
+                    }(),
+            ),
+          ],
+        ),
       ],
     );
   }
