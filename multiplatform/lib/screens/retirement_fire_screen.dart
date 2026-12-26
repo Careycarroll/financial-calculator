@@ -293,6 +293,7 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
                       swrPct: _swrPct,
                       annualVolPct: _annualVolPct,
                       fatTails: _fatTails,
+                      simulations: 200,
                     ).probReachFiByTargetAgePct,
                   ),
                 );

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/factor_engine.dart';
@@ -421,8 +423,9 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                 '$_endReturnPct|$_endVolPct|${histAnnuals.length}';
             if (_cachedHeatmap == null || _cachedHeatmapKey != key) {
               _cachedHeatmapKey = key;
+              final nominalByRet = <double, double>{};
               _cachedHeatmap = PerfTimer.measure(
-                'MonteCarlo.SensitivityHeatmap (5x5, 60 sims/cell)',
+                'MonteCarlo.SensitivityHeatmap (5x5)',
                 () => SensitivityGrid.compute(
                   xLabel: 'Expected Return',
                   yLabel: 'Inflation',
@@ -445,23 +448,41 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                   baselineX: _paramReturnPct / 100.0,
                   baselineY: _inflationPct / 100.0,
                   threshold: _initialBalance,
-                  evaluate: (ret, inf) => runMonteCarloSimulation(
-                    initialBalance: _initialBalance,
-                    horizonYears: _horizonYears,
-                    numSimulations: 60,
-                    model: MonteCarloModel.parameterized,
-                    historicalAnnualReturns: histAnnuals,
-                    expectedAnnualReturn: ret,
-                    annualVolatility: _paramVolPct / 100.0,
-                    useGlidePath: _useGlidePath,
-                    yearsToRetire: _yearsToRetire,
-                    glidePathYears: _glidePathYears,
-                    endStageReturn: _endReturnPct / 100.0,
-                    endStageVol: _endVolPct / 100.0,
-                    useHistoricalInflation: false,
-                    fixedInflationRate: inf,
-                    seed: 42,
-                  ).medianFinalReal,
+                  evaluate: (ret, inf) {
+                    final deflator =
+                        math.pow(1.0 + inf, _horizonYears).toDouble();
+                    final vol = _paramVolPct / 100.0;
+                    // Closed-form lognormal median when glide path is off.
+                    if (!_useGlidePath) {
+                      final medianNom = _initialBalance *
+                          math.exp((ret - 0.5 * vol * vol) * _horizonYears);
+                      return medianNom / deflator;
+                    }
+                    // Staged cache: simulate each return column ONCE with zero
+                    // inflation and computeSwrTargets: false, then deflate.
+                    final medianNom = nominalByRet.putIfAbsent(
+                      ret,
+                      () => runMonteCarloSimulation(
+                        initialBalance: _initialBalance,
+                        horizonYears: _horizonYears,
+                        numSimulations: 60,
+                        model: MonteCarloModel.parameterized,
+                        historicalAnnualReturns: histAnnuals,
+                        expectedAnnualReturn: ret,
+                        annualVolatility: vol,
+                        useGlidePath: _useGlidePath,
+                        yearsToRetire: _yearsToRetire,
+                        glidePathYears: _glidePathYears,
+                        endStageReturn: _endReturnPct / 100.0,
+                        endStageVol: _endVolPct / 100.0,
+                        useHistoricalInflation: false,
+                        fixedInflationRate: 0.0,
+                        computeSwrTargets: false,
+                        seed: 42,
+                      ).medianFinalNominal,
+                    );
+                    return medianNom / deflator;
+                  },
                 ),
               );
             }

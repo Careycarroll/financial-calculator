@@ -19,6 +19,8 @@ class OptionsStressScreen extends StatefulWidget {
 }
 
 class _OptionsStressScreenState extends State<OptionsStressScreen> {
+  String? _cachedStressGridKey;
+  SensitivityGrid? _cachedStressGrid;
   int _tab = 0;
 
   // Options
@@ -239,36 +241,44 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
             ),
           ),
           SensitivityHeatmapCard(
-            grid: PerfTimer.measure(
-              'OptionsStress.Heatmap (5x5)',
-              () => SensitivityGrid.compute(
-                xLabel: 'Equity Weight',
-                yLabel: 'Recovery CAGR',
-                metricLabel: 'Est. Years to Recover (${_scenario.label})',
-                xValues: SensitivityGrid.axisRange(
-                  center: _eqWeightPct,
-                  stepSize: 15.0,
-                  steps: 5,
-                  min: 10.0,
-                  max: 100.0,
-                ),
-                yValues: SensitivityGrid.axisRange(
-                  center: _recReturnPct,
-                  stepSize: 2.0,
-                  steps: 5,
-                  min: 2.0,
-                  max: 16.0,
-                ),
-                baselineX: _eqWeightPct,
-                baselineY: _recReturnPct,
-                evaluate: (eqPct, recPct) => computeMarketStress(
-                  portfolioValue: _portVal,
-                  equityWeightPct: eqPct,
-                  scenario: _scenario,
-                  annualRecoveryReturnPct: recPct,
-                ).recoveryYears,
-              ),
-            ),
+            grid: () {
+              final key =
+                  '$_portVal|$_eqWeightPct|${_scenario.name}|$_recReturnPct';
+              if (_cachedStressGrid == null || _cachedStressGridKey != key) {
+                _cachedStressGridKey = key;
+                _cachedStressGrid = PerfTimer.measure(
+                  'OptionsStress.Heatmap (5x5)',
+                  () => SensitivityGrid.compute(
+                    xLabel: 'Equity Weight',
+                    yLabel: 'Recovery CAGR',
+                    metricLabel: 'Est. Years to Recover (${_scenario.label})',
+                    xValues: SensitivityGrid.axisRange(
+                      center: _eqWeightPct,
+                      stepSize: 15.0,
+                      steps: 5,
+                      min: 10.0,
+                      max: 100.0,
+                    ),
+                    yValues: SensitivityGrid.axisRange(
+                      center: _recReturnPct,
+                      stepSize: 2.0,
+                      steps: 5,
+                      min: 2.0,
+                      max: 16.0,
+                    ),
+                    baselineX: _eqWeightPct,
+                    baselineY: _recReturnPct,
+                    evaluate: (eqPct, recPct) => computeMarketStress(
+                      portfolioValue: _portVal,
+                      equityWeightPct: eqPct,
+                      scenario: _scenario,
+                      annualRecoveryReturnPct: recPct,
+                    ).recoveryYears,
+                  ),
+                );
+              }
+              return _cachedStressGrid!;
+            }(),
             formatX: (x) => '${x.toStringAsFixed(0)}%',
             formatY: (y) => '${y.toStringAsFixed(1)}%',
             formatValue: (v) => '${v.toStringAsFixed(1)}y',
