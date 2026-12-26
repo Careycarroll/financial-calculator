@@ -92,6 +92,7 @@ class RsiChartPanel extends StatelessWidget {
           SizedBox(
             height: 86,
             child: LineChart(
+              duration: Duration.zero,
               LineChartData(
                 minY: 0,
                 maxY: 100,

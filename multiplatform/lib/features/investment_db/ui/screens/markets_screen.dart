@@ -251,10 +251,18 @@ class _MarketsScreenState extends State<MarketsScreen> {
     return _fullOhlcv.sublist(_effectiveRangeStart, _effectiveRangeEnd);
   }
 
+  String? _cachedMarkersTicker;
+  int _cachedMarkersHypCount = -1;
+  List<ChartEventMarker> _cachedMarkers = const [];
+
   List<ChartEventMarker> _hypothesisMarkersFor(String ticker) {
     final sym = ticker.toUpperCase();
+    final hyps = HypothesisStore.instance.hypotheses;
+    if (_cachedMarkersTicker == sym && _cachedMarkersHypCount == hyps.length) {
+      return _cachedMarkers;
+    }
     final markers = <ChartEventMarker>[];
-    for (final h in HypothesisStore.instance.hypotheses) {
+    for (final h in hyps) {
       if (!h.affectedTickers.any((t) => t.toUpperCase() == sym)) continue;
       final label = '${h.decision.label}: ${h.eventSummary}'.trim();
       markers.add(
@@ -266,6 +274,9 @@ class _MarketsScreenState extends State<MarketsScreen> {
         ),
       );
     }
+    _cachedMarkersTicker = sym;
+    _cachedMarkersHypCount = hyps.length;
+    _cachedMarkers = markers;
     return markers;
   }
 
@@ -410,24 +421,24 @@ class _MarketsScreenState extends State<MarketsScreen> {
               : LayoutBuilder(
                   builder: (context, constraints) {
                     final wide = constraints.maxWidth >= 980;
-                    final table = _buildTablePanel();
-                    final detail = _buildDetailPanel();
+                    if (wide && _expandedChart && _selected != null) {
+                      return _buildDetailPanel();
+                    }
                     if (wide && !_expandedChart) {
                       return Row(
                         children: [
                           SizedBox(
                             width: math.min(620, constraints.maxWidth * 0.48),
-                            child: table,
+                            child: _buildTablePanel(),
                           ),
                           const VerticalDivider(width: 1),
-                          Expanded(child: detail),
+                          Expanded(child: _buildDetailPanel()),
                         ],
                       );
                     }
-                    if (wide && _expandedChart && _selected != null) {
-                      return detail;
-                    }
-                    return _selected == null ? table : detail;
+                    return _selected == null
+                        ? _buildTablePanel()
+                        : _buildDetailPanel();
                   },
                 ),
     );

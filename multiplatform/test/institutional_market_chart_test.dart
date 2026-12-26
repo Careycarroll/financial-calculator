@@ -205,10 +205,16 @@ void main() {
       await tester.pumpAndSettle();
 
       final rect = tester.getRect(find.byType(InstitutionalMarketChart));
-      // Simulate scroll-up wheel event to zoom in.
+      // Simulate scroll-up wheel event to zoom in: local pill updates
+      // immediately with zero parent rebuild during active gestures, then
+      // parent sync flushes after the 180ms trailing debounce.
       final pointer = TestPointer(1, PointerDeviceKind.mouse);
       await tester.sendEventToBinding(pointer.hover(rect.center));
       await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
+      await tester.pump();
+      expect(find.textContaining('bars · Reset'), findsOneWidget);
+      expect(zoomed, isFalse);
+      await tester.pump(const Duration(milliseconds: 220));
       await tester.pumpAndSettle();
       expect(zoomed, isTrue);
       final zoomedLen = end - start;
@@ -218,28 +224,29 @@ void main() {
       // Drag left to pan forward in time while preserving window width.
       final beforeStart = start;
       await tester.dragFrom(rect.center, const Offset(-140, 0));
+      await tester.pump(const Duration(milliseconds: 220));
       await tester.pumpAndSettle();
       expect(end - start, zoomedLen);
       expect(start, greaterThan(beforeStart));
 
       // Click the Reset pill to restore the full series (and verify no pending
-      // throttle timer re-applies the old zoomed window afterward).
+      // debounce timer re-applies the old zoomed window afterward).
       await tester.tap(find.textContaining('bars · Reset'));
-      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 220));
       await tester.pumpAndSettle();
       expect(zoomed, isFalse);
       expect(start, 0);
       expect(end, pts.length);
       expect(tester.takeException(), isNull);
 
-      // Zoom in again and immediately tap Reset before the 100ms sync timer fires.
+      // Zoom in again and immediately tap Reset before the 180ms debounce fires.
       await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
       await tester.pump();
       await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
       await tester.pump();
       expect(find.textContaining('bars · Reset'), findsOneWidget);
       await tester.tap(find.textContaining('bars · Reset'));
-      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 220));
       await tester.pumpAndSettle();
       expect(zoomed, isFalse);
       expect(start, 0);

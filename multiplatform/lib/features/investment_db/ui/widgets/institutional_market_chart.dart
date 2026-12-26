@@ -30,6 +30,8 @@ class ChartEventMarker {
 /// Camera-only viewport state passed to [CustomPainter(repaint:)] so panning,
 /// zooming, inertia, and crosshair hover never trigger full widget rebuilds
 /// or array slices — delivering locked 60/120fps across macOS, mobile, and desktop.
+typedef _LabelCacheKey = (String text, double fontSize, Color color, FontWeight weight);
+
 class _ChartViewport extends ChangeNotifier {
   double viewStart = 0.0;
   double viewEnd = 0.0;
@@ -45,6 +47,60 @@ class _ChartViewport extends ChangeNotifier {
   double? dampedMaxY;
   double? targetMinY;
   double? targetMaxY;
+
+  // Reusable Paint instances and bounded TextPainter cache so 60/120Hz pan/zoom
+  // performs zero per-bar Paint allocations and zero repeated CoreText shaping.
+  final Paint gridPaint = Paint()
+    ..color = const Color(0xFF21262D)
+    ..strokeWidth = 1.0;
+  final Paint linePaint = Paint()..style = PaintingStyle.stroke;
+  final Paint fillPaint = Paint()..style = PaintingStyle.fill;
+  final Paint wickPaint = Paint()..style = PaintingStyle.stroke;
+  final Paint posPaint = Paint()..color = AppColors.positive;
+  final Paint negPaint = Paint()..color = AppColors.negative;
+  final Paint volPosPaint = Paint()
+    ..color = AppColors.positive.withValues(alpha: 0.42);
+  final Paint volNegPaint = Paint()
+    ..color = AppColors.negative.withValues(alpha: 0.42);
+  final Paint crosshairVPaint = Paint()
+    ..color = AppColors.accent.withValues(alpha: 0.5)
+    ..strokeWidth = 1.0;
+  final Paint crosshairHPaint = Paint()
+    ..color = Colors.white24
+    ..strokeWidth = 0.8;
+  final Paint rulerLinePaint = Paint()..strokeWidth = 1.2;
+  final Paint whiteDotPaint = Paint()..color = Colors.white;
+  final Paint markerPaint = Paint();
+  final Paint dashPaint = Paint()..strokeWidth = 1.1;
+
+  static const int _maxCachedLabels = 160;
+  final Map<_LabelCacheKey, TextPainter> _labelCache = {};
+
+  TextPainter getLabelPainter(
+    String text, {
+    double fontSize = 10.0,
+    Color color = Colors.white54,
+    FontWeight weight = FontWeight.normal,
+  }) {
+    final key = (text, fontSize, color, weight);
+    final existing = _labelCache[key];
+    if (existing != null) return existing;
+    if (_labelCache.length >= _maxCachedLabels) {
+      for (final tp in _labelCache.values) {
+        tp.dispose();
+      }
+      _labelCache.clear();
+    }
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(fontSize: fontSize, color: color, fontWeight: weight),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    _labelCache[key] = tp;
+    return tp;
+  }
 
   double get span => math.max(1.0, viewEnd - viewStart);
   int get visibleBarCount => span.round().clamp(0, totalLen.round());
@@ -79,6 +135,15 @@ class _ChartViewport extends ChangeNotifier {
   }
 
   void notifyPaintOnly() => notifyListeners();
+
+  @override
+  void dispose() {
+    for (final tp in _labelCache.values) {
+      tp.dispose();
+    }
+    _labelCache.clear();
+    super.dispose();
+  }
 }
 
 /// Pre-aligned benchmark values indexed 1:1 with `fullPoints` so rebasing
@@ -186,9 +251,12 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
   double? _panOriginDx;
   double? _pinchStartWindow;
   double? _pinchStartLen;
+  bool _isPinching = false;
   double _lastWidgetWidth = 800.0;
 
-  // Parent / sub-pane sync throttle (leading edge + 100ms trailing + end flush).
+  // Debounced parent / sub-pane sync (zero MarketsScreen rebuilds during
+  // active pan/zoom; flushes 180ms after pause or immediately on gesture end).
+  static const Duration _parentSyncDebounce = Duration(milliseconds: 180);
   Timer? _parentSyncTimer;
   (int, int)? _pendingParentWindow;
 
@@ -286,9 +354,11 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
       final nMax = cMax + (tMax - cMax) * alpha;
       if ((nMin - tMin).abs() < span * 0.0015 &&
           (nMax - tMax).abs() < span * 0.0015) {
-        _viewport.dampedMinY = tMin;
-        _viewport.dampedMaxY = tMax;
-        _viewport.notifyPaintOnly();
+        if (_viewport.dampedMinY != tMin || _viewport.dampedMaxY != tMax) {
+          _viewport.dampedMinY = tMin;
+          _viewport.dampedMaxY = tMax;
+          _viewport.notifyPaintOnly();
+        }
       } else {
         _viewport.dampedMinY = nMin;
         _viewport.dampedMaxY = nMax;
@@ -375,7 +445,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
 
     if (_cachedShowHyp != widget.prefs.showHypothesisMarkers ||
         _cachedShowFomc != widget.prefs.showFomcMarkers ||
-        !identical(_cachedHypRef, widget.hypothesisMarkers)) {
+        !_markersEqual(_cachedHypRef, widget.hypothesisMarkers)) {
       _cachedShowHyp = widget.prefs.showHypothesisMarkers;
       _cachedShowFomc = widget.prefs.showFomcMarkers;
       _cachedHypRef = widget.hypothesisMarkers;
@@ -393,6 +463,23 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
       _cachedBenchTicker = bt;
       _alignedBench = _AlignedBenchmark.build(pts, widget.benchmarkSeries);
     }
+  }
+
+  static bool _markersEqual(
+    List<ChartEventMarker>? a,
+    List<ChartEventMarker> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a == null || a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i].date != b[i].date ||
+          a[i].label != b[i].label ||
+          a[i].color != b[i].color ||
+          a[i].isMacro != b[i].isMacro) {
+        return false;
+      }
+    }
+    return true;
   }
 
   static int? _isoToEpochDay(String iso) {
@@ -549,19 +636,16 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
       return;
     }
 
-    // Leading-edge + 100ms trailing throttle keeps sub-panes responsive without
-    // stalling the 120Hz main canvas.
-    if (_parentSyncTimer == null || !_parentSyncTimer!.isActive) {
+    // Pure trailing debounce: zero parent rebuilds (or fl_chart sub-pane
+    // churn) mid-gesture; flushes once the user pauses or lifts.
+    _parentSyncTimer?.cancel();
+    _parentSyncTimer = Timer(_parentSyncDebounce, () {
+      final pending = _pendingParentWindow;
       _pendingParentWindow = null;
-      cb(intStart, intEnd);
-      _parentSyncTimer = Timer(const Duration(milliseconds: 100), () {
-        final pending = _pendingParentWindow;
-        _pendingParentWindow = null;
-        if (mounted && pending != null) {
-          widget.onZoomWindowChanged?.call(pending.$1, pending.$2);
-        }
-      });
-    }
+      if (mounted && pending != null) {
+        widget.onZoomWindowChanged?.call(pending.$1, pending.$2);
+      }
+    });
   }
 
   void _flushPendingWindow() {
@@ -694,6 +778,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                                 .register(
                               event,
                               (_) {
+                                _updateHover(null, size.width);
                                 final span = _viewport.span;
                                 final shift = (dx / chartW) * span;
                                 _applyContinuousWindow(
@@ -712,6 +797,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                                   .register(
                                 event,
                                 (_) {
+                                  _updateHover(null, size.width);
                                   final factor = math
                                       .exp(-dy * 0.0028)
                                       .clamp(0.65, 1.55);
@@ -728,12 +814,17 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                       },
                       onPointerPanZoomStart: (event) {
                         _stopMotion();
+                        _isPinching = false;
                         _pinchStartWindow = _viewport.viewStart;
                         _pinchStartLen = _viewport.span;
                       },
                       onPointerPanZoomUpdate: (event) {
                         if (!canPanZoom) return;
-                        if ((event.scale - 1.0).abs() > 0.012) {
+                        if (!_isPinching && (event.scale - 1.0).abs() > 0.008) {
+                          _isPinching = true;
+                        }
+                        if (_isPinching) {
+                          _updateHover(null, size.width);
                           _zoomAroundCursor(
                             zoomFactor: event.scale,
                             localDx: event.localPosition.dx,
@@ -743,6 +834,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                           );
                         } else if (event.panDelta.dx.abs() > 0.05 &&
                             _viewport.isZoomed) {
+                          _updateHover(null, size.width);
                           final shift =
                               (-event.panDelta.dx / chartW) * _viewport.span;
                           _applyContinuousWindow(
@@ -752,6 +844,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                         }
                       },
                       onPointerPanZoomEnd: (_) {
+                        _isPinching = false;
                         _pinchStartWindow = null;
                         _pinchStartLen = null;
                         _flushPendingWindow();
@@ -822,8 +915,8 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                               final dx = d.localPosition.dx - _panOriginDx!;
                               final newStart =
                                   _panOriginStart! - (dx / chartW) * span;
+                              _updateHover(null, size.width);
                               _applyContinuousWindow(newStart, newStart + span);
-                              _updateHover(d.localPosition, size.width);
                             } else {
                               _updateHover(d.localPosition, size.width);
                             }
@@ -970,52 +1063,54 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                     Positioned(
                       top: 8,
                       right: _rightPad + 4,
-                      child: ValueListenableBuilder<int?>(
-                        valueListenable: _zoomPillBars,
-                        builder: (_, barCount, _) {
-                          if (barCount == null || widget.onResetZoom == null) {
-                            return const SizedBox.shrink();
-                          }
-                          return Material(
-                            color: Colors.black54,
-                            borderRadius: BorderRadius.circular(5),
-                            child: InkWell(
+                      child: RepaintBoundary(
+                        child: ValueListenableBuilder<int?>(
+                          valueListenable: _zoomPillBars,
+                          builder: (_, barCount, _) {
+                            if (barCount == null || widget.onResetZoom == null) {
+                              return const SizedBox.shrink();
+                            }
+                            return Material(
+                              color: Colors.black54,
                               borderRadius: BorderRadius.circular(5),
-                              onTap: _resetZoom,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(5),
-                                  border: Border.all(
-                                    color: const Color(0xFF30363D),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(5),
+                                onTap: _resetZoom,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(
+                                      color: const Color(0xFF30363D),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.zoom_out_map,
+                                        size: 13,
+                                        color: Color(0xFF56D4DD),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '$barCount bars · Reset',
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          color: Color(0xFF56D4DD),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.zoom_out_map,
-                                      size: 13,
-                                      color: Color(0xFF56D4DD),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '$barCount bars · Reset',
-                                      style: const TextStyle(
-                                        fontSize: 10.5,
-                                        color: Color(0xFF56D4DD),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ],
@@ -1457,9 +1552,7 @@ class _InstitutionalChartPainter extends CustomPainter {
       logScale: effLog,
       targetCount: 5,
     );
-    final gridPaint = Paint()
-      ..color = const Color(0xFF21262D)
-      ..strokeWidth = 1.0;
+    final gridPaint = viewport.gridPaint;
 
     for (final tick in yTicks) {
       final y = yAt(tick);
@@ -1470,13 +1563,7 @@ class _InstitutionalChartPainter extends CustomPainter {
               ? '${tick >= 0 ? '+' : ''}${tick.toStringAsFixed(0)}%'
               : tick.toStringAsFixed(0))
           : '\$${tick >= 1000 ? tick.toStringAsFixed(0) : tick.toStringAsFixed(tick < 10 ? 2 : 0)}';
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: const TextStyle(fontSize: 10, color: Colors.white54),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
+      final tp = viewport.getLabelPainter(label);
       tp.paint(canvas, Offset(leftPad - tp.width - 6, y - tp.height / 2));
     }
 
@@ -1493,13 +1580,7 @@ class _InstitutionalChartPainter extends CustomPainter {
           : span <= 760
               ? (raw.length >= 7 ? raw.substring(0, 7) : raw)
               : (raw.length >= 4 ? raw.substring(0, 4) : raw);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: const TextStyle(fontSize: 10, color: Colors.white54),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
+      final tp = viewport.getLabelPainter(label);
       final dx = (x - tp.width / 2)
           .clamp(leftPad, math.max(leftPad, leftPad + chartW - tp.width));
       tp.paint(canvas, Offset(dx.toDouble(), size.height - bottomPad + 8));
@@ -1533,36 +1614,24 @@ class _InstitutionalChartPainter extends CustomPainter {
           : AppColors.negative;
       canvas.drawRect(
         Rect.fromLTRB(x0, topPad, x1, topPad + totalH),
-        Paint()..color = rc.withValues(alpha: 0.14),
+        viewport.fillPaint..color = rc.withValues(alpha: 0.14),
       );
-      canvas.drawLine(
-        Offset(x0, topPad),
-        Offset(x0, topPad + totalH),
-        Paint()
-          ..color = rc.withValues(alpha: 0.75)
-          ..strokeWidth = 1.2,
-      );
-      canvas.drawLine(
-        Offset(x1, topPad),
-        Offset(x1, topPad + totalH),
-        Paint()
-          ..color = rc.withValues(alpha: 0.75)
-          ..strokeWidth = 1.2,
-      );
+      final rulerLine = viewport.rulerLinePaint
+        ..color = rc.withValues(alpha: 0.75);
+      canvas.drawLine(Offset(x0, topPad), Offset(x0, topPad + totalH), rulerLine);
+      canvas.drawLine(Offset(x1, topPad), Offset(x1, topPad + totalH), rulerLine);
     }
 
     // Event marker vertical lines (only visible slice)
+    final mPaint = viewport.markerPaint;
     for (final entry in markers.entries) {
       if (entry.key < visStart || entry.key > visEnd) continue;
       final x = xAt(entry.key);
       final m = entry.value.first;
-      canvas.drawLine(
-        Offset(x, topPad),
-        Offset(x, topPad + priceH),
-        Paint()
-          ..color = m.color.withValues(alpha: m.isMacro ? 0.25 : 0.45)
-          ..strokeWidth = m.isMacro ? 1.0 : 1.2,
-      );
+      mPaint
+        ..color = m.color.withValues(alpha: m.isMacro ? 0.25 : 0.45)
+        ..strokeWidth = m.isMacro ? 1.0 : 1.2;
+      canvas.drawLine(Offset(x, topPad), Offset(x, topPad + priceH), mPaint);
     }
 
     // Price region sub-clip
@@ -1638,7 +1707,8 @@ class _InstitutionalChartPainter extends CustomPainter {
         fill.close();
         canvas.drawPath(
           fill,
-          Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.08),
+          viewport.fillPaint
+            ..color = const Color(0xFF38BDF8).withValues(alpha: 0.08),
         );
         _drawOptionalRange(
           canvas,
@@ -1693,9 +1763,8 @@ class _InstitutionalChartPainter extends CustomPainter {
       }
       canvas.drawPath(
         bPath,
-        Paint()
+        viewport.linePaint
           ..color = AppColors.warning
-          ..style = PaintingStyle.stroke
           ..strokeWidth = 1.9,
       );
 
@@ -1710,9 +1779,8 @@ class _InstitutionalChartPainter extends CustomPainter {
       }
       canvas.drawPath(
         tPath,
-        Paint()
+        viewport.linePaint
           ..color = AppColors.accent
-          ..style = PaintingStyle.stroke
           ..strokeWidth = 2.2,
       );
     } else if (priceMode == InstitutionalPriceMode.line) {
@@ -1731,17 +1799,20 @@ class _InstitutionalChartPainter extends CustomPainter {
         ..lineTo(xAt(visEnd), topPad + priceH)
         ..lineTo(xAt(visStart), topPad + priceH)
         ..close();
-      canvas.drawPath(area, Paint()..color = c.withValues(alpha: 0.10));
+      canvas.drawPath(area, viewport.fillPaint..color = c.withValues(alpha: 0.10));
       canvas.drawPath(
         line,
-        Paint()
+        viewport.linePaint
           ..color = c
-          ..style = PaintingStyle.stroke
           ..strokeWidth = 2.0,
       );
     } else {
       final bodyW = math.max(1.2, math.min(14.0, slotW * 0.68));
       final tickW = math.max(1.5, math.min(6.0, bodyW * 0.55));
+      final wickPaint = viewport.wickPaint
+        ..strokeWidth = slotW < 3 ? 0.8 : 1.2;
+      final posPaint = viewport.posPaint;
+      final negPaint = viewport.negPaint;
       for (int i = visStart; i <= visEnd; i++) {
         final p = points[i];
         final cx = xAt(i);
@@ -1749,10 +1820,8 @@ class _InstitutionalChartPainter extends CustomPainter {
         final yH = yAt(p.high);
         final yL = yAt(p.low);
         final yC = yAt(p.close);
-        final col = p.close >= p.open ? AppColors.positive : AppColors.negative;
-        final wickPaint = Paint()
-          ..color = col
-          ..strokeWidth = slotW < 3 ? 0.8 : 1.2;
+        final isUp = p.close >= p.open;
+        wickPaint.color = isUp ? AppColors.positive : AppColors.negative;
         canvas.drawLine(Offset(cx, yH), Offset(cx, yL), wickPaint);
         if (priceMode == InstitutionalPriceMode.ohlc) {
           canvas.drawLine(Offset(cx - tickW, yO), Offset(cx, yO), wickPaint);
@@ -1767,7 +1836,7 @@ class _InstitutionalChartPainter extends CustomPainter {
               cx + bodyW / 2,
               math.max(top + 1.2, bot),
             ),
-            Paint()..color = col,
+            isUp ? posPaint : negPaint,
           );
         }
       }
@@ -1794,13 +1863,13 @@ class _InstitutionalChartPainter extends CustomPainter {
       }
       if (maxVol > 0) {
         final barW = math.max(1.0, math.min(12.0, slotW * 0.68));
+        final volPos = viewport.volPosPaint;
+        final volNeg = viewport.volNegPaint;
         for (int i = visStart; i <= visEnd; i++) {
           final p = points[i];
           if (p.volume <= 0) continue;
           final cx = xAt(i);
           final h = (p.volume / maxVol) * volH;
-          final col = (p.close >= p.open ? AppColors.positive : AppColors.negative)
-              .withValues(alpha: 0.42);
           canvas.drawRect(
             Rect.fromLTRB(
               cx - barW / 2,
@@ -1808,7 +1877,7 @@ class _InstitutionalChartPainter extends CustomPainter {
               cx + barW / 2,
               volTop + volH,
             ),
-            Paint()..color = col,
+            p.close >= p.open ? volPos : volNeg,
           );
         }
       }
@@ -1827,7 +1896,7 @@ class _InstitutionalChartPainter extends CustomPainter {
         ..lineTo(x, y + d)
         ..lineTo(x - d, y)
         ..close();
-      canvas.drawPath(diamond, Paint()..color = m.color);
+      canvas.drawPath(diamond, viewport.markerPaint..color = m.color);
     }
 
     // Crosshair & ruler anchor dots
@@ -1838,29 +1907,25 @@ class _InstitutionalChartPainter extends CustomPainter {
       canvas.drawLine(
         Offset(hx, topPad),
         Offset(hx, topPad + totalH),
-        Paint()
-          ..color = AppColors.accent.withValues(alpha: 0.5)
-          ..strokeWidth = 1.0,
+        viewport.crosshairVPaint,
       );
       if (hoverPos.dy >= topPad && hoverPos.dy <= topPad + priceH) {
         canvas.drawLine(
           Offset(leftPad, hoverPos.dy),
           Offset(leftPad + chartW, hoverPos.dy),
-          Paint()
-            ..color = Colors.white24
-            ..strokeWidth = 0.8,
+          viewport.crosshairHPaint,
         );
       }
     }
     if (rA != null) {
       final i = rA.clamp(0, n - 1);
       final v = activeRebase ? rebase(points[i].value, tickerBase) : points[i].value;
-      canvas.drawCircle(Offset(xAt(i), yAt(v)), 4.5, Paint()..color = Colors.white);
+      canvas.drawCircle(Offset(xAt(i), yAt(v)), 4.5, viewport.whiteDotPaint);
     }
     if (rB != null) {
       final i = rB.clamp(0, n - 1);
       final v = activeRebase ? rebase(points[i].value, tickerBase) : points[i].value;
-      canvas.drawCircle(Offset(xAt(i), yAt(v)), 4.5, Paint()..color = Colors.white);
+      canvas.drawCircle(Offset(xAt(i), yAt(v)), 4.5, viewport.whiteDotPaint);
     }
 
     canvas.restore(); // end main chart clip
@@ -1874,9 +1939,7 @@ class _InstitutionalChartPainter extends CustomPainter {
     Color color, {
     String? label,
   }) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.1;
+    final paint = viewport.dashPaint..color = color;
     const dash = 5.0;
     const gap = 4.0;
     double x = x0;
@@ -1885,17 +1948,12 @@ class _InstitutionalChartPainter extends CustomPainter {
       x += dash + gap;
     }
     if (label != null) {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: TextStyle(
-            fontSize: 9.5,
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
+      final tp = viewport.getLabelPainter(
+        label,
+        fontSize: 9.5,
+        color: color,
+        weight: FontWeight.w600,
+      );
       tp.paint(
         canvas,
         Offset(x1 - tp.width - 2, math.max(2.0, y - tp.height - 2)),
@@ -1931,9 +1989,8 @@ class _InstitutionalChartPainter extends CustomPainter {
     }
     canvas.drawPath(
       path,
-      Paint()
+      viewport.linePaint
         ..color = color
-        ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth,
     );
   }
