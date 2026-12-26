@@ -8,6 +8,7 @@ import '../services/hypothesis_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/ticker_picker_dialog.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
 /// Studio for logging immutable [MarketHypothesis] records, appending
@@ -185,12 +186,61 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     });
   }
 
+  List<String> _parseTickers(String raw) => raw
+      .split(',')
+      .map((t) => t.trim().toUpperCase())
+      .where((t) => t.isNotEmpty)
+      .toList();
+
+  void _openMultiTickerPicker() {
+    final current = _parseTickers(_tickersCtrl.text);
+    showTickerPickerDialog(
+      context,
+      activeTickers: current,
+      onLoadTickers: (raw) {
+        final merged = <String>{
+          ..._parseTickers(_tickersCtrl.text),
+          ...raw
+              .split(RegExp(r'[,\s]+'))
+              .map((t) => t.trim().toUpperCase())
+              .where((t) => t.isNotEmpty),
+        };
+        setState(() => _tickersCtrl.text = merged.join(', '));
+      },
+      onLoadPortfolio: (portfolio) {
+        final tickers = portfolio.holdings
+            .map((h) => h.ticker.trim().toUpperCase())
+            .where((t) => t.isNotEmpty)
+            .toSet();
+        setState(() {
+          _tickersCtrl.text = tickers.join(', ');
+          if (portfolio.benchmarkTicker.trim().isNotEmpty) {
+            _benchmarkCtrl.text =
+                portfolio.benchmarkTicker.trim().toUpperCase();
+          }
+        });
+      },
+    );
+  }
+
+  void _openSingleTickerPicker(TextEditingController ctrl) {
+    final current = ctrl.text.trim().toUpperCase();
+    showTickerPickerDialog(
+      context,
+      activeTickers: current.isEmpty ? const [] : [current],
+      onLoadTickers: (raw) {
+        final first = raw
+            .split(RegExp(r'[,\s]+'))
+            .map((t) => t.trim().toUpperCase())
+            .where((t) => t.isNotEmpty)
+            .firstOrNull;
+        if (first != null) setState(() => ctrl.text = first);
+      },
+    );
+  }
+
   Future<void> _saveHypothesis() async {
-    final tickers = _tickersCtrl.text
-        .split(',')
-        .map((t) => t.trim().toUpperCase())
-        .where((t) => t.isNotEmpty)
-        .toList();
+    final tickers = _parseTickers(_tickersCtrl.text);
     final summary = _summaryCtrl.text.trim();
     if (summary.isEmpty) {
       _showSnack('Enter an event summary before saving.', isError: true);
@@ -508,20 +558,33 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 Expanded(
                   child: TextField(
                     controller: _tickersCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Tickers (comma-sep)',
+                    decoration: InputDecoration(
+                      labelText: 'Tickers',
                       isDense: true,
+                      suffixIcon: IconButton(
+                        tooltip: 'Browse tickers & saved portfolios',
+                        icon: const Icon(Icons.manage_search, size: 18),
+                        onPressed: _openMultiTickerPicker,
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 SizedBox(
-                  width: 84,
+                  width: 96,
                   child: TextField(
                     controller: _benchmarkCtrl,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Bench',
                       isDense: true,
+                      suffixIcon: IconButton(
+                        tooltip: 'Pick benchmark ticker',
+                        icon: const Icon(Icons.manage_search, size: 16),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () =>
+                            _openSingleTickerPicker(_benchmarkCtrl),
+                      ),
                     ),
                   ),
                 ),
@@ -1186,11 +1249,21 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                   ),
                 ),
                 SizedBox(
-                  width: 110,
+                  width: 128,
                   child: TextField(
                     controller: _fromTickerCtrl,
-                    decoration: const InputDecoration(
-                        labelText: 'Sell Ticker', isDense: true),
+                    decoration: InputDecoration(
+                      labelText: 'Sell Ticker',
+                      isDense: true,
+                      suffixIcon: IconButton(
+                        tooltip: 'Pick sell ticker',
+                        icon: const Icon(Icons.manage_search, size: 16),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () =>
+                            _openSingleTickerPicker(_fromTickerCtrl),
+                      ),
+                    ),
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
@@ -1216,11 +1289,21 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                   ),
                 ),
                 SizedBox(
-                  width: 110,
+                  width: 128,
                   child: TextField(
                     controller: _toTickerCtrl,
-                    decoration: const InputDecoration(
-                        labelText: 'Buy Ticker', isDense: true),
+                    decoration: InputDecoration(
+                      labelText: 'Buy Ticker',
+                      isDense: true,
+                      suffixIcon: IconButton(
+                        tooltip: 'Pick buy ticker',
+                        icon: const Icon(Icons.manage_search, size: 16),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () =>
+                            _openSingleTickerPicker(_toTickerCtrl),
+                      ),
+                    ),
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
