@@ -169,4 +169,66 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'InstitutionalMarketChart supports scroll zoom, horizontal drag pan, and reset',
+    (tester) async {
+      final pts = _sampleOhlcv(count: 200);
+      int start = 0;
+      int end = pts.length;
+      bool zoomed = false;
+
+      await tester.pumpWidget(
+        StatefulBuilder(
+          builder: (context, setState) => _wrap(
+            InstitutionalMarketChart(
+              ticker: 'SPY',
+              fullPoints: pts,
+              rangeOffset: start,
+              rangeEnd: end,
+              isZoomed: zoomed,
+              prefs: const InstitutionalChartPrefs(),
+              onZoomWindowChanged: (s, e) => setState(() {
+                start = s;
+                end = e;
+                zoomed = true;
+              }),
+              onResetZoom: () => setState(() {
+                start = 0;
+                end = pts.length;
+                zoomed = false;
+              }),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final rect = tester.getRect(find.byType(InstitutionalMarketChart));
+      // Simulate scroll-up wheel event to zoom in.
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(pointer.hover(rect.center));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
+      await tester.pumpAndSettle();
+      expect(zoomed, isTrue);
+      final zoomedLen = end - start;
+      expect(zoomedLen, lessThan(pts.length));
+      expect(find.textContaining('bars · Reset'), findsOneWidget);
+
+      // Drag left to pan forward in time while preserving window width.
+      final beforeStart = start;
+      await tester.dragFrom(rect.center, const Offset(-140, 0));
+      await tester.pumpAndSettle();
+      expect(end - start, zoomedLen);
+      expect(start, greaterThan(beforeStart));
+
+      // Click the Reset pill to restore the full series.
+      await tester.tap(find.textContaining('bars · Reset'));
+      await tester.pumpAndSettle();
+      expect(zoomed, isFalse);
+      expect(start, 0);
+      expect(end, pts.length);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

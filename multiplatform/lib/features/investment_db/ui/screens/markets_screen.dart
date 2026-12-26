@@ -54,6 +54,8 @@ class _MarketsScreenState extends State<MarketsScreen> {
   bool _detailLoading = false;
   bool _expandedChart = false;
   bool _measureMode = false;
+  int? _zoomStart;
+  int? _zoomEnd;
   _RangePreset _range = _RangePreset.y1;
   InstitutionalChartPrefs _chartPrefs = const InstitutionalChartPrefs();
   final Map<String, List<SeriesPoint>> _benchCache = {};
@@ -132,6 +134,8 @@ class _MarketsScreenState extends State<MarketsScreen> {
       _fullPoints = const [];
       _fullOhlcv = const [];
       _yahooInfo = null;
+      _zoomStart = null;
+      _zoomEnd = null;
     });
     try {
       final ohlcv = await widget.db.getOhlcvSeries(item.id);
@@ -227,9 +231,24 @@ class _MarketsScreenState extends State<MarketsScreen> {
     return _fullOhlcv.length - _range.tradingDays;
   }
 
+  int get _effectiveRangeStart {
+    if (_fullOhlcv.isEmpty) return 0;
+    if (_zoomStart != null) return _zoomStart!.clamp(0, _fullOhlcv.length);
+    return _rangeOffset;
+  }
+
+  int get _effectiveRangeEnd {
+    if (_fullOhlcv.isEmpty) return 0;
+    final start = _effectiveRangeStart;
+    if (_zoomEnd != null) return _zoomEnd!.clamp(start, _fullOhlcv.length);
+    return _fullOhlcv.length;
+  }
+
+  bool get _isZoomed => _zoomStart != null || _zoomEnd != null;
+
   List<OhlcvPoint> get _rangedOhlcv {
     if (_fullOhlcv.isEmpty) return const [];
-    return _fullOhlcv.sublist(_rangeOffset);
+    return _fullOhlcv.sublist(_effectiveRangeStart, _effectiveRangeEnd);
   }
 
   List<ChartEventMarker> _hypothesisMarkersFor(String ticker) {
@@ -329,6 +348,12 @@ class _MarketsScreenState extends State<MarketsScreen> {
 
   List<SeriesPoint> get _rangedPoints {
     if (_fullPoints.isEmpty) return const [];
+    if (_expandedChart && _isZoomed) {
+      return _fullPoints.sublist(
+        _effectiveRangeStart.clamp(0, _fullPoints.length),
+        _effectiveRangeEnd.clamp(0, _fullPoints.length),
+      );
+    }
     if (_range.tradingDays <= 0 || _fullPoints.length <= _range.tradingDays) {
       return _fullPoints;
     }
@@ -719,7 +744,8 @@ class _MarketsScreenState extends State<MarketsScreen> {
             InstitutionalMarketChart(
               ticker: sel.id,
               fullPoints: _fullOhlcv,
-              rangeOffset: _rangeOffset,
+              rangeOffset: _effectiveRangeStart,
+              rangeEnd: _effectiveRangeEnd,
               prefs: _chartPrefs,
               benchmarkTicker: _chartPrefs.benchmarkTicker,
               benchmarkSeries: _chartPrefs.benchmarkTicker == null
@@ -731,6 +757,15 @@ class _MarketsScreenState extends State<MarketsScreen> {
               costBasis: _costBasisByTicker[sel.id],
               invalidationPrice: _invalidationByTicker[sel.id],
               measureMode: _measureMode,
+              isZoomed: _isZoomed,
+              onZoomWindowChanged: (start, end) => setState(() {
+                _zoomStart = start;
+                _zoomEnd = end;
+              }),
+              onResetZoom: () => setState(() {
+                _zoomStart = null;
+                _zoomEnd = null;
+              }),
               hypothesisMarkers: _hypothesisMarkersFor(sel.id),
             ),
             const SizedBox(height: 12),
@@ -823,7 +858,11 @@ class _MarketsScreenState extends State<MarketsScreen> {
                     label: Text(r.label, style: const TextStyle(fontSize: 11)),
                     selected: _range == r,
                     visualDensity: VisualDensity.compact,
-                    onSelected: (_) => setState(() => _range = r),
+                    onSelected: (_) => setState(() {
+                      _range = r;
+                      _zoomStart = null;
+                      _zoomEnd = null;
+                    }),
                   );
                 }).toList(),
               ),

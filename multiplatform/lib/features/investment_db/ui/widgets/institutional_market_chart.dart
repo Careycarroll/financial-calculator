@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../theme/app_theme.dart';
@@ -37,6 +38,7 @@ class InstitutionalMarketChart extends StatefulWidget {
   final String ticker;
   final List<OhlcvPoint> fullPoints;
   final int rangeOffset;
+  final int? rangeEnd;
   final InstitutionalChartPrefs prefs;
   final String? benchmarkTicker;
   final List<SeriesPoint> benchmarkSeries;
@@ -45,6 +47,9 @@ class InstitutionalMarketChart extends StatefulWidget {
   final double? costBasis;
   final double? invalidationPrice;
   final bool measureMode;
+  final bool isZoomed;
+  final void Function(int start, int end)? onZoomWindowChanged;
+  final VoidCallback? onResetZoom;
   final List<ChartEventMarker> hypothesisMarkers;
   final double height;
 
@@ -53,6 +58,7 @@ class InstitutionalMarketChart extends StatefulWidget {
     required this.ticker,
     required this.fullPoints,
     required this.rangeOffset,
+    this.rangeEnd,
     required this.prefs,
     this.benchmarkTicker,
     this.benchmarkSeries = const [],
@@ -61,6 +67,9 @@ class InstitutionalMarketChart extends StatefulWidget {
     this.costBasis,
     this.invalidationPrice,
     this.measureMode = false,
+    this.isZoomed = false,
+    this.onZoomWindowChanged,
+    this.onResetZoom,
     this.hypothesisMarkers = const [],
     this.height = 440,
   });
@@ -79,11 +88,19 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
   Offset? _hoverPos;
   int? _rulerA;
   int? _rulerB;
+  int? _panOriginStart;
+  double? _panOriginDx;
+
+  int get _effectiveEnd =>
+      (widget.rangeEnd ?? widget.fullPoints.length)
+          .clamp(0, widget.fullPoints.length);
+
+  int get _effectiveStart =>
+      widget.rangeOffset.clamp(0, _effectiveEnd);
 
   List<OhlcvPoint> get _visiblePoints {
     if (widget.fullPoints.isEmpty) return const [];
-    final start = widget.rangeOffset.clamp(0, widget.fullPoints.length);
-    return widget.fullPoints.sublist(start);
+    return widget.fullPoints.sublist(_effectiveStart, _effectiveEnd);
   }
 
   @override
@@ -91,10 +108,48 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.ticker != widget.ticker ||
         oldWidget.rangeOffset != widget.rangeOffset ||
+        oldWidget.rangeEnd != widget.rangeEnd ||
         oldWidget.fullPoints != widget.fullPoints) {
       _rulerA = null;
       _rulerB = null;
     }
+  }
+
+  void _applyZoom({
+    required bool zoomIn,
+    required double localDx,
+    required double widgetWidth,
+    double stepFrac = 0.12,
+  }) {
+    final cb = widget.onZoomWindowChanged;
+    final totalLen = widget.fullPoints.length;
+    if (cb == null || totalLen <= 10) return;
+    final start = _effectiveStart;
+    final curLen = _effectiveEnd - start;
+    final delta = math.max(1, (curLen * stepFrac).round());
+    final newLen = (zoomIn ? curLen - delta : curLen + delta).clamp(10, totalLen);
+    if (newLen == curLen) return;
+    final chartW = math.max(1.0, widgetWidth - _leftPad - _rightPad);
+    final anchor = ((localDx - _leftPad) / chartW).clamp(0.0, 1.0);
+    final diff = curLen - newLen;
+    final newStart = (start + (diff * anchor).round()).clamp(0, totalLen - newLen);
+    if (newLen >= totalLen) {
+      widget.onResetZoom?.call();
+    } else {
+      cb(newStart, newStart + newLen);
+    }
+  }
+
+  void _applyPanByBars(int shiftBars) {
+    final cb = widget.onZoomWindowChanged;
+    final totalLen = widget.fullPoints.length;
+    if (cb == null || shiftBars == 0) return;
+    final start = _effectiveStart;
+    final curLen = _effectiveEnd - start;
+    if (curLen >= totalLen) return;
+    final newStart = (start + shiftBars).clamp(0, totalLen - curLen);
+    if (newStart == start) return;
+    cb(newStart, newStart + curLen);
   }
 
   int? _indexForDx(double dx, Size size, int count) {
@@ -186,8 +241,10 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
     }
 
     final fullValues = [for (final p in widget.fullPoints) p.value];
-    final startIdx = widget.rangeOffset.clamp(0, widget.fullPoints.length);
-    List<double?> sliceIndicator(List<double?> full) => full.sublist(startIdx);
+    final startIdx = _effectiveStart;
+    final endIdx = _effectiveEnd;
+    List<double?> sliceIndicator(List<double?> full) =>
+        full.sublist(startIdx, endIdx);
 
     final rebased = (widget.benchmarkTicker != null &&
             widget.benchmarkTicker!.isNotEmpty &&
@@ -246,139 +303,298 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
                     ? null
                     : _indexForDx(_hoverPos!.dx, size, pts.length);
 
-                return MouseRegion(
-                  cursor: widget.measureMode
-                      ? SystemMouseCursors.cell
-                      : SystemMouseCursors.precise,
-                  onHover: (e) => setState(() => _hoverPos = e.localPosition),
-                  onExit: (_) => setState(() => _hoverPos = null),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: widget.measureMode
-                        ? (d) {
-                            final idx =
-                                _indexForDx(d.localPosition.dx, size, pts.length);
-                            if (idx == null) return;
-                            setState(() {
-                              if (_rulerA == null || _rulerB != null) {
-                                _rulerA = idx;
-                                _rulerB = null;
-                              } else {
-                                _rulerB = idx;
-                              }
-                            });
-                          }
-                        : null,
-                    onPanStart: widget.measureMode
-                        ? (d) {
-                            final idx =
-                                _indexForDx(d.localPosition.dx, size, pts.length);
-                            if (idx == null) return;
-                            setState(() {
-                              _rulerA = idx;
-                              _rulerB = idx;
-                              _hoverPos = d.localPosition;
-                            });
-                          }
-                        : null,
-                    onPanUpdate: (d) {
-                      final idx =
-                          _indexForDx(d.localPosition.dx, size, pts.length);
-                      setState(() {
-                        _hoverPos = d.localPosition;
-                        if (widget.measureMode && _rulerA != null && idx != null) {
-                          _rulerB = idx;
+                final canPanDrag = !widget.measureMode &&
+                    widget.onZoomWindowChanged != null &&
+                    (_effectiveEnd - _effectiveStart) < widget.fullPoints.length;
+
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Listener(
+                      behavior: HitTestBehavior.translucent,
+                  onPointerSignal: (event) {
+                    if (event is PointerScrollEvent &&
+                        widget.onZoomWindowChanged != null &&
+                        widget.fullPoints.length > 10) {
+                      final dx = event.scrollDelta.dx;
+                      final dy = event.scrollDelta.dy;
+                      if (dx.abs() > dy.abs() &&
+                          (_effectiveEnd - _effectiveStart) <
+                              widget.fullPoints.length) {
+                        GestureBinding.instance.pointerSignalResolver.register(
+                          event,
+                          (_) {
+                            final barsPerPx = (_effectiveEnd - _effectiveStart) /
+                                math.max(10.0, size.width - _leftPad - _rightPad);
+                            final shift = (dx * barsPerPx).round();
+                            _applyPanByBars(shift == 0 ? (dx > 0 ? 1 : -1) : shift);
+                          },
+                        );
+                      } else if (dy.abs() > 0.1) {
+                        final curLen = _effectiveEnd - _effectiveStart;
+                        final zoomIn = dy < 0;
+                        final atBoundary = (zoomIn && curLen <= 10) ||
+                            (!zoomIn && curLen >= widget.fullPoints.length);
+                        if (!atBoundary) {
+                          GestureBinding.instance.pointerSignalResolver.register(
+                            event,
+                            (_) => _applyZoom(
+                              zoomIn: zoomIn,
+                              localDx: event.localPosition.dx,
+                              widgetWidth: size.width,
+                            ),
+                          );
                         }
-                      });
-                    },
-                    onPanEnd: (_) {
-                      if (!widget.measureMode) {
-                        setState(() => _hoverPos = null);
                       }
-                    },
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned.fill(
-                          child: CustomPaint(
-                            painter: _InstitutionalChartPainter(
-                              points: pts,
-                              priceMode: widget.prefs.priceMode,
-                              logScale: effectiveLog,
-                              hasVolume: hasVolume,
+                    }
+                  },
+                  onPointerPanZoomUpdate: (event) {
+                    if (widget.onZoomWindowChanged == null ||
+                        widget.fullPoints.length <= 10) {
+                      return;
+                    }
+                    if ((event.scale - 1.0).abs() > 0.06) {
+                      _applyZoom(
+                        zoomIn: event.scale > 1.0,
+                        localDx: event.localPosition.dx,
+                        widgetWidth: size.width,
+                        stepFrac: ((event.scale - 1.0).abs() * 0.18)
+                            .clamp(0.02, 0.15),
+                      );
+                    } else if (event.panDelta.dx.abs() > 1.0 &&
+                        (_effectiveEnd - _effectiveStart) <
+                            widget.fullPoints.length) {
+                      final barsPerPx = (_effectiveEnd - _effectiveStart) /
+                          math.max(10.0, size.width - _leftPad - _rightPad);
+                      final shift = (-event.panDelta.dx * barsPerPx).round();
+                      _applyPanByBars(
+                        shift == 0 ? (event.panDelta.dx < 0 ? 1 : -1) : shift,
+                      );
+                    }
+                  },
+                  child: MouseRegion(
+                    cursor: widget.measureMode
+                        ? SystemMouseCursors.cell
+                        : (canPanDrag
+                              ? SystemMouseCursors.grab
+                              : SystemMouseCursors.precise),
+                    onHover: (e) => setState(() => _hoverPos = e.localPosition),
+                    onExit: (_) => setState(() => _hoverPos = null),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onDoubleTap: (widget.isZoomed && widget.onResetZoom != null)
+                          ? widget.onResetZoom
+                          : null,
+                      onTapDown: widget.measureMode
+                          ? (d) {
+                              final idx = _indexForDx(
+                                d.localPosition.dx,
+                                size,
+                                pts.length,
+                              );
+                              if (idx == null) return;
+                              setState(() {
+                                if (_rulerA == null || _rulerB != null) {
+                                  _rulerA = idx;
+                                  _rulerB = null;
+                                } else {
+                                  _rulerB = idx;
+                                }
+                              });
+                            }
+                          : null,
+                      onPanStart: (widget.measureMode || canPanDrag)
+                          ? (d) {
+                              if (widget.measureMode) {
+                                final idx = _indexForDx(
+                                  d.localPosition.dx,
+                                  size,
+                                  pts.length,
+                                );
+                                if (idx == null) return;
+                                setState(() {
+                                  _rulerA = idx;
+                                  _rulerB = idx;
+                                  _hoverPos = d.localPosition;
+                                });
+                              } else {
+                                _panOriginStart = _effectiveStart;
+                                _panOriginDx = d.localPosition.dx;
+                              }
+                            }
+                          : null,
+                      onPanUpdate: (d) {
+                        if (widget.measureMode) {
+                          final idx = _indexForDx(
+                            d.localPosition.dx,
+                            size,
+                            pts.length,
+                          );
+                          setState(() {
+                            _hoverPos = d.localPosition;
+                            if (_rulerA != null && idx != null) {
+                              _rulerB = idx;
+                            }
+                          });
+                        } else if (canPanDrag &&
+                            _panOriginStart != null &&
+                            _panOriginDx != null) {
+                          final chartW =
+                              math.max(10.0, size.width - _leftPad - _rightPad);
+                          final curLen = _effectiveEnd - _effectiveStart;
+                          final totalLen = widget.fullPoints.length;
+                          final dx = d.localPosition.dx - _panOriginDx!;
+                          final shift = (-(dx / chartW) * curLen).round();
+                          final newStart = (_panOriginStart! + shift)
+                              .clamp(0, totalLen - curLen);
+                          if (newStart != _effectiveStart) {
+                            widget.onZoomWindowChanged!(
+                              newStart,
+                              newStart + curLen,
+                            );
+                          }
+                          setState(() => _hoverPos = d.localPosition);
+                        } else {
+                          setState(() => _hoverPos = d.localPosition);
+                        }
+                      },
+                      onPanEnd: (_) {
+                        _panOriginStart = null;
+                        _panOriginDx = null;
+                        if (!widget.measureMode) {
+                          setState(() => _hoverPos = null);
+                        }
+                      },
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned.fill(
+                            child: CustomPaint(
+                              painter: _InstitutionalChartPainter(
+                                points: pts,
+                                priceMode: widget.prefs.priceMode,
+                                logScale: effectiveLog,
+                                hasVolume: hasVolume,
+                                rebased: rebased,
+                                rebaseAsPercent: widget.prefs.rebaseAsPercent,
+                                sma50: sma50,
+                                sma200: sma200,
+                                ema20: ema20,
+                                bbUpper: bbUpper,
+                                bbMid: bbMid,
+                                bbLower: bbLower,
+                                low52w:
+                                    !comparing && widget.prefs.show52WeekLines
+                                        ? widget.low52w
+                                        : null,
+                                high52w:
+                                    !comparing && widget.prefs.show52WeekLines
+                                        ? widget.high52w
+                                        : null,
+                                costBasis: comparing ? null : widget.costBasis,
+                                invalidationPrice:
+                                    comparing ? null : widget.invalidationPrice,
+                                markers: markerMap,
+                                hoverPos: _hoverPos,
+                                hoverIdx: hoverIdx,
+                                rulerA: _rulerA,
+                                rulerB: _rulerB,
+                              ),
+                            ),
+                          ),
+                          if (hoverIdx != null && _hoverPos != null)
+                            _buildTooltip(
+                              size: size,
+                              anchor: _hoverPos!,
+                              idx: hoverIdx,
+                              pts: pts,
                               rebased: rebased,
-                              rebaseAsPercent: widget.prefs.rebaseAsPercent,
                               sma50: sma50,
                               sma200: sma200,
                               ema20: ema20,
                               bbUpper: bbUpper,
-                              bbMid: bbMid,
                               bbLower: bbLower,
-                              low52w:
-                                  !comparing && widget.prefs.show52WeekLines
-                                      ? widget.low52w
-                                      : null,
-                              high52w:
-                                  !comparing && widget.prefs.show52WeekLines
-                                      ? widget.high52w
-                                      : null,
-                              costBasis: comparing ? null : widget.costBasis,
-                              invalidationPrice:
-                                  comparing ? null : widget.invalidationPrice,
-                              markers: markerMap,
-                              hoverPos: _hoverPos,
-                              hoverIdx: hoverIdx,
-                              rulerA: _rulerA,
-                              rulerB: _rulerB,
+                              markers: markerMap[hoverIdx],
                             ),
-                          ),
-                        ),
-                        if (hoverIdx != null && _hoverPos != null)
-                          _buildTooltip(
-                            size: size,
-                            anchor: _hoverPos!,
-                            idx: hoverIdx,
-                            pts: pts,
-                            rebased: rebased,
-                            sma50: sma50,
-                            sma200: sma200,
-                            ema20: ema20,
-                            bbUpper: bbUpper,
-                            bbLower: bbLower,
-                            markers: markerMap[hoverIdx],
-                          ),
-                        if (comparing)
-                          Positioned(
-                            top: 8,
-                            left: _leftPad + 8,
-                            child: IgnorePointer(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black54,
-                                  borderRadius: BorderRadius.circular(5),
-                                  border: Border.all(
-                                    color: const Color(0xFF30363D),
+                          if (comparing)
+                            Positioned(
+                              top: 8,
+                              left: _leftPad + 8,
+                              child: IgnorePointer(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
                                   ),
-                                ),
-                                child: Text(
-                                  '${widget.ticker} vs ${widget.benchmarkTicker} • Rebased to '
-                                  '${widget.prefs.rebaseAsPercent ? '0%' : '100'} (${rebased.baseDate})',
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    color: Colors.white70,
-                                    fontWeight: FontWeight.w600,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black54,
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(
+                                      color: const Color(0xFF30363D),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${widget.ticker} vs ${widget.benchmarkTicker} • Rebased to '
+                                    '${widget.prefs.rebaseAsPercent ? '0%' : '100'} (${rebased.baseDate})',
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      color: Colors.white70,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
+                ),
+                    if (widget.isZoomed && widget.onResetZoom != null)
+                      Positioned(
+                        top: 8,
+                        right: _rightPad + 4,
+                        child: Material(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(5),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(5),
+                            onTap: widget.onResetZoom,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: const Color(0xFF30363D),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.zoom_out_map,
+                                    size: 13,
+                                    color: Color(0xFF56D4DD),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${pts.length} bars · Reset',
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      color: Color(0xFF56D4DD),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 );
               },
             ),
@@ -793,11 +1009,15 @@ class _InstitutionalChartPainter extends CustomPainter {
           ? 0
           : ((i / (xTickCount - 1)) * (n - 1)).round();
       final x = xAt(idx);
+      final raw = points[idx].date;
+      final label = n <= 180
+          ? (raw.length >= 10 ? raw.substring(5) : raw)
+          : n <= 760
+              ? (raw.length >= 7 ? raw.substring(0, 7) : raw)
+              : (raw.length >= 4 ? raw.substring(0, 4) : raw);
       final tp = TextPainter(
         text: TextSpan(
-          text: points[idx].date.length >= 7
-              ? points[idx].date.substring(0, 7)
-              : points[idx].date,
+          text: label,
           style: const TextStyle(fontSize: 10, color: Colors.white54),
         ),
         textDirection: TextDirection.ltr,
