@@ -254,4 +254,81 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'InstitutionalMarketChart does not snap back on delayed parent echoes or pan-to-pinch',
+    (tester) async {
+      final pts = _sampleOhlcv(count: 250);
+      int propStart = 50;
+      int propEnd = 200;
+      final emitted = <(int, int)>[];
+      late StateSetter hostSetState;
+
+      await tester.pumpWidget(
+        StatefulBuilder(
+          builder: (context, setState) {
+            hostSetState = setState;
+            return _wrap(
+              InstitutionalMarketChart(
+                ticker: 'AAPL',
+                fullPoints: pts,
+                rangeOffset: propStart,
+                rangeEnd: propEnd,
+                isZoomed: true,
+                prefs: const InstitutionalChartPrefs(),
+                onZoomWindowChanged: (s, e) => emitted.add((s, e)),
+                onResetZoom: () {},
+              ),
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final rect = tester.getRect(find.byType(InstitutionalMarketChart));
+      // Pan right-to-left (forward) so flush emits (s1, e1).
+      final p = TestPointer(7, PointerDeviceKind.trackpad);
+      await tester.sendEventToBinding(p.panZoomStart(rect.center));
+      await tester.sendEventToBinding(
+        p.panZoomUpdate(rect.center, pan: const Offset(-100, 0)),
+      );
+      await tester.sendEventToBinding(p.panZoomEnd());
+      await tester.pump();
+      expect(emitted.length, 1);
+      final firstEmit = emitted.last;
+      expect(firstEmit.$1, greaterThan(50));
+
+      // Before the host echoes firstEmit back, start another swipe forward.
+      await tester.sendEventToBinding(p.panZoomStart(rect.center));
+      await tester.sendEventToBinding(
+        p.panZoomUpdate(rect.center, pan: const Offset(-60, 0)),
+      );
+      // Slight scale jitter (1.009) during pan must not switch to pinch mode.
+      await tester.sendEventToBinding(
+        p.panZoomUpdate(rect.center, pan: const Offset(-80, 0), scale: 1.009),
+      );
+      // Now deliver the stale firstEmit echo mid-gesture: must be ignored.
+      hostSetState(() {
+        propStart = firstEmit.$1;
+        propEnd = firstEmit.$2;
+      });
+      await tester.pump();
+
+      // Switch to genuine pinch (scale > 1.02 latches anchor without jumping,
+      // then subsequent scale zooms smoothly from the panned position).
+      await tester.sendEventToBinding(
+        p.panZoomUpdate(rect.center, pan: const Offset(-80, 0), scale: 1.25),
+      );
+      await tester.sendEventToBinding(
+        p.panZoomUpdate(rect.center, pan: const Offset(-80, 0), scale: 1.50),
+      );
+      await tester.sendEventToBinding(p.panZoomEnd());
+      await tester.pump();
+      expect(emitted.length, 2);
+      final secondEmit = emitted.last;
+      expect(secondEmit.$1, greaterThan(firstEmit.$1));
+      expect(secondEmit.$2 - secondEmit.$1, lessThan(150));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

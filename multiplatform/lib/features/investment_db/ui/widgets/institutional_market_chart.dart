@@ -251,7 +251,9 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
   double? _panOriginDx;
   double? _pinchStartWindow;
   double? _pinchStartLen;
+  double _pinchStartScale = 1.0;
   bool _isPinching = false;
+  bool _isGestureActive = false;
   double _lastWidgetWidth = 800.0;
 
   // Debounced parent / sub-pane sync (zero MarketsScreen rebuilds during
@@ -259,6 +261,9 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
   static const Duration _parentSyncDebounce = Duration(milliseconds: 180);
   Timer? _parentSyncTimer;
   (int, int)? _pendingParentWindow;
+  // Tracks recently emitted windows so delayed parent rebuild echoes can never
+  // snap the live camera back to an earlier position when a new scroll starts.
+  final List<(int, int)> _emittedParentWindows = [];
 
   // Cached per-ticker derived arrays (zero recomputation during gestures).
   List<OhlcvPoint>? _cachedPointsRef;
@@ -402,6 +407,8 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
     _parentSyncTimer?.cancel();
     _parentSyncTimer = null;
     _pendingParentWindow = null;
+    _emittedParentWindows.clear();
+    _isGestureActive = false;
     _stopMotion();
     _viewport.totalLen = widget.fullPoints.length.toDouble();
     _viewport.viewStart = 0.0;
@@ -411,6 +418,16 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
     _clearRuler();
     _updateZoomPill();
     widget.onResetZoom?.call();
+  }
+
+  void _emitParentWindow(int start, int end) {
+    final cb = widget.onZoomWindowChanged;
+    if (cb == null) return;
+    if (_emittedParentWindows.length >= 8) {
+      _emittedParentWindows.removeAt(0);
+    }
+    _emittedParentWindows.add((start, end));
+    cb(start, end);
   }
 
   void _ensureDataCache() {
@@ -564,23 +581,33 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
     if (dataChanged) {
       _parentSyncTimer?.cancel();
       _pendingParentWindow = null;
+      _emittedParentWindows.clear();
+      _isGestureActive = false;
       _stopMotion();
       _pinchStartLen = null;
       _pinchStartWindow = null;
+      _pinchStartScale = 1.0;
       _syncCameraFromWidget();
       _clearRuler();
       _tooltipNotifier.value = null;
     } else if (rangePropChanged) {
-      // Adopt parent range when it wasn't just echoed from our own flush.
-      final pending = _pendingParentWindow;
-      final matchesPending =
-          pending != null && pending.$1 == widget.rangeOffset && pending.$2 == propEnd;
-      final curMatches = _viewport.viewStart.round() == widget.rangeOffset &&
-          _viewport.viewEnd.round() == propEnd;
-      if (!matchesPending && !curMatches && _parentSyncTimer?.isActive != true) {
-        _stopMotion();
-        _syncCameraFromWidget();
-        _clearRuler();
+      // Ignore delayed echoes of our own emitted windows (e.g. when a new
+      // swipe or trackpad momentum starts right after a flush) so the camera
+      // never snaps back to an earlier position.
+      final propWindow = (widget.rangeOffset, propEnd);
+      final echoIdx = _emittedParentWindows.indexOf(propWindow);
+      if (echoIdx >= 0) {
+        _emittedParentWindows.removeRange(0, echoIdx + 1);
+      } else {
+        final curMatches = _viewport.viewStart.round() == widget.rangeOffset &&
+            _viewport.viewEnd.round() == propEnd;
+        if (!curMatches &&
+            !_isGestureActive &&
+            _parentSyncTimer?.isActive != true) {
+          _stopMotion();
+          _syncCameraFromWidget();
+          _clearRuler();
+        }
       }
     }
     if (modeChanged) {
@@ -618,11 +645,15 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
 
     final intStart = clampedStart.round().clamp(0, widget.fullPoints.length);
     final intEnd = clampedEnd.round().clamp(intStart, widget.fullPoints.length);
-    if (intEnd - intStart >= widget.fullPoints.length &&
+    final propEnd = widget.rangeEnd ?? widget.fullPoints.length;
+    if (!_viewport.isZoomed &&
+        widget.rangeOffset == 0 &&
+        propEnd == widget.fullPoints.length &&
         widget.onResetZoom != null) {
       _parentSyncTimer?.cancel();
       _parentSyncTimer = null;
       _pendingParentWindow = null;
+      _emittedParentWindows.clear();
       widget.onResetZoom!.call();
       return;
     }
@@ -632,7 +663,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
       _parentSyncTimer?.cancel();
       _parentSyncTimer = null;
       _pendingParentWindow = null;
-      cb(intStart, intEnd);
+      _emitParentWindow(intStart, intEnd);
       return;
     }
 
@@ -643,7 +674,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
       final pending = _pendingParentWindow;
       _pendingParentWindow = null;
       if (mounted && pending != null) {
-        widget.onZoomWindowChanged?.call(pending.$1, pending.$2);
+        _emitParentWindow(pending.$1, pending.$2);
       }
     });
   }
@@ -654,7 +685,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
     _parentSyncTimer = null;
     _pendingParentWindow = null;
     if (pending != null) {
-      widget.onZoomWindowChanged?.call(pending.$1, pending.$2);
+      _emitParentWindow(pending.$1, pending.$2);
     }
   }
 
@@ -814,19 +845,27 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                       },
                       onPointerPanZoomStart: (event) {
                         _stopMotion();
+                        _isGestureActive = true;
                         _isPinching = false;
-                        _pinchStartWindow = _viewport.viewStart;
-                        _pinchStartLen = _viewport.span;
+                        _pinchStartWindow = null;
+                        _pinchStartLen = null;
+                        _pinchStartScale = 1.0;
                       },
                       onPointerPanZoomUpdate: (event) {
                         if (!canPanZoom) return;
-                        if (!_isPinching && (event.scale - 1.0).abs() > 0.008) {
+                        if (!_isPinching && (event.scale - 1.0).abs() > 0.02) {
                           _isPinching = true;
+                          // Capture anchor at the instant pinch latches so
+                          // panning first never snaps back to touch-down origin.
+                          _pinchStartWindow = _viewport.viewStart;
+                          _pinchStartLen = _viewport.span;
+                          _pinchStartScale = event.scale > 0 ? event.scale : 1.0;
                         }
                         if (_isPinching) {
                           _updateHover(null, size.width);
+                          final relScale = event.scale / _pinchStartScale;
                           _zoomAroundCursor(
-                            zoomFactor: event.scale,
+                            zoomFactor: relScale,
                             localDx: event.localPosition.dx,
                             widgetWidth: size.width,
                             anchorStart: _pinchStartWindow,
@@ -844,9 +883,11 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                         }
                       },
                       onPointerPanZoomEnd: (_) {
+                        _isGestureActive = false;
                         _isPinching = false;
                         _pinchStartWindow = null;
                         _pinchStartLen = null;
+                        _pinchStartScale = 1.0;
                         _flushPendingWindow();
                       },
                       child: MouseRegion(
@@ -884,6 +925,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                           onPanStart: (widget.measureMode || canPanZoom)
                               ? (d) {
                                   _stopMotion();
+                                  _isGestureActive = true;
                                   if (widget.measureMode) {
                                     final idx = _indexForDx(
                                       d.localPosition.dx,
@@ -921,7 +963,14 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                               _updateHover(d.localPosition, size.width);
                             }
                           },
+                          onPanCancel: () {
+                            _isGestureActive = false;
+                            _panOriginStart = null;
+                            _panOriginDx = null;
+                            _flushPendingWindow();
+                          },
                           onPanEnd: (d) {
+                            _isGestureActive = false;
                             final wasPanning = _panOriginStart != null;
                             _panOriginStart = null;
                             _panOriginDx = null;
