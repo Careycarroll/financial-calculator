@@ -110,7 +110,7 @@ class _GridCell {
       x: clampedX,
       y: math.max(0, y),
       w: clampedW,
-      h: h.clamp(2, 24),
+      h: h.clamp(1, 96),
       hidden: (j['hidden'] as bool?) ?? false,
     );
   }
@@ -144,6 +144,20 @@ class CustomizableDashboardGrid extends StatefulWidget {
 class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
   static const _storagePrefix = 'fc_dash_grid_v2_';
   static const int _designColumns = 12;
+  static const double _minCardPx = 64.0;
+  static const double _maxCardPx = 1200.0;
+  static const double _minChartPx = 140.0;
+  static const double _maxChartPx = 640.0;
+
+  int _rowsForPx(double px, {bool round = false}) {
+    final raw = (px + widget.gap) / (_rowHeight + widget.gap);
+    return round ? raw.round() : raw.ceil();
+  }
+
+  int get _minRows => math.max(1, _rowsForPx(_minCardPx));
+  int get _maxRows => math.max(_minRows, _rowsForPx(_maxCardPx));
+  int get _minChartRows => math.max(_minRows, _rowsForPx(_minChartPx));
+  int get _maxChartRows => math.max(_minChartRows, _rowsForPx(_maxChartPx));
 
   bool _editMode = false;
   List<_GridCell> _cells = [];
@@ -256,7 +270,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
     final placed = <_GridCell>[];
     for (final cell in visible) {
       cell.w = cell.w.clamp(2, _columns);
-      cell.h = cell.h.clamp(2, 24);
+      cell.h = cell.h.clamp(_minRows, _maxRows);
       final (x, y) = _findFirstFitSlot(placed, cell.w, cell.h);
       cell.x = x;
       cell.y = y;
@@ -268,7 +282,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
     final result = <_GridCell>[];
     for (final item in widget.items) {
       final w = _scaledSpan(item);
-      final h = item.defaultRows.clamp(2, 24);
+      final h = item.defaultRows.clamp(_minRows, _maxRows);
       final (x, y) = _findFirstFitSlot(result, w, h);
       result.add(_GridCell(id: item.id, x: x, y: y, w: w, h: h));
     }
@@ -322,6 +336,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
         for (final c in _cells) {
           c.w = c.w.clamp(2, _columns);
           c.x = c.x.clamp(0, math.max(0, _columns - c.w));
+          c.h = c.h.clamp(_minRows, _maxRows);
         }
       });
     } catch (_) {
@@ -376,9 +391,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
         if (box == null || !box.hasSize) continue;
         final totalH = box.size.height + editBarH;
         final neededRows =
-            ((totalH + widget.gap) / (_rowHeight + widget.gap))
-                .ceil()
-                .clamp(2, 24);
+            _rowsForPx(totalH).clamp(_minRows, _maxRows);
         if (neededRows != c.h) {
           c.h = neededRows;
           itemChanged = true;
@@ -399,10 +412,8 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
       } else if (item.preferredAspectRatio != null && _lastColWidth > 0) {
         final cardW = c.w * _lastColWidth + (c.w - 1) * widget.gap;
         final idealH = (cardW / item.preferredAspectRatio!) + editBarH;
-        final neededRows =
-            ((idealH + widget.gap) / (_rowHeight + widget.gap))
-                .round()
-                .clamp(4, 18);
+        final neededRows = _rowsForPx(idealH, round: true)
+            .clamp(_minChartRows, _maxChartRows);
         if (neededRows != c.h) {
           c.h = neededRows;
           itemChanged = true;
@@ -474,7 +485,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
     setState(() {
       if (_isResizing) {
         c.w = (_origW + dCol).clamp(2, _columns - c.x);
-        c.h = (_origH + dRow).clamp(2, 24);
+        c.h = (_origH + dRow).clamp(_minRows, _maxRows);
       } else {
         c.x = (_origX + dCol).clamp(0, _columns - c.w);
         c.y = math.max(0, _origY + dRow);

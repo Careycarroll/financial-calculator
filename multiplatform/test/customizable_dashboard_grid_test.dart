@@ -342,6 +342,38 @@ void main() {
       // Table still fits its 220px natural content height.
       expect(table.height, greaterThanOrEqualTo(220));
     });
+
+    testWidgets(
+        'pixel-derived row caps prevent clipping tall tables at 16px row height',
+        (tester) async {
+      _setTestViewport(tester);
+      await DisplaySettings.instance.setGridRowHeight(16);
+
+      await tester.pumpWidget(
+        _wrapGrid(
+          const CustomizableDashboardGrid(
+            storageKey: 'pixel_cap_16px_test',
+            items: [
+              DashboardItem(
+                id: 'tall_table',
+                title: 'Tall Table',
+                defaultSpan: 12,
+                defaultRows: 6,
+                canAutoFit: true,
+                child: SizedBox(height: 680, child: Text('Tall content')),
+              ),
+            ],
+          ),
+          width: 1200,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final table = _cardRect(tester, 'tall_table');
+      // At 16px row height, old 24-row cap would clip around ~568px;
+      // pixel-derived cap allows the full 680px content height.
+      expect(table.height, greaterThanOrEqualTo(680));
+    });
   });
 
   group('CustomizableDashboardGrid SharedPreferences persistence', () {
