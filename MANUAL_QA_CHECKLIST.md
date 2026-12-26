@@ -1,201 +1,280 @@
-# Manual QA Checklist
+# Master Manual QA Checklist
 
-End-to-end verification guide for all issues implemented through commit `5c8a648`.
-Check off items as you test. Anything marked **(Engine-only)** does not yet have a dedicated UI screen and is verified via targeted `flutter test` commands.
+All-in-one hands-on testing playbook covering **every closed GitHub issue** in `financial-calculator` (from `#1` through `#276` / commit `5c8a648`).
+Check off items as you go. Every Flutter studio in `multiplatform/` is grouped by its left-rail domain so you can test top-to-bottom in one pass or pick a domain per session.
+
+> **Legend**
+> - **(UI)** — Has interactive screens you can click through directly in the app.
+> - **(Engine-only)** — Pure calculation/validation module with no dedicated screen yet; verified via targeted `flutter test` commands in [Part D](#part-d-engine-only-validation--automation-issues).
+> - **(Legacy ref)** — Originally built in the vanilla JS web app (`legacy/`); ported or superseded in `multiplatform/` (spot-check notes in [Part E](#part-e-legacy-web-root-legacy-archive-checks)).
 
 ---
 
 ## Before You Start
 
-1. Pull latest `main` and **restart / rebuild** the app (do not rely on hot reload) so bundled Roboto / Roboto Mono fonts under `multiplatform/assets/fonts/` and new assets are loaded:
+1. Pull latest `main` and **restart / rebuild** (don't rely on hot reload) so bundled Roboto / Roboto Mono fonts (`multiplatform/assets/fonts/`) and new assets load cleanly:
    ```bash
    cd multiplatform && flutter run -d macos
    ```
-2. *(Optional for live DB checks)* Confirm your local Market DB is connected under **Markets → DB Setup** so **Auto-Pull Macro & News**, **Evaluate Due**, and thesis `snap_...` pinning can pull real daily prices and FRED observations.
-3. Keep the terminal visible while testing so you can spot any rendering/layout exceptions (especially during grid resizing and dialog interactions).
+   *(To also verify `Dev Inspector` in release/profile mode, add `--dart-define=DEV_TOOLS=true`; it is enabled automatically in debug builds.)*
+2. *(Optional)* Verify your local SQLite Market DB path under **Markets → DB Setup** so live ticker/macro views, **Auto-Pull Macro & News**, **Evaluate Due**, and thesis `snap_...` pinning have real data.
+3. Keep the terminal open alongside the app to spot any layout overflows, assertion errors, or `[PERF]` warnings.
 
 ---
 
-## Completed Issues Summary
+## Part A — App Shell, Settings & Reusable Studio Standards
 
-| Issue | Area | Commit(s) | UI or Engine |
-| --- | --- | --- | --- |
-| `#217`, `#219`, `#222` | Dynamic dashboard grid sizing, auto-fit & chart clamp guard | `c3d22ef`, `cfe5a35`, `be97622`, `0191cea`, `5252c10` | UI |
-| Bug fix (pre-existing) | Optimizer FF6 momentum key (`'umd'` → `'mom'`) | `4d8bc72` | UI + Engine |
-| `#224` | Hypothesis & Event Journal, Ticker Picker, rail badge, AI JSON import, auto-context & calibration | `14845da`–`cd06477`, `fd324f2` | UI + Engine |
-| `#225` | Trading friction & swap-vs-hold engine + Friction Lab tab | `eb8a278`, `c8f2d23` | UI + Engine |
-| `#238` | Tail-risk & non-normal distribution engine (Cornish-Fisher, bootstrap, copulas) | `7da7bc5` | Engine-only |
-| `#234` | Staged Markov regime-switching stress testing engine | `b95b023` | Engine-only |
-| `#236` | Sequence-of-returns & dynamic withdrawal engine with mortality tables | `9667a20` | Engine-only |
-| `#237` | Staged factor exposure X-ray & ETF overlap engine | `b7b7a91` | Engine-only |
-| `#242` | Staged synthetic benchmark builder engine | `b2d6cee` | Engine-only |
-| `#273` | `RunJournalService` & `RunDiff` wired into Journal **`Runs & Diff`** tab + universal **Pin Run** | `dc77c1b` | UI |
-| `#275` | Investment Committee Memo export (Markdown & embedded Roboto PDF) | `93956e0` | UI |
-| `#276` | Last-mile wiring: dual benchmark counterfactual (`#224`), per-ticker backtest spreads (`#225`), drift alert → Journal shortcut (`#247`) | `5727017` | UI + Engine |
-| `#274` | `MarketDataSnapshot` (`snap_<hex>`) pinning across 14 studio exports & Journal restatement warnings | `5c8a648` | UI + Engine |
+Covers `#193`, `#194`, `#195`, `#204`, `#221`, `#227`, `#228`, `#229`, `#252`, `#261`, `#271`.
 
----
-
-## 1. Dashboard Grid Sizing & Chart Clamp (`#217`, `#219`, `#222`)
-
-Open **Portfolios → Optimizer** (`Portfolio Optimization Studio`).
-
-- [ ] **Initial card proportions:** Inspect **Efficient Frontier**, **Asset Correlation Matrix**, **Portfolio Transition**, and **Factor Exposure** cards. Confirm none are clipped vertically, squashed horizontally, or overflowing.
-- [ ] **Change grid columns / row height:** Open Display Settings and change the grid column count or row height. Confirm **Auto-Fit** runs automatically and cards reflow cleanly without overlapping.
-- [ ] **Manual resize + Auto-Fit / Reset:** Drag a card edge to resize it, then click **Auto-Fit** and **Reset** in the grid toolbar. Confirm cards snap back to clean proportional dimensions with no gaps or overlaps.
-- [ ] **Narrow chart clamp guard:** Narrow the window (or drag **Efficient Frontier** very narrow) so chart width approaches label width. Confirm the terminal logs **zero** `ArgumentError` / `double.clamp` exceptions in `drawChartGridAndAxes`.
+- [ ] **Startup screen (`#221`):** Launch the app and confirm no leftover temporary demo scaffolding (Optimizer Lab / old startup placeholders) appears.
+- [ ] **Domain navigation & hover pre-mount:** Click across left-rail domains (`Home`, `Markets`, `Factors`, `Portfolios`, `Simulation`, `Screener`, `Journal`). Confirm switching between recently visited studios feels instant and preserves state.
+- [ ] **Controls collapse handle (`#193`, `#229`):** On any studio with a left controls panel, hover near the panel's right edge and click `<` to collapse; verify `>` appears flush to the left rail and clicking it restores the panel. Also confirm **Hide Controls** / **Show Controls** works inside the panel and in `⋮`.
+- [ ] **Standardized 5-slot `⋮` menu (`#271`):** Open the `⋮` overflow menu on 2–3 studios (e.g., **Backtest**, **Factor Lab**, **Journal**). Confirm the exact 5-slot order:
+  1. Hide/Show Controls
+  2. JSON I/O (`ToolJsonIoButton`)
+  3. Export (`ExportMenuButton`)
+  4. Market DB (`TickerImportButton`)
+  5. Portfolios (`PortfolioPickerButton`)
+- [ ] **Dual-panel Ticker Picker (`#227`):** On any ticker studio (plus **Monte Carlo → Holdings** and **Journal → New Thesis**), click `manage_search`. Confirm Market DB + loaded/imported multi-select search appears on the left (stays open as you add multiple tickers) and saved portfolios appear on the right.
+- [ ] **Portfolio Saver & persistence (`#194`):** Save a custom portfolio with weights + benchmark, restart the app, and confirm it persists and loads cleanly via **Portfolios** in `⋮` or the Ticker Picker.
+- [ ] **Multi-format Export Engine (`#195`):** Open `⋮ → Export` on a chart/table studio (e.g., **Backtest** or **Optimizer**) and verify CSV, JSON, XLSX, PNG, and PDF exports complete cleanly without errors.
+- [ ] **JSON I/O & compact replay tokens (`#228`, `#261`):** Open `⋮ → JSON I/O → Export JSON`. Click **Token** (copies compressed `z1:`/`j1:` token), **Min**, **Memo**, and **JSON**. Switch to **Import JSON**, paste the copied token, and click **Apply JSON / Token** — confirm it decodes and applies cleanly. Also test **Load Example**.
+- [ ] **Data & Auto-Import setting (`#252`):** Open app Settings → **Data & Auto-Import**. Toggle auto-import settings, confirm startup sync runs non-blockingly with skip-recent behavior, and verify the UI stays responsive.
+- [ ] **Display Settings:** Change font scale or grid column count / row height and confirm text remains readable without clipped buttons.
+- [ ] **Mobile / responsive smoke check (`#204`, optional):** If running on iOS/Android simulator or narrow window, verify layouts stack cleanly without horizontal overflow exceptions.
 
 ---
 
-## 2. Optimizer FF6 Momentum Bug Fix (`4d8bc72`)
+## Part B — Studio-by-Studio Walkthrough (By Left-Rail Domain)
 
-Open **Portfolios → Optimizer** (`Portfolio Optimization Studio`).
+### 1. Home / Dev (`#193`, `#233`, `#246`, `#249`, `#250`, `#251`, `#267`)
 
-- [ ] Select at least 2 tickers with overlapping history and locate the **FF6 Factor Exposure Check (Provided vs. Optimal)** card.
-- [ ] Confirm the card **renders** (previously failed silently) with columns `Factor / Metric`, `Provided`, `Optimal`, and `Tilt Δ`.
-- [ ] Confirm the **Momentum (MOM)** row displays finite numeric betas (no `NaN`, no `UMD` label).
-- [ ] Check the card height inside the dashboard grid so all rows fit without clipping or awkward scrolling.
+#### Template Gallery (`#193`)
+- [ ] Open **Home → Templates** and confirm all 4 reusable M3 studio page templates preview cleanly with no console errors.
 
----
-
-## 3. Hypothesis & Event Journal (`#224`)
-
-Click **Journal** on the left navigation rail (top-level domain promoted from Markets).
-
-### Navigation & Creation
-- [ ] Confirm the 5-tab `SegmentedButton` (`Queue`, `New Thesis`, `Calibration`, `Friction Lab`, `Runs & Diff`) fits cleanly on desktop without wrapping or clipping.
-- [ ] Open **`New Thesis`** tab.
-- [ ] Click the search icon (`manage_search`) on **Tickers**, **Bench**, and **CF (opt)** fields. Confirm the dual-panel `TickerPickerDialog` opens (Market DB / loaded tickers on left, saved portfolios on right) and stays open when multi-selecting tickers.
-- [ ] Enter a ticker (e.g., `SMH`, or load a saved portfolio), set a recent **As-Of Date**, and click **Auto-Pull Macro & News**.
-  - [ ] Confirm macro chips appear (`VIX`, `SPY 1M`, `SPY 3M`, `10Y`) when Market DB has data.
-  - [ ] Confirm ticker news headlines and/or recent SEC filings (8-K / 10-Q / 10-K) populate.
-  - [ ] Remove an irrelevant article and manually add a note/article; confirm the curated list updates cleanly.
-- [ ] Test **Auto-Pull Macro & News** with a **backdated** As-Of Date (older than 5 days). Confirm today's live RSS news is skipped rather than stamped onto the past thesis.
-- [ ] Fill **Event / Thesis Summary**, **Reasoning**, **Invalidation Rule**, optional sizing/exit fields, and save. Confirm it switches back to **`Queue`** and the locked thesis card appears.
-
-### AI Round-Trip & JSON Import
-- [ ] On **`New Thesis`**, click **Copy AI Prompt**. Paste into a text editor (or AI chat) and confirm it outputs valid JSON instructions for `tool: "hypothesis_journal"` including optional `counterfactualTicker`.
-- [ ] Copy a JSON response (raw JSON or wrapped in a ```` ```json ```` code fence), open **`⋮` → JSON I/O → Import JSON**, paste it, and click **Apply JSON / Token**.
-- [ ] Confirm it imports cleanly without `FormatException` (and try pasting plain prompt prose with no JSON to verify a clear error message appears instead of crashing).
-- [ ] Click **Load Example** on the **Import JSON** tab and apply; confirm the example thesis imports without duplicating on a second apply.
-
-### Due Badge, Batch Eval, Review & Calibration
-- [ ] Log a thesis with a past **As-Of Date** (e.g., > 90 days ago, `63d` horizon). Confirm the **Journal** rail icon badge increments to show the due count.
-- [ ] On **`Queue`**, filter by **Due for Review**, then click **Evaluate Due (N)**. Confirm Market DB preview banners populate with Gross return, Net Excess, and estimated friction bps.
-- [ ] Click **Review** on a thesis, tap **Auto-Evaluate from Market DB**, confirm return fields + max drawdown + trading days auto-fill, add a post-mortem note, and save. Confirm the original thesis text remains immutable while the review appends below.
-- [ ] Open the **`Calibration`** tab. Confirm summary KPIs (`Reviewed`, `Hit Rate`, `Overconf. Gap`, `Brier Score`, `Avg Gross Excess`, `Avg Net Excess`) and bucket cards (`By Macro Regime (VIX)`, `By Confidence (1–5)`, `By Category`, `By Horizon (Trading Days)`, `By Decision`) render accurately.
-
-### Cross-Studio Shortcuts
-- [ ] Confirm the book icon (`Log thesis to Hypothesis Journal`) opens the compact modal pre-filled with active context on:
-  - **Portfolios → Backtest**
-  - **Portfolios → Optimizer**
-  - **Portfolios → Drift Alerts** (see Section 7c below)
+#### Dev Inspector (`#267`, `#233`, `#246`, `#249`, `#250`, `#251`)
+- [ ] Open **Home → Dev Inspector** (debug build or `--dart-define=DEV_TOOLS=true`).
+- [ ] **Logs / Perf tab:** Interact with a studio (e.g., Backtest or Optimizer), then return to Dev Inspector and confirm log filter chips (`ALL`, tag chips) and **Pause** / **Resume** work, and timing rows (`Label`, `Count`, `Min (ms)`, `Avg (ms)`, `Max (ms)`) populate.
+- [ ] **`Token / Audit` tab (`#233`, `#246`, `#261`):** Paste a `z1:`/`j1:` token or envelope JSON copied from any studio; verify it decodes, runs `AssumptionAuditor` flags, and previews the Markdown memo.
+- [ ] **Formula Inspector (`#249`):** Click the **Show Your Work** (`FormulaInspectorButton`) icon inside Dev Inspector and confirm step-by-step formula derivations render clearly.
+- [ ] **Built-In Golden Benchmarks (`#251`):** Open the Benchmarks tab and confirm `GoldenBenchmarks` reference datasets (CAPM textbook, Fama-French mini, 2-asset zero-corr) display expected metrics.
 
 ---
 
-## 4. Trading Friction & Friction Lab (`#225`)
+### 2. Markets (`#215`, `#252`)
 
-Open **Journal → `Friction Lab`**.
-
-- [ ] Adjust **Notional ($)**, **From / To** tickers & liquidity tiers (`Ultra-Liquid ETF`, `Large ETF / Stock`, `Mid-Cap / Sector ETF`, `Small / Niche ETF`, `Custom`), expected gross edge %, and horizon years.
-- [ ] Toggle account type between **Tax-Advantaged** and **Taxable**, set unrealized gain %, and toggle **Long-Term** vs **Short-Term**. Confirm tax drag updates and verdict transitions appropriately (`Swap` / `Marginal` / `Hold`).
-- [ ] Toggle exit round-trip option and confirm total friction bps and breakeven edge increase.
-
----
-
-## 5. Run Journal, Universal Pin Run & Side-by-Side Diff (`#273`)
-
-- [ ] Open **Simulation → Monte Carlo** (or **Portfolios → Backtest**).
-- [ ] Open **`⋮` → JSON I/O → Export JSON**. Enter a thesis note in the inline field and click **Pin Run**. Confirm button reflects pinned state.
-- [ ] Reopen the same dialog and verify the pinned state and saved note reload automatically.
-- [ ] Change one parameter (e.g., horizon, rebalance frequency, or volatility), open **`⋮` → JSON I/O → Export JSON**, enter a second note, and click **Pin Run**.
-- [ ] Navigate to **Journal → `Runs & Diff`**.
-  - [ ] Confirm both pinned runs appear with counts, tool filter, **Auto-log runs** toggle, and **Clear Unpinned**.
-  - [ ] Click **Set A** on Run 1 and **Set B** on Run 2. Confirm the side-by-side diff table shows `Field`, `Before`, `After`, and `Delta`, plus any added/removed warning chips (`+warn:` / `-warn:`).
-  - [ ] *(Cross-tool guard)* Try comparing runs from two different tools; confirm the mismatch guard handles it cleanly instead of crashing.
-  - [ ] Test editing a run note, copying its compact token, promoting an unpinned entry to pinned, and clicking **Use as Evidence** (confirm it switches to **`New Thesis`** with the run chip attached).
-- [ ] Save a thesis with an attached run, then on **`Queue`** click the `runId` chip on the card. Confirm it jumps straight to **`Runs & Diff`**.
+- [ ] **Markets → DB Setup (`#215`):** Verify the current market data source (post-Stooq replacement), DB path, and sync status. Trigger a small sync (or confirm recent-skip count) and verify no crashes.
+- [ ] **Markets → Markets:** Confirm sortable ticker table loads with daily close, `% gain`, 52W range, matrix/P/E stats, and RSI. Sort by multiple columns and search/filter a ticker.
+- [ ] **Markets → Spike Attribution:** Pick a ticker, inspect flagged volatility spikes and T+5 / T+20 follow-through, and test logging/saving a catalyst note.
+- [ ] **Markets → Stress Lab:** Run a historical regime replay and slippage-adjusted backtest; inspect Sortino/Calmar/Alpha and custom DCA views.
+- [ ] **Markets → Econ Reports:** Confirm downloaded FRED macro series populate a sortable table; click a series (e.g., `DGS10` or `CPIAUCSL`) to inspect the interactive chart and recent observations.
+- [ ] **Markets → Macro Calendar:** Confirm upcoming releases, guides, and macro event context render cleanly.
+- [ ] **Markets → Research & 10-K:** Search a stock ticker (e.g., `AAPL` / `MSFT` / `NVDA`), inspect live SEC filings, news feeds, statements, and 10-K health scoring (requires internet for live SEC/news).
 
 ---
 
-## 6. Investment Committee Memo — Markdown & Roboto PDF (`#275`)
+### 3. Factors (`#7`–`#10`, `#76`, `#84`, `#89`, `#120`, `#121`, `#129`, `#196`–`#198`)
 
-Open **Journal → `Queue`** on a thesis that ideally has macro context, data points, articles, a linked run, and at least one review.
+#### Factor Lab (`#84`, `#89`, `#196`–`#198` lineage)
+- [ ] Switch factor models (`CAPM`, `FF3`, `Carhart 4`, `FF5`, `FF6`). Confirm betas, t-stats, p-values, R², and annualized alpha update.
+- [ ] Adjust rolling window length and inspect rolling factor drift charts.
+- [ ] Export **`⋮` → JSON I/O → Export JSON** and confirm a real `snap_...` `dataSnapshotId` appears (`#274`).
 
-- [ ] Click **IC Memo → Copy Markdown**. Paste into a Markdown viewer and verify all 8 sections render cleanly:
-  1. Thesis Snapshot (incl. ID, dates, benchmark, counterfactual, snapshot ID)
-  2. Thesis & Invalidation
-  3. Sizing, Exit Rules & Friction
-  4. Macro Context (As-Of Snapshot)
-  5. Quantitative Observations
-  6. Evidence: News & SEC Filings (clickable Markdown links + excerpts)
-  7. Linked Model Runs (audit status, outputs, warnings, replay token — or `not found in local Run Journal` for missing IDs)
-  8. Post-Mortem Reviews
-- [ ] Click **IC Memo → Save Markdown (.md)** and verify the saved file opens cleanly with escaped table pipes.
-- [ ] Click **IC Memo → Save PDF (.pdf)** and open the exported PDF in **Preview** (or browser PDF viewer).
-  - [ ] Confirm **Roboto** (proportional) and **Roboto Mono** (code/replay tokens) render cleanly with zero missing-glyph boxes (`Δ`, `—`, `•`, `%`, `$`).
-  - [ ] Confirm tables have crisp borders/padding, URLs are clickable annotations, and multi-page memos show running headers on pages 2+ and `Page X of Y` footers.
+#### CAPM / SML (`#7`–`#10`, `#196`)
+- [ ] Change benchmark ticker and risk-free rate `Rf`; confirm SML scatter plot, dual-beta/alpha scorecard, and universe rows update.
+- [ ] Pan/zoom the scatter chart and verify labels do not overlap catastrophically.
 
----
+#### PCA & Eigen-Portfolios (`#89`, `#197`)
+- [ ] Switch between **Correlation** and **Covariance** matrix modes with 3+ active tickers.
+- [ ] Confirm scree plot, explained variance %, component loadings table, and orthogonal eigen-portfolios update cleanly.
 
-## 7. Last-Mile Wiring Gaps (`#276`)
-
-### 7a. Dual Benchmark / Counterfactual (`#224`)
-- [ ] In **Journal → `New Thesis`** (and in the Quick-Log modal), verify the **Bench** + **CF (opt)** fields sit cleanly side by side (e.g., `Bench: SPY`, `CF (opt): SGOV`).
-- [ ] Save a thesis with `CF = SGOV` (use a past date with Market DB coverage so it can be evaluated). Confirm the Queue card shows `vs SPY` and `CF SGOV`.
-- [ ] Open **Review** on that thesis and confirm a third field **`SGOV Counterfactual Return (%)`** appears. Click **Auto-Evaluate from Market DB** and verify all three returns fill.
-- [ ] Save the review and verify the Queue card displays **`vs CF (SGOV): ...`** and **`Calibration`** displays **`Beat Counterfactual`** and **`Avg vs CF (1)`** KPI tiles.
-- [ ] Export **IC Memo → Copy Markdown** and confirm `| Counterfactual | \`SGOV\` |` and `Counterfactual Return (SGOV)` appear.
-
-### 7b. Per-Ticker Liquidity Tier / Half-Spreads (`#225`)
-Open **Portfolios → Backtest** → sidebar **`Settings`** → **Implementation Friction**.
-- [ ] Confirm helper text clarifies `Rebalance Cost` is the flat round-trip fallback while per-ticker overrides set one-way half-spread bps.
-- [ ] Toggle **Use Per-Ticker Half-Spreads** on. Confirm one row appears per active holding with a pre-assigned `LiquidityTier` dropdown (`Ultra-Liquid ETF (1 bps)`, `Large ETF / Stock (3 bps)`, etc.).
-- [ ] Switch one holding to **Custom bps**, enter a high spread (e.g., `50`), and confirm backtest ending balance / CAGR drops compared to `0 bps`.
-- [ ] Switch rebalancing to **Monthly** or toggle off/on; confirm metrics update immediately (cache invalidates cleanly).
-- [ ] Open **`⋮` → JSON I/O → Export JSON** and confirm `perTickerHalfSpreadBps` appears when toggled on and is **omitted** when toggled off.
-- [ ] Re-import that JSON (via **Import JSON**) and verify the toggle, tiers, and custom bps values restore properly.
-
-### 7c. Drift / Regime Alert → Journal Shortcut (`#247`)
-Open **Portfolios → Drift Alerts**.
-- [ ] Note that on initial load, `60/40 Classic` matches its target weights (in-band). Verify **Log Rebalance Check** is hidden on the green banner, while the header book icon remains enabled.
-- [ ] Drag a holding's **Current Live Weights (%)** slider past `±5%` (or drag **Curr. Drawdown** below the floor / **Eq/Bond Corr** above limit).
-- [ ] Confirm the banner flips to warning/critical and displays the **Log Rebalance Check** button.
-- [ ] Click **Log Rebalance Check** and confirm **Log Thesis to Journal** opens pre-filled with:
-  - Breached ticker(s) and benchmark
-  - Summary: `Drift alert on ...: N breach(es) (...)`
-  - Reasoning containing alert messages, proposed BUY/SELL trades, and estimated tax drag (test switching Account Type to **Taxable** to verify tax drag appears too)
-  - Decision automatically set to **Swap** for allocation breaches (or **Watch** for macro-only breaches)
-- [ ] Save the thesis and confirm it appears on **Journal → `Queue`** with the structured breached data points attached.
+#### Manager Performance & Factor Matching (`#76`, `#120`, `#121`, `#129`, `#198`)
+- [ ] Compare an active fund/ETF vs a benchmark; verify trailing returns, excess return, tracking error, information ratio, rolling excess chart, and style matching metrics.
+- [ ] Confirm market-timing / attribution outputs render without `NaN`s when overlapping history is sufficient.
 
 ---
 
-## 8. `MarketDataSnapshot` Pinning & Restatement Warnings (`#274`)
+### 4. Portfolios (`#45`, `#47`, `#49`, `#66`, `#68`, `#70`, `#72`, `#78`, `#80`, `#86`, `#93`, `#114`, `#122`, `#126`, `#127`, `#199`–`#201`, `#217`, `#219`, `#222`, `#225`, `#247`, `#276`, `4d8bc72`)
 
-### 14 Data-Backed Studio Exports
-Check **at least 3–4** of these studios (full list: `portfolio_backtest`, `portfolio_optimizer`, `factor_regression`, `capm_regression`, `black_litterman`, `efficient_frontier`, `pca`, `tactical_allocation`, `asset_analytics`, `asset_correlation`, `fund_screener`, `manager_performance`, `dca_comparator`, `monte_carlo` when historical returns are populated):
-- [ ] Open **`⋮` → JSON I/O → Export JSON**.
-- [ ] Confirm `dataSnapshotId` contains a real `"snap_..."` 16-hex-char hash (no longer missing / `unpinned (live)`).
-- [ ] Verify the **Assumption Audit** section inside Export JSON no longer flags `unpinned_data_snapshot` for those studios.
-- [ ] *(Optional)* On `monte_carlo`, clear workspace tickers so no historical annual returns are computed and confirm `dataSnapshotId` stays omitted / `null`.
+#### Portfolio Backtest Studio (`#45`, `#47`, `#78`, `#80`, `#199`, `#225`, `#276`)
+- [ ] Configure 2+ holdings with custom weights (verify weight inputs have comfortable spacing and normalize cleanly — `#49`).
+- [ ] Test **Rebalance** frequency (none / monthly / annual / band), **Cashflows**, **Leverage**, **DRIP / Reinvest Dividends**, **Style Analysis**, **Factor Regression**, and **Regime Performance**.
+- [ ] Verify growth chart, underwater drawdown chart, monthly return heatmap, income table, crisis replay table, and holdings contribution table all render cleanly.
+- [ ] **Per-ticker half-spreads (`#225`, `#276`):** Open sidebar **`Settings`** → **Implementation Friction**.
+  - [ ] Confirm helper text clarifies `Rebalance Cost` is the flat round-trip fallback while per-ticker overrides set one-way half-spread bps.
+  - [ ] Toggle **Use Per-Ticker Half-Spreads** on; confirm one row appears per active holding with a pre-assigned `LiquidityTier` dropdown.
+  - [ ] Set one holding to **Custom bps** (e.g., `50`) and confirm ending balance/CAGR drops compared to `0 bps`.
+  - [ ] Open **`⋮` → JSON I/O → Export JSON** and confirm `perTickerHalfSpreadBps` appears when on (omitted when off), and re-importing restores the toggle and custom values.
+- [ ] Click the header book icon (`Log thesis to Hypothesis Journal`) and confirm the Quick-Log dialog pre-fills active holdings and benchmark.
 
-### Journal Thesis Pinning & Restatement Detection
-- [ ] Log a new thesis in **Journal → `New Thesis`** (or via Quick-Log) using tickers present in your local Market DB (e.g., `SPY` / `VOO`).
-- [ ] Confirm the saved thesis card on **`Queue`** displays a compact monospace `snap_...` badge chip.
-- [ ] Export **`Queue` → `⋮` → Export CSV** and confirm the `dataSnapshotId` column is populated.
-- [ ] Export **IC Memo → Copy Markdown** and confirm `| Data Snapshot | \`snap_...\` |` appears in **Thesis Snapshot** (and inside **Post-Mortem Reviews** after running **Auto-Evaluate from Market DB**).
-- [ ] *(Restatement check — optional)* Export the Journal JSON, change a thesis's `dataSnapshotId` to `"snap_0000000000000000"` with a new `id`, re-import it, and run **Evaluate Due** or **Auto-Evaluate from Market DB** in the Review dialog. Confirm:
-  - An amber snapshot mismatch warning appears showing pinned vs current short IDs.
-  - A warning entry is recorded in **Dev Inspector** (`DiagnosticsLog`, source `JOURNAL`).
-  - Appending the review records the *current* review-window `dataSnapshotId` without overwriting the thesis's original pinned ID.
+#### Efficient Frontier (`#66`, `#114`, `#122`, `#200`)
+- [ ] Confirm frontier curve, Capital Allocation Line (CAL), tangency / min-vol weights, and High-DPI donut/allocation cards render crisply without label clipping or overflow.
+- [ ] Toggle constraints / robust (resampled) / excess-return modes and verify weights and Sharpe ratios update.
+
+#### Portfolio Optimization Studio (`#68`, `#72`, `#126`, `#127`, `#200`, `#217`, `#219`, `#222`, `4d8bc72`)
+- [ ] Switch optimization goals (`Max Sharpe`, `Risk Parity`, `HRP`, `Min CVaR`, `Utility`, etc.) and covariance estimators (including **Ledoit-Wolf** shrinkage `#126` and **HRP** `#127`). Confirm metrics table (`CAGR`, `Vol`, `Sharpe`, `Sortino`, `Max DD`, `CVaR 95%`, `ENB`, `Turn %`) updates.
+- [ ] **FF6 Momentum bug fix (`4d8bc72`):** Locate **FF6 Factor Exposure Check (Provided vs. Optimal)** and confirm it renders cleanly with a **Momentum (MOM)** row (no `UMD`, no `NaN`, no silent omission) and fits vertically inside its card.
+- [ ] **Dashboard grid sizing (`#217`, `#219`, `#222`):**
+  - [ ] Inspect **Efficient Frontier**, **Asset Correlation Matrix**, **Portfolio Transition**, and **Factor Exposure** cards on initial load — confirm none are clipped or squashed.
+  - [ ] Change Display Settings grid column count or row height; confirm **Auto-Fit** auto-runs and cards reflow with minimal empty space.
+  - [ ] Resize a card manually, then click **Auto-Fit** and **Reset** in the toolbar. Confirm clean packing.
+  - [ ] Narrow the window or card width tightly around **Efficient Frontier** and confirm **zero** `ArgumentError` / `double.clamp` exceptions appear in the terminal.
+- [ ] Click the header book icon and confirm Quick-Log opens pre-filled.
+
+#### Black-Litterman & Rolling Optimization (`#70`, `#72`, `#201`)
+- [ ] Add/edit investor views (absolute/relative or factor views), adjust `δ` (risk aversion) and `τ`, and verify prior vs posterior weights & implied vs posterior returns update.
+- [ ] Inspect rolling allocation drift view and confirm smooth rendering without long UI freezes.
+
+#### Tactical Asset Allocation (`#86`, `#93`)
+- [ ] Switch between models (Dual Momentum, SMA/EMA timing, Adaptive Allocation, Target Vol, Valuation) and lookback months.
+- [ ] Confirm tactical equity curve, buy-and-hold comparison, risk-on/safe-haven weight % chart, and CSV export work.
+
+#### Portfolio Drift & Regime Alerts (`#247`, `#276`)
+- [ ] On initial load, confirm `60/40 Classic` loads at exact target weights (green in-band banner, **Log Rebalance Check** hidden, header book icon still available).
+- [ ] Drag a **Current Live Weights (%)** slider past `±5%` (or push **Curr. Drawdown** below floor / **Eq/Bond Corr** above limit).
+- [ ] Confirm the banner turns warning/critical, shows the alert(s), and reveals **Log Rebalance Check**.
+- [ ] Toggle **Buy-Only (Cash Flow) Mode** and adjust **New Cash**; confirm trade ticket shows BUY-only deployment into underweight assets.
+- [ ] Switch **Account Type** to **Taxable**, tweak Fed/State/Gain % sliders, and confirm `Est. Tax ($)` populates on SELL trades.
+- [ ] Click **Log Rebalance Check** and verify the **Log Thesis to Journal** modal opens pre-filled with breached tickers, alert summary, proposed BUY/SELL trades, tax drag (when taxable), breached `HypothesisDataPoint`s, and auto-selected decision (**Swap** for allocation drift, **Watch** for macro-only breach).
+- [ ] Test **Copy Memo** in the sidebar and confirm clean Markdown rebalance ticket is copied.
 
 ---
 
-## 9. Engine-Only Issues (Verify via Terminal Tests)
+### 5. Simulation (`#1`–`#6`, `#17`, `#41`, `#51`, `#61`, `#116`, `#118`, `#119`, `#125`, `#128`, `#202`, `#203`, `#235`, `#245`, `#248`, `#253`)
 
-These five quant engines have no dedicated UI tabs yet — run their unit tests to verify math, edge cases, and performance:
+#### Monte Carlo & Financial Goals (`#51`, `#116`, `#202`, `#253`)
+- [ ] Run parameterized and historical/bootstrap simulation models; verify fan charts, success rate %, median/p10/p90 real wealth, SWR targets, and donut contrast (`#116`).
+- [ ] **Seeded determinism (`#253`):** Open `⋮ → JSON I/O → Export JSON` twice with unchanged inputs and confirm identical `runId`, `seed`, and output metrics.
+- [ ] Open the **Holdings** tab and verify `TickerUniverseBar` + `manage_search` opens the dual-panel Ticker Picker (`#227`).
+
+#### DCA vs. Lump Sum Comparator (`#1`–`#6`, `#17`, `#41`)
+- [ ] Adjust capital, DCA deployment window (months), and `cashEarnsRf` toggle; verify Lump Sum vs DCA ending balance, CAGR/IRR, max drawdown, and rolling win-rate.
+- [ ] Confirm `dataSnapshotId` populates on export (`#274`).
+
+#### Fixed Income & Bond Analytics (`#118`, `#119`, `#128`, `#203`)
+- [ ] Adjust coupon, yield/price, maturity, and frequency; confirm YTM, Macaulay/Modified duration, convexity, spot/forward curves, and Key Rate Duration (KRD) chart/table update cleanly.
+
+#### Retirement Guided Flow
+- [ ] Step through all 4 wizard steps (goals, savings fan, Social Security bridge, stress-test) and confirm forward/back navigation preserves inputs.
+
+#### Retirement, FIRE & Projections (`#61`)
+- [ ] Test Lean/Fat/Coast FIRE inputs, collapsible sections / summary chips, compounding projections, and guardrail drawdown view.
+
+#### Roth vs. Traditional Tax Analyzer (`#235`)
+- [ ] Adjust current vs retirement marginal tax rates, horizon, and contribution amount; confirm after-tax wealth comparison and break-even tax rate update cleanly.
+
+#### TVM, Cash Flow & Loan Studio
+- [ ] Test PV/FV, NPV/IRR/Payback, extra-payment amortization, and refinance comparison calculations.
+
+#### Options & Market Stress Lab (`#125`)
+- [ ] Test Black-Scholes Greeks, multi-leg payoff diagram, implied volatility solver / put-call parity checks, and historical crash stress table.
+
+#### Sensitivity Heatmaps (`#245`)
+- [ ] Click **Import Base Case from Monte Carlo** (or adjust center assumption sliders directly).
+- [ ] Confirm the 2D grid updates smoothly with no lag and highlights pass/fail danger zones.
+
+#### What-If Sandbox (`#248`)
+- [ ] Click **Import Base Case from Monte Carlo** (or use default base).
+- [ ] Fork 2+ non-destructive scenario branches using macro shock presets; confirm the `BASE` branch stays unmodified, probability-weighted outcomes recalculate, and the IC policy scorecard updates.
+
+---
+
+### 6. Screener (`#19`, `#23`, `#25`, `#27`, `#29`, `#31`, `#33`, `#37`, `#123`, `#124`)
+
+#### Time-Series & Tail-Risk Workbench (`#19`, `#23`, `#31`, `#123`)
+- [ ] Select 1+ tickers and verify CAGR, vol, skewness, excess kurtosis, VaR/CVaR (95%), Omega, Ulcer Index, win rate, underwater drawdowns, and rolling return/vol/Sharpe charts.
+
+#### Fund Screener & Rankings (`#27`, `#33`)
+- [ ] Apply filter thresholds and click column headers to sort ascending/descending by quality score, Sharpe, Sortino, Calmar, Max DD, etc. Confirm rows filter and reorder accurately.
+
+#### Asset Correlation Matrix (`#29`, `#37`)
+- [ ] Select 3+ tickers, switch correlation regimes (if shown), and confirm the heatmap matrix, Effective Number of Bets (`ENB`), and CSV export render cleanly.
+
+#### Equity Valuation & 10-K Analyzer (`#124`)
+- [ ] Adjust multi-stage DCF assumptions, Graham Number inputs, 5-stage DuPont ROE breakdown, and Altman Z-Score fields; confirm valuations update with zero `NaN`s.
+
+#### Econ & Managerial Cost Studio
+- [ ] Adjust break-even CVP, Supply/Demand deadweight loss, and Consumer Utility inputs; confirm charts and outputs respond cleanly.
+
+---
+
+### 7. Journal (`#224`, `#225`, `#232`, `#273`, `#274`, `#275`, `#276`)
+
+Click **Journal** on the left navigation rail (top-level domain).
+- [ ] Confirm all 5 tabs fit cleanly on desktop: `Queue`, `New Thesis`, `Calibration`, `Friction Lab`, `Runs & Diff`.
+
+#### `New Thesis` & Automations (`#224`, `#274`, `#276`)
+- [ ] Click `manage_search` on **Tickers**, **Bench**, and **CF (opt)**; confirm dual-panel `TickerPickerDialog` works.
+- [ ] Set a **recent** As-Of Date, enter a ticker (e.g., `SMH`), and click **Auto-Pull Macro & News**. Verify macro chips (`VIX`, `SPY 1M`, `SPY 3M`, `10Y`) and news/SEC filings load; remove an irrelevant item and add a manual article.
+- [ ] Set a **backdated** As-Of Date (> 5 days ago) and verify live RSS news is skipped instead of stamped onto the old thesis.
+- [ ] Set **Bench** (`SPY`) and **CF (opt)** (`SGOV`), fill summary/reasoning/invalidation, and save. Confirm redirect to **`Queue`**.
+- [ ] Click **Copy AI Prompt** and confirm valid JSON schema instructions (including optional `counterfactualTicker`) copy to clipboard.
+- [ ] Open `⋮ → JSON I/O → Import JSON`, test pasting raw JSON, a ```` ```json ````-fenced response, plain prose (expects clear error, no crash), and **Load Example** (no duplicates on second import).
+
+#### `Queue`, Batch Eval, Reviews, Dual Benchmark & Snapshots (`#224`, `#274`, `#276`)
+- [ ] Confirm the **Journal** rail icon badge shows the count of theses due for review.
+- [ ] Confirm a thesis saved with Market DB tickers shows a compact monospace `snap_...` badge chip and `CF SGOV` (when set).
+- [ ] Filter by `All`, `Pending`, `Due for Review`, `Reviewed`.
+- [ ] Click **Evaluate Due (N)**; confirm Market DB preview banners show Gross, Net Excess, and estimated friction bps.
+- [ ] Click **Review** on a thesis with `CF = SGOV`. Confirm **`SGOV Counterfactual Return (%)`** appears, click **Auto-Evaluate from Market DB**, add a post-mortem note, and save. Verify original thesis stays immutable and review appends below with **`vs CF (SGOV): ...`**.
+- [ ] Export **`Queue` → `⋮` → Export CSV** and confirm `counterfactual` and `dataSnapshotId` columns populate.
+- [ ] *(Optional restatement check — `#274`)* Export Journal JSON, change a thesis's `dataSnapshotId` to `"snap_0000000000000000"` with a fresh `id`, re-import, and run **Evaluate Due** / **Auto-Evaluate from Market DB**. Confirm:
+  - Amber mismatch warning banner displays pinned vs current short IDs.
+  - Warning logs in **Dev Inspector** (`JOURNAL`).
+  - Appended review stores the current review-window `dataSnapshotId` without mutating the thesis's original pinned ID.
+
+#### `Calibration` (`#224`, `#276`)
+- [ ] Confirm summary KPIs (`Reviewed`, `Hit Rate`, `Overconf. Gap`, `Brier Score`, `Avg Gross Excess`, `Avg Net Excess`) plus **`Beat Counterfactual`** and **`Avg vs CF (N)`** render once counterfactual reviews exist.
+- [ ] Confirm all 5 bucket cards render: `By Macro Regime (VIX)`, `By Confidence (1–5)`, `By Category`, `By Horizon (Trading Days)`, `By Decision`.
+
+#### `Friction Lab` (`#225`)
+- [ ] Test notional, From/To tickers & liquidity tiers (`Ultra-Liquid ETF` through `Custom`), expected gross edge, horizon years, **Tax-Advantaged** vs **Taxable**, **Long-Term** vs **Short-Term**, and exit round-trip toggle. Confirm tax drag, breakeven bps, and verdict update cleanly.
+
+#### `Runs & Diff` & Universal Pin Run (`#232`, `#273`)
+- [ ] On **Monte Carlo** or **Backtest**, open `⋮ → JSON I/O → Export JSON`, type a thesis note, click **Pin Run**, reopen to verify reload persistence. Change one parameter and pin a second run.
+- [ ] Return to **Journal → `Runs & Diff`**:
+  - [ ] Confirm counts, tool filter, **Auto-log runs** toggle, and **Clear Unpinned** work.
+  - [ ] Click **Set A** and **Set B**; verify delta table (`Field`, `Before`, `After`, `Delta`) and `+warn:` / `-warn:` chips.
+  - [ ] Compare two runs from *different* tools and confirm the mismatch guard handles it cleanly.
+  - [ ] Test note editing, compact token copy, promoting an unpinned run, and **Use as Evidence** (jumps to **`New Thesis`** with run chip attached).
+- [ ] Save a thesis with an attached run, then click the `runId` chip on its **`Queue`** card; confirm it jumps back to **`Runs & Diff`**.
+
+#### Investment Committee Memo — Markdown & Roboto PDF (`#275`)
+- [ ] On a thesis with macro context, data points, articles, a linked run, and a review, click **IC Memo → Copy Markdown** and verify all 8 sections (Thesis Snapshot incl. `Counterfactual` & `Data Snapshot`, Thesis & Invalidation, Sizing/Exit/Friction, Macro Context, Quantitative Observations, Evidence links/excerpts, Linked Model Runs w/ audit & replay token, Post-Mortem Reviews).
+- [ ] Click **IC Memo → Save Markdown (.md)** and open the file to verify clean formatting and escaped table pipes.
+- [ ] Click **IC Memo → Save PDF (.pdf)** and open in **Preview**: confirm **Roboto** + **Roboto Mono** render cleanly (no missing-glyph boxes for `Δ`, `—`, `•`, `%`, `$`), clickable URLs work, and multi-page headers/footers (`Page X of Y`) look crisp.
+
+---
+
+## Part C — `MarketDataSnapshot` Pinning Spot-Check (`#274`)
+
+All 14 data-backed studio exports populate `dataSnapshotId` (`snap_<16 hex>`) lazily inside `⋮ → JSON I/O → Export JSON`:
+
+- [ ] `portfolio_backtest`
+- [ ] `portfolio_optimizer`
+- [ ] `factor_regression`
+- [ ] `capm` (`capm_regression`)
+- [ ] `black_litterman`
+- [ ] `efficient_frontier`
+- [ ] `pca`
+- [ ] `tactical_allocation`
+- [ ] `asset_analytics`
+- [ ] `asset_correlation`
+- [ ] `fund_screener`
+- [ ] `manager_performance`
+- [ ] `dca` (`dca_comparator`)
+- [ ] `monte_carlo` (populated when workspace holdings produce historical annual returns; omitted when cleared)
+
+Confirm **Assumption Audit** in Export JSON no longer flags `unpinned_data_snapshot` for these exports.
+
+---
+
+## Part D — Engine-Only, Validation & Automation Issues
+
+Run these commands from `multiplatform/` to verify engines and backend invariants without dedicated UI tabs:
 
 ```bash
+# Quant engines with no dedicated UI tab yet
 cd multiplatform && flutter test \
   test/tail_risk_engine_test.dart \
   test/regime_switching_engine_test.dart \
@@ -205,33 +284,79 @@ cd multiplatform && flutter test \
   -r compact
 ```
 
-- [ ] **`#238`** (`tail_risk_engine_test.dart`) — Cornish-Fisher VaR/CVaR, bootstrap, and copulas pass.
-- [ ] **`#234`** (`regime_switching_engine_test.dart`) — Staged Markov regime-switching stress tests pass.
-- [ ] **`#236`** (`dynamic_withdrawal_engine_test.dart`) — Sequence-of-returns, dynamic guardrails & mortality tables pass.
-- [ ] **`#237`** (`factor_xray_engine_test.dart`) — 2-stage factor exposure X-ray & ETF overlap engine pass.
-- [ ] **`#242`** (`synthetic_benchmark_engine_test.dart`) — Staged synthetic benchmark builder engine pass.
+- [ ] **`#238`** `tail_risk_engine_test.dart` — Cornish-Fisher VaR/CVaR, bootstrap, copulas.
+- [ ] **`#234`** `regime_switching_engine_test.dart` — Staged Markov regime-switching stress testing.
+- [ ] **`#236`** `dynamic_withdrawal_engine_test.dart` — Sequence-of-returns, dynamic guardrails & mortality tables.
+- [ ] **`#237`** `factor_xray_engine_test.dart` — 2-stage factor exposure X-ray & ETF overlap detector.
+- [ ] **`#242`** `synthetic_benchmark_engine_test.dart` — Staged synthetic benchmark builder.
 
----
+```bash
+# Contracts, determinism, sanity checks, golden files & studio stress tests
+cd multiplatform && flutter test \
+  test/assumption_auditor_test.dart \
+  test/cross_engine_sanity_test.dart \
+  test/engine_result_cache_test.dart \
+  test/envelope_adapter_roundtrip_test.dart \
+  test/formula_trace_test.dart \
+  test/golden_benchmarks_test.dart \
+  test/market_snapshot_service_test.dart \
+  test/run_diff_test.dart \
+  test/studio_edge_cases_stress_test.dart \
+  test/studio_menu_and_export_smoke_test.dart \
+  test/tool_io_envelope_test.dart \
+  test/tool_io_golden_test.dart \
+  -r compact
+```
 
-## 10. Full Regression Suite
+- [ ] **`#233`** Assumption auditor (`assumption_auditor_test.dart`).
+- [ ] **`#249`** Formula trace (`formula_trace_test.dart`).
+- [ ] **`#250`** Cross-engine sanity checks (`cross_engine_sanity_test.dart`).
+- [ ] **`#251`** Golden benchmarks (`golden_benchmarks_test.dart`).
+- [ ] **`#253`–`#259`** PRNG seed determinism, frozen snapshots, strict unit contracts, content-hashed `runId`s, math validation/error codes, execution limits, structured warnings (`tool_io_envelope_test.dart`, `tool_io_golden_test.dart`, `market_snapshot_service_test.dart`).
+- [ ] **`#260`–`#261`** Golden-file JSON regression & compact `z1:`/`j1:` token round-trips (`envelope_adapter_roundtrip_test.dart`, `tool_io_golden_test.dart`).
+- [ ] **`#264` & `#271`** Headless edge-case stress tests (1.35× text scale, empty/malformed inputs, unmount safety) and 5-slot studio menu smoke tests (`studio_edge_cases_stress_test.dart`, `studio_menu_and_export_smoke_test.dart`).
 
-Run both full suites from the repo root when you finish visual QA:
-
+### Full Suites (Run at the End)
 ```bash
 cd multiplatform && flutter analyze && flutter test
 ```
-
 ```bash
 cd .. && npm test
 ```
-
-- [ ] `flutter analyze` clean (note: 3 pre-existing local-underscore `info` lints in `test/envelope_adapter_roundtrip_test.dart` are unrelated).
+- [ ] `flutter analyze` clean *(note: 3 pre-existing local-underscore `info` lints in `test/envelope_adapter_roundtrip_test.dart` are unrelated)*.
 - [ ] Full `flutter test` suite passes.
-- [ ] Web `npm test` suite passes (if web root was touched).
+- [ ] Web `npm test` suite passes.
 
 ---
 
-## Notes / Bugs Found During QA
+## Part E — Legacy Web Root (`legacy/`) Archive Checks
+
+The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatform/` (tracked above). Spot-check `legacy/` only if you still use the static web build:
+
+- [ ] **Web navigation, search & polish (`#11`–`#14`, `#21`, `#35`, `#43`, `#53`, `#55`, `#57`, `#59`, `#63`, `#65`, `#74`, `#82`, `#91`, `#95`, `#97`, `#100`, `#102`, `#104`, `#106`, `#108`, `#110`, `#112`):** Load `legacy/` home page, search tools, open suite dropdowns, confirm no header flashing or native number spin buttons, and verify executive print/CSV export (`#65`).
+- [ ] **Educational guides & hover explainers (`#39`, `#88`, `#149`–`#182`):** Spot-check collapsible executive decision guides & tooltips on Optimization, Backtest, Tactical, Factor, Analytics, Fixed Income, Monte Carlo, Retirement, Stress, Derivatives, Valuation, and DCA pages. *(Bringing these into Flutter is tracked as open issue `#223`.)*
+- [ ] **Docs / workflow (`#15`):** Superseded by `AGENTS.md`.
+
+---
+
+## Part F — Currently Open Issues (Not Yet Implemented)
+
+Listed so you know what is intentionally absent during QA:
+- `#218` — Roll out `CustomizableDashboardGrid` to remaining chart screens
+- `#220` — Wire `ChartTypeSwitcher` for timeSeries, comparison, distribution, and combo charts
+- `#223` — Educational guides and hover explainers across Flutter studios
+- `#226` — Advanced Institutional Charting View in `MarketsScreen`
+- `#230` — Natural-language scenario compiler for tool inputs
+- `#231` — MCP server / headless CLI mode for calculation engines
+- `#239` — Personal balance sheet integration
+- `#240` — Natural-language 10-K and SEC filing diff
+- `#241` — Earnings call and event attribution timeline
+- `#243` — Data provenance and point-in-time mode
+- `#244` — Composable node/pipeline canvas for chaining tools
+
+---
+
+## Part G — Notes / Bugs Found During QA
 
 | Section / Issue | Steps to Reproduce | Expected vs Actual | Screenshot / Log |
 | --- | --- | --- | --- |
