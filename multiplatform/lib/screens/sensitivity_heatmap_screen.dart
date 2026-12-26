@@ -318,6 +318,7 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
     final grid = _buildGrid();
 
     return StudioScaffold(
+      guideId: 'sensitivity_heatmap',
       title: 'Sensitivity Heatmaps',
       subtitle: 'Interactive 2D Monte Carlo grids with live center assumption sliders',
       jsonIoButton: ToolJsonIoButton(
@@ -468,13 +469,24 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Center Assumptions (Live Sliders)',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
+                  const Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Center Assumptions (Live Sliders)',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      InfoBubbleIcon(
+                        title: '2D Sensitivity Heatmap',
+                        message:
+                            'Sweeps two assumptions simultaneously around these center sliders while holding all other inputs fixed. Look for wide green stability plateaus rather than narrow optimal edges.',
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   _sliderRow(

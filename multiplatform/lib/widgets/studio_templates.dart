@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/studio_guide_registry.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import 'portfolio_saver_dialog.dart';
 import 'ticker_import_dialog.dart';
 import 'ticker_picker_dialog.dart';
+import 'tool_json_io_dialog.dart';
 
 /// Standard responsive shell for every analytics studio.
 /// On wide viewports (>= 1040px), [sidebar] sits alongside [sections] in a two-column layout;
@@ -17,8 +19,14 @@ class StudioScaffold extends StatefulWidget {
       activeActionsTrigger =
       ValueNotifier<void Function(BuildContext anchorContext)?>(null);
 
+  /// Active educational guide for the currently mounted studio (#223), used by
+  /// the compact `?` button next to `⋮` in the top toolstrip.
+  static final ValueNotifier<StudioGuideContent?> activeGuide =
+      ValueNotifier<StudioGuideContent?>(null);
+
   final String title;
   final String subtitle;
+  final String? guideId;
   final Widget? jsonIoButton;
   final Widget? exportButton;
   final Widget? marketDbButton;
@@ -32,6 +40,7 @@ class StudioScaffold extends StatefulWidget {
     super.key,
     required this.title,
     required this.subtitle,
+    this.guideId,
     this.jsonIoButton,
     this.exportButton,
     this.marketDbButton,
@@ -49,14 +58,20 @@ class StudioScaffold extends StatefulWidget {
 class _StudioScaffoldState extends State<StudioScaffold> {
   bool _showSidebar = true;
   void Function(BuildContext)? _registeredTrigger;
+  StudioGuideContent? _registeredGuide;
 
   @override
   void dispose() {
     final trigger = _registeredTrigger;
-    if (trigger != null) {
+    final guide = _registeredGuide;
+    if (trigger != null || guide != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (StudioScaffold.activeActionsTrigger.value == trigger) {
+        if (trigger != null &&
+            StudioScaffold.activeActionsTrigger.value == trigger) {
           StudioScaffold.activeActionsTrigger.value = null;
+        }
+        if (guide != null && StudioScaffold.activeGuide.value == guide) {
+          StudioScaffold.activeGuide.value = null;
         }
       });
     }
@@ -186,12 +201,20 @@ class _StudioScaffoldState extends State<StudioScaffold> {
               ],
             );
           }
+    final resolvedGuideId = widget.guideId ??
+        (widget.jsonIoButton is ToolJsonIoButton
+            ? (widget.jsonIoButton! as ToolJsonIoButton).toolId
+            : null);
+    final guide = resolvedGuideId == null ? null : kStudioGuides[resolvedGuideId];
+
     final isActive = TickerMode.valuesOf(context).enabled;
     if (isActive) {
       _registeredTrigger = triggerFn;
+      _registeredGuide = guide;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && TickerMode.valuesOf(context).enabled) {
           StudioScaffold.activeActionsTrigger.value = triggerFn;
+          StudioScaffold.activeGuide.value = guide;
         }
       });
     }

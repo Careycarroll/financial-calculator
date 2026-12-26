@@ -135,6 +135,7 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
     );
 
     return StudioScaffold(
+      guideId: 'retirement_guided',
       title: 'Retirement Guided Flow',
       subtitle:
           'Walk through your timeline, savings, Social Security bridge, and Monte Carlo drawdown stress-test in 4 steps.',
@@ -729,6 +730,7 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
             const SizedBox(height: 16),
             ChartCard(
               title: 'Accumulation Fan (Real CPI-Adjusted Dollars)',
+              infoText: 'P10 / P50 / P90 inflation-adjusted trajectories vs. your FIRE target (Annual Spending / SWR). Focus on conservative lower bands.',
               subtitle: 'P10 / P50 / P90 stochastic paths vs. FIRE target',
               child: MultiSeriesLineChart(
                 unitPrefix: r'$',
@@ -878,6 +880,7 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
             const SizedBox(height: 16),
             ChartCard(
               title: 'Annual Portfolio Drawdown vs. Social Security Bridge',
+              infoText: 'Illustrates extra portfolio withdrawals required during the bridge years before delayed Social Security benefits begin.',
               subtitle:
                   '$retHorizon-year retirement cash-flow schedule (real dollars)',
               child: MultiSeriesLineChart(
@@ -1087,6 +1090,7 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
               child: ChartCard(
                 title:
                     'Lifetime Portfolio Trajectory (Age $_currentAge → Age $_lifeExpectancy)',
+                infoText: 'Combines accumulation growth up to retirement with annual drawdown afterward. Watch whether lower percentiles survive full life expectancy.',
                 subtitle:
                     'Growth up to Age $_retirementAge followed by annual retirement drawdown (Peak P50: ${_fmtK(lifetime.peakWealthP50)} at Age ${lifetime.peakAge})',
                 child: MultiSeriesLineChart(

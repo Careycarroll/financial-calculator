@@ -185,6 +185,7 @@ class _EconCostScreenState extends State<EconCostScreen> {
                 preferredAspectRatio: 2.5,
                 child: ChartCard(
                   title: 'CVP Chart: Total Revenue vs. Total Cost (\$)',
+                  infoText: 'Break-even occurs where Total Revenue crosses Total Cost. Contribution Margin (Price − Variable Cost) pays down fixed costs before generating EBIT.',
                   child: MultiSeriesLineChart(
                     unitSuffix: '',
                     sortDates: false,
@@ -251,6 +252,7 @@ class _EconCostScreenState extends State<EconCostScreen> {
                 preferredAspectRatio: 2.5,
                 child: ChartCard(
                   title: 'Market Equilibrium: Demand vs. Supply Curves',
+                  infoText: 'Without tax, P* and Q* maximize total surplus. A per-unit tax wedges buyer and seller prices, creating Deadweight Loss proportional to the tax squared.',
                   child: MultiSeriesLineChart(
                     unitSuffix: '',
                     sortDates: false,
@@ -314,6 +316,7 @@ class _EconCostScreenState extends State<EconCostScreen> {
                 preferredAspectRatio: 2.5,
                 child: ChartCard(
                   title: 'Budget Constraint vs. Indifference Curve (U*)',
+                  infoText: 'Optimal bundle (X*, Y*) sits where the highest reachable indifference curve is tangent to the budget line (MRS = Px / Py).',
                   child: MultiSeriesLineChart(
                     unitSuffix: '',
                     sortDates: false,

@@ -182,6 +182,7 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
                 preferredAspectRatio: 2.5,
                 child: ChartCard(
                   title: 'Present Value Balance Drawdown Curve',
+                  infoText: 'Shows remaining discounted value of your lump sum and annuity stream declining toward zero as payments occur.',
                   child: MultiSeriesLineChart(
                     unitSuffix: '',
                     sortDates: false,
@@ -237,6 +238,7 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
                 preferredAspectRatio: 2.5,
                 child: ChartCard(
                   title: 'NPV Sensitivity Profile (Discount Rate 0% → 24%)',
+                  infoText: 'NPV crosses zero at the Internal Rate of Return (IRR). Check NPV alongside MIRR when cashflows change sign multiple times.',
                   child: MultiSeriesLineChart(
                     unitSuffix: '',
                     sortDates: false,
@@ -301,6 +303,7 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
                 preferredAspectRatio: 2.5,
                 child: ChartCard(
                   title: 'Principal Balance Paydown: Standard vs. Accelerated',
+                  infoText: 'Extra principal payments cut balance early, compounding interest savings across every remaining payment period.',
                   child: MultiSeriesLineChart(
                     unitSuffix: '',
                     sortDates: false,
@@ -329,6 +332,7 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
                 canAutoFit: true,
                 child: AnalyticsTableCard(
                   title: 'Annual Amortization Schedule (Accelerated)',
+                  infoText: 'Yearly breakdown of principal, interest, extra payments, and ending balance under the accelerated payoff schedule.',
                   columns: const [
                     DataColumn(label: Text('Year'), numeric: true),
                     DataColumn(label: Text('Principal Paid'), numeric: true),

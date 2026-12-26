@@ -1,6 +1,6 @@
 # Master Manual QA Checklist
 
-All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#226`, `#243`, `#231`, and `#241` through commit `0804665`).
+All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, and `#241`).
 Check off items as you go. Every Flutter studio in `multiplatform/` is grouped by its left-rail domain so you can test top-to-bottom in one pass or pick a domain per session.
 
 > **Legend**
@@ -49,6 +49,10 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
   - [ ] Click **`PIT: 2022-12` → Reset to Live** and confirm full history restores.
   - [ ] In **`⋮ → Market DB`** (CSV Mapper), verify the new **Adjustment** dropdown defaults to `Unknown`, allows selecting `Total Return (Div + Split)` / `Split-Adjusted Only` / `Price Only (Unadjusted)`, and resets back to `Unknown` after importing.
   - [ ] Confirm **Data & Auto-Import** / DB sync tags newly synced Yahoo bars as `source = 'yahoo_chart_v8'` with exact per-row `adj_fallback` (`0`/`1`), while legacy `'yfinance'` rows remain honestly flagged until re-synced.
+- [ ] **Educational Studio Guides & hover explainers (`#223`):**
+  - [ ] Open 3–4 studios across domains (e.g., **Optimizer**, **Backtest**, **Options & Stress Lab**, **Valuation**, **What-If Sandbox**, **Journal**) and click the compact **`?`** icon left of `⋮` in the top toolstrip.
+  - [ ] Confirm the guide dialog opens cleanly (including at `1.35×` text scale) with **How to Read It**, **Key Metrics & Terms** (with formulas), **Common Pitfalls**, and **Copy Markdown**, while the 5-slot `⋮` menu stays unchanged.
+  - [ ] Hover/tap newly added `InfoBubbleIcon` / `infoText` bubbles on **CAPM**, **PCA**, **Tactical**, **DCA**, **Econ & Cost**, **TVM & Loan**, **Valuation**, **Portfolio Drift**, **Retirement Guided**, **Sensitivity Heatmaps**, **What-If Sandbox**, and **Journal → Calibration**.
 - [ ] **Data & Auto-Import setting (`#252`):** Open app Settings → **Data & Auto-Import**. Toggle auto-import settings, confirm startup sync runs non-blockingly with skip-recent behavior, and verify the UI stays responsive.
 - [ ] **Display Settings:** Change font scale or grid column count / row height and confirm text remains readable without clipped buttons.
 - [ ] **`ChartTypeSwitcher` across studios (`#220`, `31144bf`):** On charts across **Backtest**, **Optimizer**, **Factor Lab**, **PCA**, **Monte Carlo**, **Asset Analytics**, and **Manager Performance**, test switching modes via the compact top-right pill:
@@ -382,12 +386,14 @@ cd multiplatform && flutter test \
   test/run_diff_test.dart \
   test/series_provenance_test.dart \
   test/studio_edge_cases_stress_test.dart \
+  test/studio_guide_coverage_test.dart \
   test/studio_menu_and_export_smoke_test.dart \
   test/tool_io_envelope_test.dart \
   test/tool_io_golden_test.dart \
   -r compact
 ```
 
+- [ ] **`#223`** Pure-Dart `kStudioGuides` coverage (26 studios), `StudioGuideButton` dialog at `1.35×` text scale, and `StudioScaffold.activeGuide` auto-registration (`studio_guide_coverage_test.dart`).
 - [ ] **`#243`** Data provenance, CSV fallback detection, `trimFactorFundsAsOf`, `asOfDate` token/adapter parity, `AssumptionAuditor` provenance flags, and `RunMemoExporter` provenance table (`series_provenance_test.dart`, `assumption_auditor_test.dart`, `envelope_adapter_roundtrip_test.dart`, `studio_edge_cases_stress_test.dart`).
 - [ ] **`#231`** Pure-Dart `HeadlessToolRunner` (all 7 adapters + `inlineSeries` + `asOfDate` + missing-DB fallback) and zero-dependency JSON-RPC 2.0 `McpStdioServer` (`headless_tool_runner_test.dart`, `mcp_server_test.dart`).
 - [ ] **`#241`** SEC `8-K` Item `2.02` classification, spike detection + `±2` trading-day catalyst matching, P75 hysteresis vol-burst coalescing, drawdown troughs, and `InstitutionalChartPrefs` event toggle defaults/round-trip (`event_attribution_service_test.dart`).
@@ -444,9 +450,8 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226` are closed; `#243`, `#231`, and `#241` are shipped on `main` and ready to close after QA):
+Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, and `#223` are shipped on `main` and ready to close after QA):
 
-- `#223` — Educational guides and hover explainers across Flutter studios
 - `#230` — Natural-language scenario compiler for tool inputs
 - `#239` — Personal balance sheet integration
 - `#240` — Natural-language 10-K and SEC filing diff

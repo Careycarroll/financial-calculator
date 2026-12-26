@@ -568,6 +568,8 @@ class _PortfolioDriftScreenState extends State<PortfolioDriftScreen> {
           ),
         ),
         AnalyticsTableCard(
+          infoText:
+              'Generates rebalance trades when live weight drifts beyond target bands. Buy-Only deploys new cash into underweight holdings to avoid taxable sells; Est. Tax estimates realized gain tax on SELL legs.',
           title:
               'Rebalance Trade Ticket (${_buyOnlyMode ? 'Buy-Only Cash Flow' : 'Full Buy/Sell'} · '
               '${_accountType.name.toUpperCase()}'

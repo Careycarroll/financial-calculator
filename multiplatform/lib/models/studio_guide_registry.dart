@@ -1,0 +1,751 @@
+/// A single term/metric definition shown inside a studio's educational guide.
+class GuideMetricEntry {
+  final String term;
+  final String meaning;
+  final String? formula;
+
+  const GuideMetricEntry({
+    required this.term,
+    required this.meaning,
+    this.formula,
+  });
+}
+
+/// Pure-Dart educational guide content shared across Flutter studios (#223).
+class StudioGuideContent {
+  final String toolId;
+  final String title;
+  final String summary;
+  final List<String> howToRead;
+  final List<GuideMetricEntry> keyMetrics;
+  final List<String> pitfalls;
+  final String? limitations;
+
+  const StudioGuideContent({
+    required this.toolId,
+    required this.title,
+    required this.summary,
+    this.howToRead = const [],
+    this.keyMetrics = const [],
+    this.pitfalls = const [],
+    this.limitations,
+  });
+
+  /// Renders this guide as clean shareable Markdown.
+  String toMarkdown() {
+    final buf = StringBuffer()
+      ..writeln('# $title — Guide')
+      ..writeln()
+      ..writeln(summary)
+      ..writeln();
+    if (howToRead.isNotEmpty) {
+      buf.writeln('## How to Read It');
+      for (final h in howToRead) {
+        buf.writeln('- $h');
+      }
+      buf.writeln();
+    }
+    if (keyMetrics.isNotEmpty) {
+      buf.writeln('## Key Metrics & Terms');
+      for (final m in keyMetrics) {
+        final f = m.formula == null ? '' : ' (`${m.formula}`)';
+        buf.writeln('- **${m.term}**$f: ${m.meaning}');
+      }
+      buf.writeln();
+    }
+    if (pitfalls.isNotEmpty) {
+      buf.writeln('## Common Pitfalls');
+      for (final p in pitfalls) {
+        buf.writeln('- $p');
+      }
+      buf.writeln();
+    }
+    if (limitations != null && limitations!.isNotEmpty) {
+      buf.writeln('## Data & Model Limits');
+      buf.writeln(limitations);
+    }
+    return buf.toString().trimRight();
+  }
+}
+
+/// Canonical educational guides keyed by studio `toolId` / `guideId` (#223).
+const Map<String, StudioGuideContent> kStudioGuides = {
+  'portfolio_optimizer': StudioGuideContent(
+    toolId: 'portfolio_optimizer',
+    title: 'Portfolio Optimization Studio',
+    summary:
+        'Solves for optimal asset weights under multiple mandates (Max Sharpe, Min Vol, Risk Parity, HRP, Min CVaR, Utility) using Ledoit-Wolf shrinkage or sample covariance.',
+    howToRead: [
+      'Compare Provided vs. Optimal weights side-by-side to see where risk concentrates.',
+      'Check condition number (κ): high κ signals unstable covariance inversion — prefer Ledoit-Wolf or HRP.',
+      'Inspect FF6 Factor Exposure Check to confirm optimal weights do not load accidentally on unintended factors.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Ledoit-Wolf Shrinkage',
+        meaning: 'Blends sample covariance with a structured target to cut estimation error and extreme corner weights.',
+      ),
+      GuideMetricEntry(
+        term: 'HRP (Hierarchical Risk Parity)',
+        meaning: 'Clusters correlated assets into a tree and allocates risk top-down without inverting the covariance matrix.',
+      ),
+      GuideMetricEntry(
+        term: 'ENB (Effective Number of Bets)',
+        meaning: 'Entropy-based count of truly independent risk sources; closer to asset count means better diversification.',
+      ),
+      GuideMetricEntry(
+        term: 'CVaR 95%',
+        meaning: 'Average loss inside the worst 5% of monthly outcomes (Expected Shortfall).',
+      ),
+    ],
+    pitfalls: [
+      'Unconstrained Max Sharpe heavily overfits historical winners ("error maximization").',
+      'Ignoring turnover and trading costs overstates real-world rebalancing benefit.',
+    ],
+    limitations:
+        'Optimization inputs are historical monthly returns; live Market DB series remain retroactively adjusted and survivorship-biased.',
+  ),
+  'efficient_frontier': StudioGuideContent(
+    toolId: 'efficient_frontier',
+    title: 'Efficient Frontier',
+    summary:
+        'Maps the highest expected return attainable at each portfolio volatility level (Markowitz frontier) alongside the Capital Allocation Line, Tangency, GMV, and Risk Parity portfolios.',
+    howToRead: [
+      'Points strictly inside the curve are dominated by portfolios with higher return for the same risk.',
+      'The Tangency portfolio maximizes excess return per unit of volatility relative to Rf.',
+      'Use Robust (Resampled) mode to soften sensitivity to noisy mean-return estimates.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Sharpe Ratio',
+        formula: '(Rp − Rf) / σp',
+        meaning: 'Excess annualized return earned per unit of total volatility.',
+      ),
+      GuideMetricEntry(
+        term: 'GMV (Global Min Variance)',
+        meaning: 'Lowest-volatility fully invested portfolio on the left edge of the frontier (ignores expected return noise).',
+      ),
+      GuideMetricEntry(
+        term: 'Risk Parity',
+        meaning: 'Weights chosen so each asset contributes an equal share of total portfolio volatility.',
+      ),
+    ],
+    pitfalls: [
+      'Expected returns drive frontier weights far more than variances — small estimate errors swing allocations dramatically.',
+      'Short lookbacks (< 5 years) miss full interest-rate and equity regimes.',
+    ],
+    limitations:
+        'Assumes return means and covariances are stationary across the chosen window.',
+  ),
+  'black_litterman': StudioGuideContent(
+    toolId: 'black_litterman',
+    title: 'Black-Litterman & Rolling Optimization',
+    summary:
+        'Blends equilibrium market-implied returns (reverse-optimized from prior weights) with explicit investor or factor views weighted by confidence.',
+    howToRead: [
+      'With zero views, posterior weights stay anchored at your prior instead of snapping to corner solutions.',
+      'Adjust τ to control uncertainty in the equilibrium prior and δ for market risk aversion.',
+      'Inspect the confidence and return sweeps to verify weights move smoothly rather than jumping abruptly.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Implied Return (Π)',
+        formula: 'Π = δ · Σ · w_prior',
+        meaning: 'Expected return vector consistent with holding the prior weights at risk aversion δ.',
+      ),
+      GuideMetricEntry(
+        term: 'Tau (τ)',
+        meaning: 'Scalar expressing uncertainty of the prior return mean relative to asset covariance (commonly 0.01–0.05).',
+      ),
+      GuideMetricEntry(
+        term: 'Tracking Error vs. Prior',
+        meaning: 'Annualized standard deviation of active return differences introduced by your views.',
+      ),
+    ],
+    pitfalls: [
+      'High-confidence absolute views override diversification and behave like unconstrained Markowitz optimization.',
+      'Conflicting relative views without checking matrix conditioning can produce counter-intuitive tilts.',
+    ],
+  ),
+  'portfolio_backtest': StudioGuideContent(
+    toolId: 'portfolio_backtest',
+    title: 'Portfolio Backtest Studio',
+    summary:
+        'Simulates historical portfolio wealth paths with configurable rebalancing rules, cashflows, leverage, expense ratio, per-ticker half-spreads, regime breakdowns, and factor attribution.',
+    howToRead: [
+      'Evaluate CAGR together with Max Drawdown, Sortino, and underwater duration — not ending balance alone.',
+      'Toggle per-ticker half-spreads to test whether rebalancing benefits survive real bid-ask friction.',
+      'Check Regime Performance and Crisis Replay to see if diversification held during drawdowns.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'CAGR',
+        formula: '(Final / Initial)^(1 / Years) − 1',
+        meaning: 'Compound annual growth rate smoothing volatile periods into a steady yearly rate.',
+      ),
+      GuideMetricEntry(
+        term: 'Sortino Ratio',
+        formula: '(Rp − Rf) / σ_downside',
+        meaning: 'Excess return per unit of downside deviation (ignores upside swings).',
+      ),
+      GuideMetricEntry(
+        term: 'Calmar Ratio',
+        formula: 'CAGR / |Max Drawdown|',
+        meaning: 'Return earned per unit of worst historical peak-to-trough loss.',
+      ),
+    ],
+    pitfalls: [
+      'Disabling DRIP subtracts a synthetic estimated yield rather than using true price-only bars.',
+      'Backtesting surviving ETFs/stocks without a point-in-time universe introduces survivorship bias.',
+    ],
+    limitations:
+        'Enable the top-bar PIT As-Of cutoff to prevent future months from leaking into exploratory runs.',
+  ),
+  'tactical_allocation': StudioGuideContent(
+    toolId: 'tactical_allocation',
+    title: 'Tactical Asset Allocation',
+    summary:
+        'Tests rule-based trend and momentum rotation models (Dual Momentum, Moving Averages, Adaptive Allocation, Target Volatility) shifting between risk assets and a safe haven.',
+    howToRead: [
+      'Compare risk-adjusted metrics (Sharpe, Max DD) vs. static buy-and-hold rather than raw bull-market CAGR.',
+      'Inspect the weight-allocation timeline to spot whipsaws during choppy sideways markets.',
+      'Stress-test transaction cost bps — fast lookbacks trade frequently.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Absolute Momentum',
+        meaning: 'Time-series filter exiting to cash/T-bills when an asset trails the risk-free rate or its moving average.',
+      ),
+      GuideMetricEntry(
+        term: 'Relative Momentum',
+        meaning: 'Cross-sectional ranking selecting the top-N strongest assets over the lookback window.',
+      ),
+      GuideMetricEntry(
+        term: 'Target Volatility',
+        meaning: 'Scales gross exposure inversely to realized volatility to stabilize risk through regimes.',
+      ),
+    ],
+    pitfalls: [
+      'Tuning lookback months until the historical equity curve looks smoothest creates severe overfitting.',
+      'Monthly-close signals ignore intra-month gaps and tax drag in taxable accounts.',
+    ],
+  ),
+  'factor_regression': StudioGuideContent(
+    toolId: 'factor_regression',
+    title: 'Factor Regression & Style Analysis',
+    summary:
+        'Decomposes excess fund returns via multivariate OLS against Kenneth French risk factors (CAPM, FF3, Carhart 4, FF5, FF6) to separate systematic beta tilts from residual alpha.',
+    howToRead: [
+      'Focus on loadings with |t-stat| ≥ 2.0 (p ≤ 0.05) before trusting factor tilts.',
+      'High R² (> 0.85) means factor exposures explain most return variance — low R² hints at idiosyncratic risk.',
+      'Watch rolling factor loadings to detect style drift over time.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Annualized Alpha (α)',
+        meaning: 'Average excess return left unexplained after adjusting for all factor betas.',
+      ),
+      GuideMetricEntry(
+        term: 'Adjusted R²',
+        meaning: 'Share of excess return variance explained by the model, penalized for extra factors.',
+      ),
+      GuideMetricEntry(
+        term: 'Durbin-Watson',
+        meaning: 'Tests residual autocorrelation (~2.0 = none; < 1.5 suggests serial correlation inflating t-stats).',
+      ),
+    ],
+    pitfalls: [
+      'Short samples (< 36 months) yield wide standard errors and unstable alpha claims.',
+      'A high-fee active fund may simply replicate cheap small/value/profitability ETF tilts.',
+    ],
+  ),
+  'capm': StudioGuideContent(
+    toolId: 'capm',
+    title: 'CAPM & Security Market Line',
+    summary:
+        'Measures each fund’s single-factor sensitivity (beta) and Jensen’s alpha relative to a chosen benchmark and risk-free rate.',
+    howToRead: [
+      'Assets plotted above the Security Market Line earned positive risk-adjusted alpha over the sample.',
+      'Beta = 1.0 moves roughly 1-for-1 with the benchmark; < 1.0 is defensive, > 1.0 amplifies swings.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Beta (β)',
+        formula: 'Cov(Ri, Rm) / Var(Rm)',
+        meaning: 'Slope of excess fund returns regressed on excess benchmark returns.',
+      ),
+      GuideMetricEntry(
+        term: 'Jensen’s Alpha',
+        formula: 'E[Ri] − [Rf + β(E[Rm] − Rf)]',
+        meaning: 'Annualized return above or below what market beta alone predicts.',
+      ),
+      GuideMetricEntry(
+        term: 'Tracking Error',
+        meaning: 'Annualized standard deviation of active return minus benchmark return.',
+      ),
+    ],
+    pitfalls: [
+      'Comparing a bond or commodity ETF to an equity benchmark produces low R² and uninformative beta.',
+    ],
+  ),
+  'pca': StudioGuideContent(
+    toolId: 'pca',
+    title: 'PCA & Eigen-Portfolios',
+    summary:
+        'Uses Jacobi eigendecomposition to extract uncorrelated principal components (independent risk drivers) from the asset correlation or covariance matrix.',
+    howToRead: [
+      'Check the Scree Plot to see how many components explain ~80–90% of total variance.',
+      'PC1 typically represents broad market direction; PC2+ often reveal rate, sector, or style spreads.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Explained Variance %',
+        meaning: 'Fraction of total matrix variance captured by each orthogonal eigenvector.',
+      ),
+      GuideMetricEntry(
+        term: 'Correlation vs. Covariance Mode',
+        meaning: 'Correlation treats all assets with equal variance; Covariance gives high-volatility assets greater influence.',
+      ),
+    ],
+    pitfalls: [
+      'Component signs (+/−) are arbitrary up to flipping all loadings together.',
+      'Eigen-portfolios can shift sharply out-of-sample when regimes alter correlations.',
+    ],
+  ),
+  'manager_performance': StudioGuideContent(
+    toolId: 'manager_performance',
+    title: 'Manager Performance & Factor Matching',
+    summary:
+        'Evaluates an active manager against a benchmark (excess return, tracking error, information ratio, tail risk) and solves for factor-matching ETF weights.',
+    howToRead: [
+      'Check Diverging Bar mode on annual returns to spot streaks of under/outperformance.',
+      'Use Factor Matching to ask whether a blend of low-cost ETFs reproduces the manager’s FF3 tilts.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Information Ratio',
+        formula: 'Active Return / Tracking Error',
+        meaning: 'Consistency of benchmark outperformance per unit of active risk taken.',
+      ),
+      GuideMetricEntry(
+        term: 'Active Return',
+        meaning: 'Annualized return spread between the focus fund and its benchmark.',
+      ),
+    ],
+    pitfalls: [
+      'A high Information Ratio over a single 1–2 year style cycle often reflects factor luck, not durable skill.',
+    ],
+  ),
+  'asset_analytics': StudioGuideContent(
+    toolId: 'asset_analytics',
+    title: 'Time-Series & Tail-Risk Workbench',
+    summary:
+        'Examines single- and multi-asset return distributions, fat tails (skewness/kurtosis), drawdowns, Omega ratio, Ulcer Index, and rolling risk metrics.',
+    howToRead: [
+      'Negative skewness + high excess kurtosis mean rare crashes hit harder than a bell curve predicts.',
+      'Use rolling return/Sharpe panels to check whether performance was concentrated in one brief burst.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Excess Kurtosis',
+        meaning: 'Measures fat tails relative to a normal distribution (0 = Gaussian; > 3 = heavy tails).',
+      ),
+      GuideMetricEntry(
+        term: 'Ulcer Index',
+        meaning: 'Root-mean-square depth of drawdowns — penalizes prolonged pain more than brief dips.',
+      ),
+      GuideMetricEntry(
+        term: 'Omega Ratio',
+        meaning: 'Ratio of probability-weighted gains above a threshold to losses below it.',
+      ),
+    ],
+    pitfalls: [
+      'Historical 95% VaR/CVaR can underestimate unprecedented liquidity crises.',
+    ],
+  ),
+  'asset_correlation': StudioGuideContent(
+    toolId: 'asset_correlation',
+    title: 'Asset Correlation Matrix',
+    summary:
+        'Quantifies pairwise linear co-movement across normal, stress/drawdown, and rally regimes, plus hierarchical clustering and Effective Number of Bets (ENB).',
+    howToRead: [
+      'Switch regimes to check whether diversification disappears during equity sell-offs (correlation → +1).',
+      'Groupings clustered along the diagonal behave like a single risk bet even across multiple tickers.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Pairwise Correlation (ρ)',
+        formula: 'ρ ∈ [−1, +1]',
+        meaning: '+1 moves in lockstep, 0 independently, −1 inversely (offsets drawdowns).',
+      ),
+      GuideMetricEntry(
+        term: 'ENB',
+        meaning: 'Effective number of uncorrelated bets inside the active universe.',
+      ),
+    ],
+    pitfalls: [
+      'Monthly correlations miss sharp intraday or multi-day liquidity contagion spikes.',
+    ],
+  ),
+  'fund_screener': StudioGuideContent(
+    toolId: 'fund_screener',
+    title: 'Fund Screener & Rankings',
+    summary:
+        'Filters and ranks loaded tickers across risk-adjusted ratios (Sharpe, Sortino, Calmar, Max DD, volatility, sample length) against a shared benchmark.',
+    howToRead: [
+      'Filter by minimum months first so newly launched ETFs do not top rankings from one lucky year.',
+      'Sort by Calmar or Sortino alongside Sharpe to guard against downside tail risk.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Max Drawdown',
+        meaning: 'Largest peak-to-trough percentage decline over the selected window.',
+      ),
+      GuideMetricEntry(
+        term: 'Sharpe / Sortino / Calmar',
+        meaning: 'Complementary return-per-unit-risk scores using total vol, downside vol, or max drawdown.',
+      ),
+    ],
+    pitfalls: [
+      'Chasing top historical screeners without checking factor/sector overlap leads to hidden concentration.',
+    ],
+  ),
+  'portfolio_drift': StudioGuideContent(
+    toolId: 'portfolio_drift',
+    title: 'Portfolio Drift & Regime Alerts',
+    summary:
+        'Monitors live weight drift against target bands, drawdown/correlation breaches, buy-only cashflow rebalancing, and estimated taxable capital-gains drag.',
+    howToRead: [
+      'Amber/red banners flag threshold breaches and expose Log Rebalance Check to record decisions in Journal.',
+      'Switch to Buy-Only mode when adding cash to rebalance without triggering taxable sales.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Drift Band (±%)',
+        meaning: 'Maximum absolute deviation from target weight before generating a rebalance ticket.',
+      ),
+      GuideMetricEntry(
+        term: r'Est. Tax Drag ($)',
+        meaning: 'Approximate federal + state tax owed on realized gains from proposed taxable SELL legs.',
+      ),
+    ],
+    pitfalls: [
+      'Rebalancing strictly on calendar dates can trade unnecessarily during low-drift periods or miss brief spikes.',
+    ],
+  ),
+  'monte_carlo': StudioGuideContent(
+    toolId: 'monte_carlo',
+    title: 'Monte Carlo & Financial Goals',
+    summary:
+        'Simulates thousands of stochastic nominal and inflation-adjusted wealth trajectories using parameterized or historical block-bootstrap returns, glide paths, withdrawal rules, and goals.',
+    howToRead: [
+      'Plan against conservative percentiles (P10/P25), not just the median (P50) path.',
+      'Check max SWR 90%/95% targets to test spending flexibility during adverse sequences.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Success Rate %',
+        meaning: 'Share of simulated paths ending with non-negative portfolio balance through the full horizon.',
+      ),
+      GuideMetricEntry(
+        term: 'Funded Ratio (P50)',
+        meaning: 'Median ending portfolio value divided by discounted goal/liability obligations.',
+      ),
+      GuideMetricEntry(
+        term: 'PRNG Seed',
+        meaning: 'Fixes random sampling so identical inputs reproduce the exact same simulation outputs.',
+      ),
+    ],
+    pitfalls: [
+      'Small changes in expected return or inflation compound massively over 30+ years.',
+      'Pure Gaussian/normal assumptions understate multi-sigma crash tails.',
+    ],
+  ),
+  'dca': StudioGuideContent(
+    toolId: 'dca',
+    title: 'DCA vs. Lump Sum Comparator',
+    summary:
+        'Compares investing cash all at once (Lump Sum) against spreading deployment evenly over N months (Dollar-Cost Averaging), optionally earning Rf on uninvested cash.',
+    howToRead: [
+      'Check the rolling win-rate — Lump Sum wins ~2/3 of upward-drifting windows, while DCA trims regret in drawdowns.',
+      'Toggle cashEarnsRf to reflect Treasury-bill interest while waiting to deploy.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: r'LS Advantage ($ / %)',
+        meaning: 'Ending wealth difference of Lump Sum minus Dollar-Cost Averaging over the window.',
+      ),
+      GuideMetricEntry(
+        term: 'Deployment Window',
+        meaning: 'Number of months over which capital phases into the target portfolio.',
+      ),
+    ],
+    pitfalls: [
+      'Extending DCA beyond 12–18 months mostly turns a risk-management choice into unintentional market timing.',
+    ],
+  ),
+  'fixed_income': StudioGuideContent(
+    toolId: 'fixed_income',
+    title: 'Fixed Income & Bond Analytics',
+    summary:
+        'Computes bond pricing, Yield to Maturity (YTM), Macaulay/Modified duration, convexity, spot/forward yield curves, and Key Rate Duration (KRD) sensitivities.',
+    howToRead: [
+      'Estimate first-order price shock as ΔP/P ≈ −ModDur·Δy + 0.5·Conv·(Δy)².',
+      'Inspect KRD bars to see whether a bond is exposed to front-end Fed policy or long-end inflation expectations.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Modified Duration',
+        meaning: 'Approximate percentage price change for a +100 bps (+1%) parallel shift in yield.',
+      ),
+      GuideMetricEntry(
+        term: 'Convexity',
+        meaning: 'Curvature adjustment capturing why bond prices rise slightly more when yields drop than they fall when yields rise.',
+      ),
+      GuideMetricEntry(
+        term: 'Key Rate Duration (KRD)',
+        meaning: 'Sensitivity to a local shock at one maturity node while holding the rest of the curve flat.',
+      ),
+    ],
+    pitfalls: [
+      'Duration assumes small parallel curve shifts; non-parallel twists require KRD analysis.',
+    ],
+  ),
+  'retirement_fire': StudioGuideContent(
+    toolId: 'retirement_fire',
+    title: 'Retirement, FIRE & Projections',
+    summary:
+        'Projects Lean, Regular, Fat, and Coast FIRE milestones, savings-rate timelines, compounding paths, and guardrail drawdown sustainability.',
+    howToRead: [
+      'Use real (inflation-adjusted) dollars to avoid overstating purchasing power decades ahead.',
+      'Compare spending guardrails to test how flexible withdrawals raise safe retirement age.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'FIRE Number',
+        formula: 'Annual Spending / SWR',
+        meaning: 'Target investable portfolio required to sustain spending at your chosen Safe Withdrawal Rate.',
+      ),
+      GuideMetricEntry(
+        term: 'Coast FIRE',
+        meaning: r'Amount already saved today that compounds to your FIRE target by retirement age with $0 new contributions.',
+      ),
+    ],
+    pitfalls: [
+      'Sequence-of-returns risk hits hardest in the 5 years right before and after retiring.',
+    ],
+  ),
+  'retirement_guided': StudioGuideContent(
+    toolId: 'retirement_guided',
+    title: 'Retirement Guided Flow',
+    summary:
+        'Four-step planning wizard covering goals, savings fan projection, Social Security timing bridge, and stress-testing.',
+    howToRead: [
+      'Walk step-by-step; earlier inputs carry forward cleanly across every stage.',
+      'Inspect the bridge years between retirement and Social Security start age for liquidity gaps.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Social Security Bridge',
+        meaning: 'Extra portfolio withdrawals needed before delayed claiming benefits begin.',
+      ),
+      GuideMetricEntry(
+        term: 'Delayed Claiming Credit',
+        meaning: 'Higher inflation-indexed lifetime income earned by deferring claiming past early eligibility.',
+      ),
+    ],
+    pitfalls: [
+      'Underestimating healthcare costs or ignoring taxable vs. Roth withdrawal sequencing distorts net cashflow.',
+    ],
+  ),
+  'roth_traditional': StudioGuideContent(
+    toolId: 'roth_traditional',
+    title: 'Roth vs. Traditional Tax Analyzer',
+    summary:
+        'Compares after-tax retirement wealth of Roth vs. Traditional contributions across current and future marginal tax rates, horizons, and contribution limits.',
+    howToRead: [
+      'Roth wins when future marginal tax rate exceeds current marginal tax rate (and vice versa).',
+      'Always compare on an equal after-tax dollar outlay (Traditional tax savings invested separately).',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Break-Even Tax Rate',
+        meaning: 'Retirement marginal tax rate where Roth and Traditional deliver identical after-tax wealth.',
+      ),
+    ],
+    pitfalls: [
+      'Comparing pre-tax Traditional dollars directly against post-tax Roth dollars biases the result toward Roth.',
+    ],
+  ),
+  'tvm_loan': StudioGuideContent(
+    toolId: 'tvm_loan',
+    title: 'TVM, Cash Flow & Loan Studio',
+    summary:
+        'Solves present/future value (PV/FV), uneven cashflow metrics (NPV, IRR, payback), extra-payment amortization schedules, and refinance break-even comparisons.',
+    howToRead: [
+      'Check NPV alongside IRR — IRR can be misleading or multiple-valued on alternating cashflow signs.',
+      'On refinance comparisons, verify break-even months fit inside your expected holding period.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'NPV (Net Present Value)',
+        meaning: 'Discounted sum of future cash inflows minus initial outlay at your hurdle rate.',
+      ),
+      GuideMetricEntry(
+        term: 'IRR',
+        meaning: 'Discount rate that sets NPV exactly to zero.',
+      ),
+    ],
+    pitfalls: [
+      'Mixing nominal cashflows with real discount rates (or annual rates with monthly periods) breaks compounding math.',
+    ],
+  ),
+  'options_stress': StudioGuideContent(
+    toolId: 'options_stress',
+    title: 'Options & Market Stress Lab',
+    summary:
+        'Models Black-Scholes pricing, Greeks, multi-leg payoff diagrams, implied volatility solving, put-call parity checks, and historical crash stress replays.',
+    howToRead: [
+      'Inspect expiry payoff AND T+0 theoretical curve — time value decays nonlinearly near expiration.',
+      'Check net Delta, Gamma, Theta, and Vega together to avoid hidden directional or vol-crush bets.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Delta (Δ) / Gamma (Γ)',
+        meaning: r'First- and second-order price sensitivity to a $1 move in the underlying.',
+      ),
+      GuideMetricEntry(
+        term: 'Theta (Θ) / Vega (ν)',
+        meaning: 'Sensitivity to one day of time decay and a +1% implied volatility shift.',
+      ),
+      GuideMetricEntry(
+        term: 'Implied Volatility (IV)',
+        meaning: 'Market-implied annualized volatility backed out of the observed option price.',
+      ),
+    ],
+    pitfalls: [
+      'Black-Scholes assumes constant volatility and continuous trading — real markets exhibit skew and overnight gaps.',
+    ],
+  ),
+  'valuation': StudioGuideContent(
+    toolId: 'valuation',
+    title: 'Equity Valuation & 10-K Analyzer',
+    summary:
+        'Combines multi-stage DCF intrinsic value, Graham Number, 5-stage DuPont ROE decomposition, and Altman Z-Score distress screening.',
+    howToRead: [
+      'Check sensitivity to WACC and terminal growth — terminal value often drives 60–80% of DCF equity value.',
+      'Use DuPont to verify whether high ROE stems from margins/efficiency or elevated financial leverage.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'WACC',
+        meaning: 'Blended after-tax cost of debt and equity capital used to discount free cash flows.',
+      ),
+      GuideMetricEntry(
+        term: 'DuPont ROE (5-Stage)',
+        meaning: 'Breaks ROE into tax burden, interest burden, EBIT margin, asset turnover, and leverage.',
+      ),
+      GuideMetricEntry(
+        term: 'Altman Z-Score',
+        meaning: 'Balance-sheet distress score (< 1.81 distress zone, 1.81–2.99 grey, > 2.99 safe for manufacturers).',
+      ),
+    ],
+    pitfalls: [
+      'Altman Z-Score thresholds vary sharply for banks, REITs, and asset-light software businesses.',
+    ],
+  ),
+  'econ_cost': StudioGuideContent(
+    toolId: 'econ_cost',
+    title: 'Econ & Managerial Cost Studio',
+    summary:
+        'Interactive microeconomics and cost-volume-profit tools covering break-even analysis, supply/demand equilibrium with deadweight loss, and consumer utility.',
+    howToRead: [
+      'Watch contribution margin per unit relative to fixed costs to gauge operating leverage.',
+      'Deadweight loss grows with the square of a tax or price-wedge distortion.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Contribution Margin',
+        formula: 'Price − Variable Cost',
+        meaning: 'Dollars per unit available to cover fixed costs and generate operating profit.',
+      ),
+      GuideMetricEntry(
+        term: 'Deadweight Loss (DWL)',
+        meaning: 'Lost total surplus from trades prevented by taxes, tariffs, or price controls.',
+      ),
+    ],
+    pitfalls: [
+      'Linear CVP models ignore capacity cliffs, volume discounts, and step-fixed costs.',
+    ],
+  ),
+  'sensitivity_heatmap': StudioGuideContent(
+    toolId: 'sensitivity_heatmap',
+    title: 'Sensitivity Heatmaps',
+    summary:
+        'Sweeps two assumptions simultaneously (e.g., return vs. volatility or spending vs. inflation) across a 2D grid to expose fragile pass/fail cliffs.',
+    howToRead: [
+      'Import your base case from Monte Carlo, then look for wide green plateaus rather than razor-thin optimal edges.',
+      'Use danger zones to identify which single assumption poses the biggest failure risk.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Stability Plateau',
+        meaning: 'Broad region where nearby parameter perturbations keep plan outcomes acceptable.',
+      ),
+    ],
+    pitfalls: [
+      '2D sweeps hold all other inputs fixed — correlated shocks (e.g., stagflation) require the What-If Sandbox.',
+    ],
+  ),
+  'what_if_sandbox': StudioGuideContent(
+    toolId: 'what_if_sandbox',
+    title: 'What-If Sandbox',
+    summary:
+        'Non-destructive scenario branching engine that lets you fork macro shocks off a pinned BASE envelope, assign probabilities, and inspect policy scorecards.',
+    howToRead: [
+      'The BASE branch stays immutable so every fork compares apples-to-apples against the same snapshot.',
+      'Review probability-weighted outcomes alongside the worst individual branch.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Branch Probability',
+        meaning: 'Assigned scenario weight used to compute expected outcomes across mutually exclusive futures.',
+      ),
+      GuideMetricEntry(
+        term: 'IC Policy Scorecard',
+        meaning: 'Side-by-side summary of pass/fail guardrails and audit flags across branches.',
+      ),
+    ],
+    pitfalls: [
+      'Over-weighting a single optimistic branch hides severe tail losses in stress branches.',
+    ],
+  ),
+  'hypothesis_journal': StudioGuideContent(
+    toolId: 'hypothesis_journal',
+    title: 'Hypothesis Journal & Calibration',
+    summary:
+        'Structured investment decision log capturing pre-registered theses, invalidation levels, snapshot hashes (`snap_...`), counterfactual benchmarks, calibration metrics, and reproducible IC memos.',
+    howToRead: [
+      'Record theses and confidence (1–5) *before* outcomes are known to defeat hindsight bias.',
+      'Review calibration buckets to spot overconfidence (stated confidence >> realized hit rate).',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Brier Score',
+        formula: 'mean((p − outcome)²)',
+        meaning: 'Proper scoring rule measuring probabilistic accuracy (0 = perfect; 0.25 = coin flip at 50%).',
+      ),
+      GuideMetricEntry(
+        term: 'Overconfidence Gap',
+        meaning: 'Average stated probability minus actual hit rate across reviewed theses.',
+      ),
+      GuideMetricEntry(
+        term: 'Counterfactual Benchmark',
+        meaning: 'Alternative holding (e.g., SGOV) used to test whether a swap beat doing nothing or holding cash.',
+      ),
+    ],
+    pitfalls: [
+      'Editing thesis reasoning after outcomes arrive invalidates calibration statistics — append post-mortem reviews instead.',
+    ],
+  ),
+};

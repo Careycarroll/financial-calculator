@@ -2048,6 +2048,11 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 '${((summary.avgVsCounterfactualDecimal ?? 0.0) * 100) >= 0 ? '+' : ''}${((summary.avgVsCounterfactualDecimal ?? 0.0) * 100).toStringAsFixed(2)}%',
               ),
             ],
+            const InfoBubbleIcon(
+              title: 'Calibration Metrics',
+              message:
+                  'Brier Score = mean((p − outcome)²) where 0.0 is perfect and 0.25 equals coin-flipping at 50%. Overconfidence Gap = avg stated probability minus realized hit rate. Beat Counterfactual compares thesis returns against the saved alternative ticker (e.g., SGOV).',
+            ),
           ],
         ),
         const SizedBox(height: 12),

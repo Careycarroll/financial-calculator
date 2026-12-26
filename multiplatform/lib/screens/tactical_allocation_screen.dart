@@ -666,8 +666,36 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
         DataColumn(label: Text('Model')),
         DataColumn(label: Text('CAGR'), numeric: true),
         DataColumn(label: Text('Vol'), numeric: true),
-        DataColumn(label: Text('Sharpe'), numeric: true),
-        DataColumn(label: Text('Max DD'), numeric: true),
+        DataColumn(
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Sharpe'),
+              SizedBox(width: 3),
+              InfoBubbleIcon(
+                title: 'Sharpe Ratio',
+                message:
+                    'Excess annualized return per unit of total volatility relative to the risk-free rate.',
+              ),
+            ],
+          ),
+          numeric: true,
+        ),
+        DataColumn(
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Max DD'),
+              SizedBox(width: 3),
+              InfoBubbleIcon(
+                title: 'Max Drawdown',
+                message:
+                    'Worst historical peak-to-trough percentage decline — key measure of whipsaw & crash protection.',
+              ),
+            ],
+          ),
+          numeric: true,
+        ),
         DataColumn(label: Text('Def %'), numeric: true),
         DataColumn(label: Text('Switches'), numeric: true),
         DataColumn(label: Text('Select')),

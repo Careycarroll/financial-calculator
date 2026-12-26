@@ -451,9 +451,51 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
         DataColumn(label: Text('Ticker')),
         DataColumn(label: Text('CAGR'), numeric: true),
         DataColumn(label: Text('Vol'), numeric: true),
-        DataColumn(label: Text('Beta'), numeric: true),
-        DataColumn(label: Text('Alpha'), numeric: true),
-        DataColumn(label: Text('R²'), numeric: true),
+        DataColumn(
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Beta'),
+              SizedBox(width: 3),
+              InfoBubbleIcon(
+                title: 'CAPM Beta (β)',
+                message:
+                    'Slope of excess fund returns vs. excess benchmark returns. β = 1 moves 1-for-1 with the benchmark; < 1 is defensive.',
+              ),
+            ],
+          ),
+          numeric: true,
+        ),
+        DataColumn(
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Alpha'),
+              SizedBox(width: 3),
+              InfoBubbleIcon(
+                title: 'Jensen’s Alpha (α)',
+                message:
+                    'Annualized excess return left over after adjusting for benchmark beta and the risk-free rate.',
+              ),
+            ],
+          ),
+          numeric: true,
+        ),
+        DataColumn(
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('R²'),
+              SizedBox(width: 3),
+              InfoBubbleIcon(
+                title: 'R-Squared (R²)',
+                message:
+                    'Share of fund return variance explained by the benchmark. Low R² means beta is less informative.',
+              ),
+            ],
+          ),
+          numeric: true,
+        ),
         DataColumn(label: Text('Sharpe'), numeric: true),
         DataColumn(label: Text('Max DD'), numeric: true),
       ],

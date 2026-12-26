@@ -186,6 +186,7 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 preferredAspectRatio: 2.5,
                 child: ChartCard(
                   title: '10-Year Projected vs. Discounted FCF / Share (\$)',
+                  infoText: 'Compares undiscounted projected free cash flows per share against present values discounted at WACC. Terminal value typically drives 60–80% of DCF equity value.',
                   child: MultiSeriesLineChart(
                     unitSuffix: '',
                     sortDates: false,
@@ -305,6 +306,7 @@ class _ValuationScreenState extends State<ValuationScreen> {
           ),
           AnalyticsTableCard(
             title: 'DuPont 3-Step ROE & Solvency Breakdown',
+            infoText: 'Decomposes ROE into Net Margin × Asset Turnover × Equity Multiplier so you can separate operating quality from leverage. Altman Z-Score flags balance-sheet distress (< 1.81 for manufacturers).',
             columns: const [
               DataColumn(label: Text('Component')),
               DataColumn(label: Text('Value'), numeric: true),

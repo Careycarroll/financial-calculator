@@ -388,6 +388,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
     }
 
     return StudioScaffold(
+      guideId: 'what_if_sandbox',
       title: 'What-If Sandbox',
       subtitle: 'Scenario branches, macro shock presets, probability-weighted outcomes & IC scorecard',
       jsonIoButton: ToolJsonIoButton(
@@ -470,6 +471,11 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
                   tooltip: 'Remove all forked branches and reset Base Case to 100%',
                   onPressed: _resetAll,
                 ),
+              const InfoBubbleIcon(
+                title: 'Non-Destructive Branching',
+                message:
+                    'Each scenario forks off the immutable BASE envelope. Adjust branch probabilities to compute expected outcomes while monitoring the worst individual stress branch.',
+              ),
             ],
           ),
           const SizedBox(height: 16),

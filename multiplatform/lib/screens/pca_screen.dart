@@ -412,7 +412,23 @@ class _PcaScreenState extends State<PcaScreen> {
       columns: [
         const DataColumn(label: Text('Asset')),
         for (int c = 0; c < colsToShow; c++)
-          DataColumn(label: Text('PC${c + 1}'), numeric: true),
+          DataColumn(
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('PC${c + 1}'),
+                if (c == 0) ...const [
+                  SizedBox(width: 3),
+                  InfoBubbleIcon(
+                    title: 'Principal Components',
+                    message:
+                        'Uncorrelated eigenvectors ordered by variance explained. PC1 usually tracks broad market direction; PC2+ capture rate, sector, or style spreads. Sign flips are arbitrary.',
+                  ),
+                ],
+              ],
+            ),
+            numeric: true,
+          ),
       ],
       rows: [
         for (int r = 0; r < pca.tickers.length; r++)
@@ -442,7 +458,23 @@ class _PcaScreenState extends State<PcaScreen> {
       columns: [
         const DataColumn(label: Text('Asset')),
         for (int c = 0; c < colsToShow; c++)
-          DataColumn(label: Text('PC${c + 1}'), numeric: true),
+          DataColumn(
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('PC${c + 1}'),
+                if (c == 0) ...const [
+                  SizedBox(width: 3),
+                  InfoBubbleIcon(
+                    title: 'Principal Components',
+                    message:
+                        'Uncorrelated eigenvectors ordered by variance explained. PC1 usually tracks broad market direction; PC2+ capture rate, sector, or style spreads. Sign flips are arbitrary.',
+                  ),
+                ],
+              ],
+            ),
+            numeric: true,
+          ),
       ],
       rows: [
         for (int r = 0; r < pca.tickers.length; r++)

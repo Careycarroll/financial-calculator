@@ -505,9 +505,37 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
         DataColumn(label: Text('Ticker')),
         DataColumn(label: Text('Lump Sum'), numeric: true),
         DataColumn(label: Text('DCA End'), numeric: true),
-        DataColumn(label: Text('LS Edge'), numeric: true),
+        DataColumn(
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('LS Edge'),
+              SizedBox(width: 3),
+              InfoBubbleIcon(
+                title: 'Lump Sum Edge',
+                message:
+                    'Ending dollar advantage of investing 100% upfront minus phasing in evenly over the DCA window.',
+              ),
+            ],
+          ),
+          numeric: true,
+        ),
         DataColumn(label: Text('LS CAGR'), numeric: true),
-        DataColumn(label: Text('DCA IRR'), numeric: true),
+        DataColumn(
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('DCA IRR'),
+              SizedBox(width: 3),
+              InfoBubbleIcon(
+                title: 'DCA Money-Weighted IRR',
+                message:
+                    'Annualized internal rate of return accounting for staged monthly cash inflows into the portfolio.',
+              ),
+            ],
+          ),
+          numeric: true,
+        ),
         DataColumn(label: Text('LS MaxDD'), numeric: true),
         DataColumn(label: Text('DCA MaxDD'), numeric: true),
       ],

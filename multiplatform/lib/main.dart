@@ -14,6 +14,7 @@ import 'services/numeric_watchdog.dart';
 import 'services/retirement_plan_store.dart';
 import 'services/workspace_context.dart';
 import 'theme/app_theme.dart';
+import 'widgets/studio_guide_dialog.dart';
 import 'widgets/studio_templates.dart';
 import 'widgets/workspace_assumptions_bar.dart';
 
@@ -375,25 +376,36 @@ class _AppShellState extends State<AppShell> {
             setState(() => _activeToolByDomain[_selectedDomain] = id);
           },
           onHoverWarm: _scheduleHoverWarm,
-          trailing: ValueListenableBuilder<void Function(BuildContext)?>(
-            valueListenable: StudioScaffold.activeActionsTrigger,
-            builder: (btnCtx, trigger, _) => trigger == null
-                ? const SizedBox.shrink()
-                : IconButton(
-                    tooltip: 'Studio actions',
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 28,
-                      minHeight: 28,
-                    ),
-                    icon: const Icon(
-                      Icons.more_vert,
-                      size: 18,
-                      color: AppColors.textSecondary,
-                    ),
-                    onPressed: () => trigger(btnCtx),
-                  ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ValueListenableBuilder(
+                valueListenable: StudioScaffold.activeGuide,
+                builder: (_, guide, _) => guide == null
+                    ? const SizedBox.shrink()
+                    : StudioGuideButton(guide: guide),
+              ),
+              ValueListenableBuilder<void Function(BuildContext)?>(
+                valueListenable: StudioScaffold.activeActionsTrigger,
+                builder: (btnCtx, trigger, _) => trigger == null
+                    ? const SizedBox.shrink()
+                    : IconButton(
+                        tooltip: 'Studio actions',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        icon: const Icon(
+                          Icons.more_vert,
+                          size: 18,
+                          color: AppColors.textSecondary,
+                        ),
+                        onPressed: () => trigger(btnCtx),
+                      ),
+              ),
+            ],
           ),
         ),
         Expanded(
