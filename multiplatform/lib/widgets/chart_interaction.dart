@@ -214,7 +214,7 @@ void drawChartGridAndAxes({
     );
   }
 
-  if (xLabels.length >= 2) {
+  if (xLabels.length >= 2 && chartW > 0) {
     final tickCount = math.min(maxXTicks, xLabels.length);
     for (int i = 0; i < tickCount; i++) {
       final idx = tickCount == 1
@@ -228,7 +228,8 @@ void drawChartGridAndAxes({
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final dx = (x - tp.width / 2).clamp(leftPad, leftPad + chartW - tp.width);
+      final maxDx = math.max(leftPad, leftPad + chartW - tp.width);
+      final dx = (x - tp.width / 2).clamp(leftPad, maxDx).toDouble();
       tp.paint(canvas, Offset(dx, topPad + chartH + 6));
     }
   }
