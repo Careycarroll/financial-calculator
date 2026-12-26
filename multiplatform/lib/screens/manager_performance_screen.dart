@@ -5,11 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/capm_engine.dart';
 import '../engine/factor_engine.dart';
 import '../engine/manager_matching_engine.dart';
+import '../engine/portfolio_backtest_engine.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
-import '../widgets/chart_interaction.dart';
+import '../widgets/backtest_charts.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
@@ -586,6 +587,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         title: '${focusFund.ticker} Growth of \$10,000 vs. ${benchFund.ticker}',
         infoText: 'Compares cumulative wealth of \$10,000 invested in the manager vs. the benchmark. Look for steady outperformance rather than a single lucky spike.',
         child: MultiSeriesLineChart(
+          storageId: 'mgr_growth',
           unitSuffix: 'k',
           series: [
             OverlayLineSeries(
@@ -608,6 +610,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
             '${focusFund.ticker} Monthly Active Return vs. ${benchFund.ticker}',
         infoText: 'Month-by-month active excess return (Fund − Benchmark). Clusters of positive or negative bars reveal regime-dependent skill.',
         child: ResidualsTimeSeriesChart(
+          storageId: 'mgr_active_ret',
           dates: [for (final p in res.series) p.date],
           residuals: [for (final p in res.series) p.monthlyExcess],
         ),
@@ -617,6 +620,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
             'Underwater Drawdown (%) — ${focusFund.ticker} vs. ${benchFund.ticker}',
         infoText: 'Percentage decline from prior peak. Shallower troughs and faster recoveries indicate stronger downside protection.',
         child: MultiSeriesLineChart(
+          storageId: 'mgr_drawdown',
           unitSuffix: '%',
           series: [
             OverlayLineSeries(
@@ -649,6 +653,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           }).toList(),
         ),
         child: MultiSeriesLineChart(
+          storageId: 'mgr_rolling_excess',
           unitSuffix: '%',
           series: [
             OverlayLineSeries(
@@ -668,10 +673,18 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       ),
       ChartCard(
         title: 'Annual Returns — ${focusFund.ticker} vs. ${benchFund.ticker}',
-        child: _AnnualReturnsBarChart(
-          fundTicker: focusFund.ticker,
-          benchTicker: benchFund.ticker,
-          rows: res.annual,
+        child: AnnualComparisonBarChart(
+          storageId: 'mgr_annual',
+          portfolioLabel: focusFund.ticker,
+          benchmarkLabel: benchFund.ticker,
+          rows: [
+            for (final r in res.annual)
+              BacktestAnnualRow(
+                year: r.year,
+                portfolioReturn: r.fundReturn,
+                benchmarkReturn: r.benchReturn,
+              ),
+          ],
         ),
       ),
       AnalyticsTableCard(
@@ -1110,175 +1123,4 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       ),
     ];
   }
-}
-
-class _AnnualReturnsBarChart extends StatelessWidget {
-  final String fundTicker;
-  final String benchTicker;
-  final List<AnnualExcessRow> rows;
-
-  const _AnnualReturnsBarChart({
-    required this.fundTicker,
-    required this.benchTicker,
-    required this.rows,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (rows.isEmpty) return const SizedBox(height: 180);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 16,
-          children: [
-            _legendDot(AppColors.accent, fundTicker),
-            _legendDot(AppColors.warning, benchTicker),
-          ],
-        ),
-        const SizedBox(height: 10),
-        InteractiveChartFrame(
-          height: 230,
-          painterBuilder: (hoverPos) => _AnnualBarPainter(rows, hoverPos),
-          hitTest: (pos, size) {
-            const leftPad = 50.0;
-            const rightPad = 16.0;
-            final w = math.max(10.0, size.width - leftPad - rightPad);
-            if (pos.dx < leftPad || pos.dx > leftPad + w) return null;
-            final idx = (((pos.dx - leftPad) / w) * rows.length).floor().clamp(
-              0,
-              rows.length - 1,
-            );
-            final r = rows[idx];
-            return ChartHoverResult(
-              anchor: pos,
-              title: 'Year ${r.year}',
-              rows: [
-                (
-                  label: fundTicker,
-                  value: '${(r.fundReturn * 100).toStringAsFixed(2)}%',
-                  color: AppColors.accent,
-                ),
-                (
-                  label: benchTicker,
-                  value: '${(r.benchReturn * 100).toStringAsFixed(2)}%',
-                  color: AppColors.warning,
-                ),
-                (
-                  label: 'Excess',
-                  value:
-                      '${r.excessReturn >= 0 ? '+' : ''}${(r.excessReturn * 100).toStringAsFixed(2)}%',
-                  color: r.excessReturn >= 0
-                      ? AppColors.positive
-                      : AppColors.negative,
-                ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _legendDot(Color c, String label) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(color: c, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-        ),
-      ],
-    );
-  }
-}
-
-class _AnnualBarPainter extends CustomPainter {
-  final List<AnnualExcessRow> rows;
-  final Offset? hoverPos;
-
-  _AnnualBarPainter(this.rows, this.hoverPos);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const leftPad = 50.0;
-    const rightPad = 16.0;
-    const topPad = 12.0;
-    const bottomPad = 24.0;
-    final w = math.max(10.0, size.width - leftPad - rightPad);
-    final h = math.max(10.0, size.height - topPad - bottomPad);
-
-    double minY = 0.0;
-    double maxY = 0.0;
-    for (final r in rows) {
-      minY = math.min(minY, math.min(r.fundReturn * 100, r.benchReturn * 100));
-      maxY = math.max(maxY, math.max(r.fundReturn * 100, r.benchReturn * 100));
-    }
-    final pad = math.max(5.0, (maxY - minY) * 0.10);
-    minY -= pad;
-    maxY += pad;
-
-    drawChartGridAndAxes(
-      canvas: canvas,
-      leftPad: leftPad,
-      topPad: topPad,
-      chartW: w,
-      chartH: h,
-      minY: minY,
-      maxY: maxY,
-      formatY: (v) => '${v.toStringAsFixed(0)}%',
-      xLabels: [for (final r in rows) r.year],
-      maxXTicks: 6,
-    );
-
-    double yFor(double pct) =>
-        topPad + h - ((pct - minY) / math.max(1.0, maxY - minY)) * h;
-    final zeroY = yFor(0.0);
-
-    final slotW = w / rows.length;
-    final barW = math.max(2.0, math.min(14.0, slotW * 0.36));
-
-    for (int i = 0; i < rows.length; i++) {
-      final cx = leftPad + slotW * (i + 0.5);
-      final fy = yFor(rows[i].fundReturn * 100);
-      final by = yFor(rows[i].benchReturn * 100);
-
-      canvas.drawRect(
-        Rect.fromLTRB(
-          cx - barW - 1,
-          math.min(zeroY, fy),
-          cx - 1,
-          math.max(zeroY, fy),
-        ),
-        Paint()..color = AppColors.accent,
-      );
-      canvas.drawRect(
-        Rect.fromLTRB(
-          cx + 1,
-          math.min(zeroY, by),
-          cx + barW + 1,
-          math.max(zeroY, by),
-        ),
-        Paint()..color = AppColors.warning,
-      );
-    }
-
-    drawHoverCrosshair(
-      canvas,
-      hoverPos: hoverPos,
-      leftPad: leftPad,
-      topPad: topPad,
-      chartW: w,
-      chartH: h,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _AnnualBarPainter oldDelegate) => true;
 }

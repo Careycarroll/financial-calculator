@@ -472,7 +472,10 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             ChartCard(
               title: '${focusFund.ticker} Exposure Profile',
               infoText: 'Visualizes factor betas (MKT, SMB, HML, etc.) and statistical significance stars (* p<0.1, ** p<0.05, *** p<0.01). Large positive SMB/HML bars indicate Small-Cap Value tilt.',
-              child: FactorLoadingsChart(loadings: regression.loadings),
+              child: FactorLoadingsChart(
+                storageId: 'fac_loadings',
+                loadings: regression.loadings,
+              ),
             ),
             ChartCard(
               title:
@@ -489,6 +492,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                 }).toList(),
               ),
               child: RollingLoadingsChart(
+                storageId: 'fac_rolling',
                 points: rolling,
                 factorMeta: regression.loadings,
               ),
@@ -497,13 +501,17 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
               title:
                   '${focusFund.ticker} Rolling Alpha & R² (${_rollingMonths}M Window)',
               infoText: 'Rolling annualized alpha (unexplained outperformance) and R² (how tightly the factor model explains returns).',
-              child: RollingAlphaR2Chart(points: rolling),
+              child: RollingAlphaR2Chart(
+                storageId: 'fac_alpha_r2',
+                points: rolling,
+              ),
             ),
             ChartCard(
               title:
                   '${focusFund.ticker} Cumulative Excess Return vs. Factor Model',
               infoText: 'Compares actual cumulative excess return against the return predicted by factor exposures. The gap between lines is cumulative alpha.',
               child: CumulativeAttributionChart(
+                storageId: 'fac_cum',
                 dates: regression.dates,
                 actualExcess: regression.actualExcess,
                 fitted: regression.fitted,
@@ -514,6 +522,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
               subtitle:
                   'Unexplained monthly return around 0% · Durbin-Watson: ${regression.durbinWatson.toStringAsFixed(2)}',
               child: ResidualsTimeSeriesChart(
+                storageId: 'fac_residuals',
                 dates: regression.dates,
                 residuals: regression.residuals,
               ),
@@ -1024,6 +1033,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       ChartCard(
         title: 'Grouped Factor Exposure Profile (${items.length} funds)',
         child: GroupedExposureChart(
+          storageId: 'fac_grouped',
           factors: [
             for (final l in items.first.reg.loadings)
               (key: l.key, symbol: l.symbol),
@@ -1033,7 +1043,11 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       ),
       ChartCard(
         title: 'Cumulative Excess Return Overlay',
-        child: MultiSeriesLineChart(series: cumSeries, unitSuffix: '%'),
+        child: MultiSeriesLineChart(
+          storageId: 'fac_overlay_cum',
+          series: cumSeries,
+          unitSuffix: '%',
+        ),
       ),
       ChartCard(
         title: 'Rolling ${_rollingMonths}M Alpha (%/yr) Overlay',
@@ -1047,11 +1061,19 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             );
           }).toList(),
         ),
-        child: MultiSeriesLineChart(series: alphaSeries, unitSuffix: '%'),
+        child: MultiSeriesLineChart(
+          storageId: 'fac_overlay_alpha',
+          series: alphaSeries,
+          unitSuffix: '%',
+        ),
       ),
       ChartCard(
         title: 'Rolling ${_rollingMonths}M R² (%) Overlay',
-        child: MultiSeriesLineChart(series: r2Series, unitSuffix: '%'),
+        child: MultiSeriesLineChart(
+          storageId: 'fac_overlay_r2',
+          series: r2Series,
+          unitSuffix: '%',
+        ),
       ),
       ChartCard(
         title: 'Rolling ${_rollingMonths}M Factor Drift Overlay',
@@ -1065,7 +1087,11 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             );
           }).toList(),
         ),
-        child: MultiSeriesLineChart(series: factorDriftSeries, unitSuffix: ''),
+        child: MultiSeriesLineChart(
+          storageId: 'fac_overlay_drift',
+          series: factorDriftSeries,
+          unitSuffix: '',
+        ),
       ),
     ];
   }

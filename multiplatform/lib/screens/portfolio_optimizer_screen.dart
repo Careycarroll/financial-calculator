@@ -1644,6 +1644,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
       infoText:
           'Re-solves the active mandate every 12M using ONLY trailing history available at that rebalance date (no look-ahead bias). OOS CAGR: ${(oos.oosCagr * 100).toStringAsFixed(2)}%, Vol: ${(oos.oosVol * 100).toStringAsFixed(2)}%, Sharpe: ${oos.oosSharpe.toStringAsFixed(2)}, Max DD: ${(oos.oosMaxDd * 100).toStringAsFixed(1)}%.',
       child: MultiSeriesLineChart(
+        storageId: 'opt_walk_forward',
         unitSuffix: '',
         series: [
           OverlayLineSeries(
@@ -1906,6 +1907,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
       infoText:
           'Tracks cumulative growth of Optimal vs. Provided vs. Benchmark.',
       child: MultiSeriesLineChart(
+        storageId: 'opt_growth',
         unitSuffix: '',
         series: [
           OverlayLineSeries(
@@ -1943,6 +1945,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
     return ChartCard(
       title: 'Annual Returns (Optimal vs. Provided)',
       child: AnnualComparisonBarChart(
+        storageId: 'opt_annual',
         portfolioLabel: 'Optimal',
         benchmarkLabel: 'Provided',
         rows: barRows,
@@ -2077,6 +2080,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
     return ChartCard(
       title: 'Historical Drawdowns (%)',
       child: MultiSeriesLineChart(
+        storageId: 'opt_drawdown',
         unitSuffix: '%',
         series: [
           OverlayLineSeries(
@@ -2134,6 +2138,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
     return ChartCard(
       title: 'Rolling 36M Annualized Return (%)',
       child: MultiSeriesLineChart(
+        storageId: 'opt_rolling_36m',
         unitSuffix: '%',
         series: [
           OverlayLineSeries(
@@ -2165,6 +2170,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
         ChartCard(
           title: 'Historical Drawdowns (%)',
           child: MultiSeriesLineChart(
+            storageId: 'opt_drawdown',
             unitSuffix: '%',
             series: [
               OverlayLineSeries(
@@ -2221,6 +2227,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           ChartCard(
             title: 'Rolling 36M Annualized Return (%)',
             child: MultiSeriesLineChart(
+              storageId: 'opt_rolling_36m',
               unitSuffix: '%',
               series: [
                 OverlayLineSeries(

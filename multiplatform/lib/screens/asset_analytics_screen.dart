@@ -262,6 +262,7 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
               title:
                   'Rolling ${res.rollingWindowMonths}M Annualized Return (%)',
               child: MultiSeriesLineChart(
+                storageId: 'aa_rolling_ret',
                 unitSuffix: '%',
                 series: [
                   for (int i = 0; i < res.rollingSeries.length; i++)
@@ -278,6 +279,7 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
               title:
                   'Rolling ${res.rollingWindowMonths}M Annualized Volatility (%)',
               child: MultiSeriesLineChart(
+                storageId: 'aa_rolling_vol',
                 unitSuffix: '%',
                 series: [
                   for (int i = 0; i < res.rollingSeries.length; i++)
@@ -293,6 +295,7 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
             ChartCard(
               title: 'Rolling ${res.rollingWindowMonths}M Sharpe Ratio',
               child: MultiSeriesLineChart(
+                storageId: 'aa_rolling_sharpe',
                 unitSuffix: '',
                 series: [
                   for (int i = 0; i < res.rollingSeries.length; i++)
@@ -310,6 +313,7 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
             title: 'Monthly Return Distribution — ${res.focusTicker} (%)',
             infoText: 'Histogram of monthly returns for the focused ticker (click any chip in the sidebar to switch focus).',
             child: ReturnHistogramChart(
+              storageId: 'aa_ret_hist',
               bins: _buildHistogramBins(res.focusMonthlyReturnsPct),
             ),
           ),

@@ -269,6 +269,7 @@ class _PcaScreenState extends State<PcaScreen> {
             title: 'Scree Plot — Variance Explained per Principal Component',
             infoText: 'Shows how much total variance each orthogonal Principal Component explains. If PC1 alone explains 85%+, one macro market factor drives almost all movement.',
             child: ScreePlotChart(
+              storageId: 'pca_scree',
               varianceRatios: pca.varianceRatios,
               cumulativeRatios: pca.cumulativeRatios,
             ),

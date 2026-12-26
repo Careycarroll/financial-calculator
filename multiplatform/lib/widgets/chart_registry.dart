@@ -72,13 +72,18 @@ class ChartRegistry {
   static Future<ChartType?> loadForCard(
     String cardId, {
     required ChartDataShape shape,
+    List<ChartType>? allowed,
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final name = prefs.getString('$_prefix$cardId');
       if (name == null) return null;
       for (final t in ChartType.values) {
-        if (t.name == name && t.shape == shape) return t;
+        if (t.name != name) continue;
+        if (allowed != null) {
+          return allowed.contains(t) ? t : null;
+        }
+        if (t.shape == shape) return t;
       }
     } catch (_) {}
     return null;
@@ -89,6 +94,137 @@ class ChartRegistry {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('$_prefix$cardId', type.name);
     } catch (_) {}
+  }
+}
+
+/// Reusable host that pairs a [ChartTypeSwitcher] pill with optional
+/// [ChartRegistry] persistence (in-memory when [storageId] is null).
+class SwitchableChartHost extends StatefulWidget {
+  final ChartDataShape shape;
+  final List<ChartType> allowed;
+  final ChartType defaultType;
+  final String? storageId;
+  final bool showSwitcher;
+  final Widget? leadingHeader;
+  final Widget Function(BuildContext context, ChartType selectedType)?
+      leadingHeaderBuilder;
+  final double headerSpacing;
+  final Widget Function(BuildContext context, ChartType selectedType) builder;
+
+  const SwitchableChartHost({
+    super.key,
+    required this.shape,
+    required this.allowed,
+    required this.defaultType,
+    this.storageId,
+    this.showSwitcher = true,
+    this.leadingHeader,
+    this.leadingHeaderBuilder,
+    this.headerSpacing = 8,
+    required this.builder,
+  });
+
+  @override
+  State<SwitchableChartHost> createState() => _SwitchableChartHostState();
+}
+
+class _SwitchableChartHostState extends State<SwitchableChartHost> {
+  late ChartType _type;
+  int _loadToken = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _type = widget.defaultType;
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant SwitchableChartHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.storageId != widget.storageId) {
+      _type = widget.defaultType;
+      _load();
+    } else if (!widget.allowed.contains(_type)) {
+      _type = widget.defaultType;
+    }
+  }
+
+  Future<void> _load() async {
+    final id = widget.storageId;
+    final token = ++_loadToken;
+    if (id == null) return;
+    final saved = await ChartRegistry.loadForCard(
+      id,
+      shape: widget.shape,
+      allowed: widget.allowed,
+    );
+    if (!mounted || token != _loadToken || saved == null) return;
+    if (!widget.allowed.contains(saved)) return;
+    setState(() => _type = saved);
+  }
+
+  void _select(ChartType next) {
+    if (!widget.allowed.contains(next)) return;
+    setState(() => _type = next);
+    final id = widget.storageId;
+    if (id != null) {
+      ChartRegistry.saveForCard(id, next);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveType = widget.allowed.contains(_type)
+        ? _type
+        : (widget.allowed.contains(widget.defaultType)
+              ? widget.defaultType
+              : widget.allowed.first);
+    final showPill = widget.showSwitcher && widget.allowed.length > 1;
+    final header = widget.leadingHeaderBuilder != null
+        ? widget.leadingHeaderBuilder!(context, effectiveType)
+        : widget.leadingHeader;
+    final hasHeader = header != null || showPill;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasHeader) ...[
+          if (header == null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: ChartTypeSwitcher(
+                shape: widget.shape,
+                allowed: widget.allowed,
+                selected: effectiveType,
+                onChanged: _select,
+              ),
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: header),
+                if (showPill) ...[
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 168),
+                    child: ChartTypeSwitcher(
+                      shape: widget.shape,
+                      allowed: widget.allowed,
+                      selected: effectiveType,
+                      onChanged: _select,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          SizedBox(height: widget.headerSpacing),
+        ],
+        widget.builder(context, effectiveType),
+      ],
+    );
   }
 }
 

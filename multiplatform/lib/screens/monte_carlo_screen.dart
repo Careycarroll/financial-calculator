@@ -380,14 +380,20 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           title: 'Terminal Real Wealth Distribution (\$k)',
           infoText:
               'Distribution of inflation-adjusted ending balances across all $_numSims simulated paths (capped at P95 to keep the bulk readable).',
-          child: ReturnHistogramChart(bins: res.terminalBins),
+          child: ReturnHistogramChart(
+            storageId: 'mc_terminal_hist',
+            bins: res.terminalBins,
+          ),
         ),
         if (res.cagrBins.isNotEmpty)
           ChartCard(
             title: 'Annualized Real Return Distribution (CAGR %)',
             infoText:
                 'Distribution of simulated compound annual real returns across all $_numSims trials. Shows the spread between lucky and unlucky market paths.',
-            child: ReturnHistogramChart(bins: res.cagrBins),
+            child: ReturnHistogramChart(
+              storageId: 'mc_cagr_hist',
+              bins: res.cagrBins,
+            ),
           ),
         if (res.expectedReturnByHorizon.isNotEmpty)
           _buildExpectedReturnHorizonTable(res),
@@ -1270,6 +1276,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
         ],
       ),
       child: MultiSeriesLineChart(
+        storageId: 'mc_fan_paths',
         unitSuffix: unit,
         sortDates: false,
         series: [
@@ -1344,6 +1351,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           'Median Ending Wealth: ${formatCompactDollar(endTotal)} = Net Principal & Cash Added (${formatCompactDollar(endContrib)}) + Natural Growth (${formatCompactDollar(endGrowth)})',
       infoText: 'Separates how much of your ending median wealth came from your initial balance + net cash contributions versus market compounding.',
       child: MultiSeriesLineChart(
+        storageId: 'mc_cash_vs_growth',
         unitSuffix: unit,
         sortDates: false,
         series: [
