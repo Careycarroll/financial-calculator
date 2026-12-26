@@ -191,6 +191,8 @@ class MarketHypothesis {
   final double? positionSizePct;
   final double? expectedExcessDecimal;
   final String? stopRule;
+  /// Optional reproducible `ToolIoEnvelope.runId` values attached as evidence.
+  final List<String> linkedRunIds;
   final HypothesisMacroContext? macroContext;
   final String createdAt;
 
@@ -212,12 +214,19 @@ class MarketHypothesis {
     this.positionSizePct,
     this.expectedExcessDecimal,
     this.stopRule,
+    List<String> linkedRunIds = const [],
     this.macroContext,
     required this.createdAt,
-  }) : affectedTickers = List.unmodifiable(
+  })  : affectedTickers = List.unmodifiable(
           affectedTickers
               .map((t) => t.trim().toUpperCase())
               .where((t) => t.isNotEmpty),
+        ),
+        linkedRunIds = List.unmodifiable(
+          linkedRunIds
+              .map((r) => r.trim())
+              .where((r) => r.isNotEmpty)
+              .toSet(),
         ) {
     if (id.trim().isEmpty) {
       throw const ToolValidationException(
@@ -285,6 +294,7 @@ class MarketHypothesis {
         if (expectedExcessDecimal != null)
           'expectedExcessDecimal': expectedExcessDecimal,
         if (stopRule != null) 'stopRule': stopRule,
+        if (linkedRunIds.isNotEmpty) 'linkedRunIds': linkedRunIds,
         if (macroContext != null) 'macroContext': macroContext!.toJson(),
         'createdAt': createdAt,
       };
@@ -293,6 +303,7 @@ class MarketHypothesis {
     final rawData = (json['dataPoints'] as List<dynamic>?) ?? const [];
     final rawArticles = (json['articles'] as List<dynamic>?) ?? const [];
     final rawTickers = (json['affectedTickers'] as List<dynamic>?) ?? const [];
+    final rawRunIds = (json['linkedRunIds'] as List<dynamic>?) ?? const [];
     final macroJson = json['macroContext'];
     return MarketHypothesis(
       id: (json['id'] as String?) ?? '',
@@ -333,6 +344,10 @@ class MarketHypothesis {
       expectedExcessDecimal:
           (json['expectedExcessDecimal'] as num?)?.toDouble(),
       stopRule: json['stopRule'] as String?,
+      linkedRunIds: [
+        for (final r in rawRunIds)
+          if (r is String) r,
+      ],
       macroContext: macroJson is Map
           ? HypothesisMacroContext.fromJson(
               Map<String, dynamic>.from(macroJson),

@@ -20,6 +20,7 @@ Future<bool> showQuickLogHypothesisDialog(
   HypothesisDecision initialDecision = HypothesisDecision.watch,
   int initialHorizonDays = 63,
   List<HypothesisDataPoint> initialDataPoints = const [],
+  List<String> initialLinkedRunIds = const [],
 }) async {
   final result = await showDialog<bool>(
     context: context,
@@ -34,6 +35,7 @@ Future<bool> showQuickLogHypothesisDialog(
       initialDecision: initialDecision,
       initialHorizonDays: initialHorizonDays,
       initialDataPoints: initialDataPoints,
+      initialLinkedRunIds: initialLinkedRunIds,
     ),
   );
   return result == true;
@@ -50,6 +52,7 @@ class _QuickLogHypothesisDialog extends StatefulWidget {
   final HypothesisDecision initialDecision;
   final int initialHorizonDays;
   final List<HypothesisDataPoint> initialDataPoints;
+  final List<String> initialLinkedRunIds;
 
   const _QuickLogHypothesisDialog({
     required this.initialTickers,
@@ -62,6 +65,7 @@ class _QuickLogHypothesisDialog extends StatefulWidget {
     required this.initialDecision,
     required this.initialHorizonDays,
     required this.initialDataPoints,
+    required this.initialLinkedRunIds,
   });
 
   @override
@@ -223,6 +227,7 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
         horizonDays: _horizonDays,
         confidence: _confidence,
         decision: _decision,
+        linkedRunIds: List.of(widget.initialLinkedRunIds),
         macroContext: _draftMacro,
         createdAt: DateTime.now().toIso8601String(),
       );

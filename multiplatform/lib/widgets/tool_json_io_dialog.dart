@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/assumption_auditor.dart';
 import '../models/run_memo_exporter.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/run_journal_service.dart';
 import '../theme/app_theme.dart';
 
 /// Canonical example `inputs` payloads per tool ID so humans and AI agents
@@ -157,13 +158,18 @@ class _ToolJsonIoDialog extends StatefulWidget {
 
 class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
   final TextEditingController _importCtrl = TextEditingController();
+  final TextEditingController _pinNoteCtrl = TextEditingController();
   int _tab = 0; // 0 = Import, 1 = Export
   String? _error;
   bool _copied = false;
   bool _copiedMin = false;
   bool _copiedMemo = false;
   bool _copiedToken = false;
+  bool _pinning = false;
+  bool _isPinned = false;
+  String? _pinnedRunId;
   late final ToolIoEnvelope _exportEnvelope;
+  late final String _effectiveRunId;
   late final String _exportJson;
   late final AuditReport _auditReport;
 
@@ -171,13 +177,69 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
   void initState() {
     super.initState();
     _exportEnvelope = widget.buildExportEnvelope();
+    _effectiveRunId = _exportEnvelope.runId ??
+        ToolIoEnvelope.computeRunId(
+          schemaVersion: _exportEnvelope.schemaVersion,
+          engineVersion: _exportEnvelope.engineVersion,
+          tool: _exportEnvelope.tool,
+          inputs: _exportEnvelope.inputs,
+          dataSnapshotId: _exportEnvelope.dataSnapshotId,
+          seed: _exportEnvelope.seed,
+        );
     _exportJson = _exportEnvelope.toPrettyJson();
     _auditReport = AssumptionAuditor.audit(_exportEnvelope);
+    _loadExistingPinState();
+  }
+
+  Future<void> _loadExistingPinState() async {
+    final journal = RunJournalService.instance;
+    await journal.ensureLoaded();
+    if (!mounted) return;
+    final existing = journal.entries
+        .where((e) => e.runId == _effectiveRunId && e.pinned)
+        .firstOrNull;
+    if (existing != null) {
+      setState(() {
+        _isPinned = true;
+        _pinnedRunId = existing.runId;
+        if (_pinNoteCtrl.text.isEmpty && existing.note.isNotEmpty) {
+          _pinNoteCtrl.text = existing.note;
+        }
+      });
+    }
+  }
+
+  Future<void> _pinCurrentRun() async {
+    if (_pinning) return;
+    setState(() => _pinning = true);
+    try {
+      final journal = RunJournalService.instance;
+      await journal.ensureLoaded();
+      final entry = await journal.pinRun(
+        _exportEnvelope,
+        note: _pinNoteCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _isPinned = true;
+        _pinnedRunId = entry.runId;
+        _pinning = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _pinning = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Failed to pin run: $e')),
+        );
+    }
   }
 
   @override
   void dispose() {
     _importCtrl.dispose();
+    _pinNoteCtrl.dispose();
     super.dispose();
   }
 
@@ -514,6 +576,38 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _pinNoteCtrl,
+                style: const TextStyle(fontSize: 11.5),
+                decoration: const InputDecoration(
+                  hintText: 'Optional thesis note to pin this run...',
+                  isDense: true,
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonalIcon(
+              onPressed: _pinning ? null : _pinCurrentRun,
+              icon: Icon(
+                _isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                size: 14,
+              ),
+              label: Text(
+                _isPinned
+                    ? 'Pinned · ${(_pinnedRunId ?? _effectiveRunId).substring(0, (_pinnedRunId ?? _effectiveRunId).length > 8 ? 8 : (_pinnedRunId ?? _effectiveRunId).length)}'
+                    : 'Pin Run',
+                style: const TextStyle(fontSize: 11.5),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 6),
         const Text(

@@ -372,5 +372,34 @@ void main() {
       expect(prompt, contains('2026-12-26'));
       expect(prompt, contains('relativeOutperform'));
     });
+
+    test('linkedRunIds normalizes, deduplicates, round-trips, and defaults cleanly', () {
+      final hyp = MarketHypothesis(
+        id: 'run_link_1',
+        asOfDate: '2026-12-26',
+        category: HypothesisCategory.positionThesis,
+        eventSummary: 'Evidence link test',
+        reasoning: 'Pinned run confirms Sharpe shift.',
+        invalidationNote: 'Edge fades',
+        affectedTickers: const ['VOO'],
+        direction: HypothesisDirection.bullish,
+        horizonDays: 63,
+        confidence: 4,
+        decision: HypothesisDecision.hold,
+        linkedRunIds: const ['  run_abc123  ', 'run_abc123', '', 'run_def456'],
+        createdAt: '2026-12-26T12:00:00Z',
+      );
+      expect(hyp.linkedRunIds, const ['run_abc123', 'run_def456']);
+      final json = hyp.toJson();
+      expect(json['linkedRunIds'], const ['run_abc123', 'run_def456']);
+      final decoded = MarketHypothesis.fromJson(json);
+      expect(decoded.linkedRunIds, const ['run_abc123', 'run_def456']);
+
+      // Legacy JSON without linkedRunIds deserializes cleanly to empty list.
+      final legacyJson = Map<String, dynamic>.from(json)..remove('linkedRunIds');
+      final legacyDecoded = MarketHypothesis.fromJson(legacyJson);
+      expect(legacyDecoded.linkedRunIds, isEmpty);
+      expect(legacyDecoded.toJson().containsKey('linkedRunIds'), isFalse);
+    });
   });
 }
