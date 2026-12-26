@@ -1,0 +1,318 @@
+import 'package:financial_calculator/engine/hypothesis_evaluation_engine.dart';
+import 'package:financial_calculator/models/market_hypothesis.dart';
+import 'package:financial_calculator/models/tool_validation.dart';
+import 'package:financial_calculator/services/hypothesis_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+MarketHypothesis _sampleHypothesis({
+  String id = 'h1',
+  String asOfDate = '2026-01-02',
+  HypothesisCategory category = HypothesisCategory.macro,
+  List<String> tickers = const ['SMH'],
+  HypothesisDirection direction = HypothesisDirection.relativeOutperform,
+  String benchmarkTicker = 'SPY',
+  int horizonDays = 5,
+  int confidence = 4,
+  HypothesisDecision decision = HypothesisDecision.swap,
+}) {
+  return MarketHypothesis(
+    id: id,
+    asOfDate: asOfDate,
+    category: category,
+    eventSummary: 'AI capex guide raised across hyperscalers',
+    reasoning: 'Order backlog extends into next 4 quarters.',
+    invalidationNote: 'Hyperscaler capex cuts > 10% YoY.',
+    dataPoints: const [
+      HypothesisDataPoint(
+        label: 'Cloud Capex YoY',
+        value: '+32',
+        unit: '%',
+        source: 'Earnings release',
+      ),
+    ],
+    affectedTickers: tickers,
+    direction: direction,
+    benchmarkTicker: benchmarkTicker,
+    horizonDays: horizonDays,
+    confidence: confidence,
+    decision: decision,
+    positionSizePct: 5.0,
+    expectedExcessDecimal: 0.04,
+    stopRule: 'Exit on -12% relative drawdown',
+    macroContext: const HypothesisMacroContext(
+      vix: 15.2,
+      spy1mPct: 0.02,
+      treasury10yPct: 0.042,
+    ),
+    createdAt: '2026-01-02T14:00:00Z',
+  );
+}
+
+List<DailyPricePoint> _seriesFromCloses(
+  List<String> dates,
+  List<double> closes,
+) =>
+    [
+      for (int i = 0; i < dates.length; i++)
+        DailyPricePoint(date: dates[i], adjClose: closes[i]),
+    ];
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  group('MarketHypothesis model', () {
+    test('round-trips JSON including data points and macro context', () {
+      final original = _sampleHypothesis();
+      final decoded = MarketHypothesis.fromJson(original.toJson());
+
+      expect(decoded.id, original.id);
+      expect(decoded.asOfDate, original.asOfDate);
+      expect(decoded.category, HypothesisCategory.macro);
+      expect(decoded.affectedTickers, ['SMH']);
+      expect(decoded.dataPoints.length, 1);
+      expect(decoded.dataPoints.first.label, 'Cloud Capex YoY');
+      expect(decoded.macroContext?.vix, 15.2);
+      expect(decoded.positionSizePct, 5.0);
+    });
+
+    test('validates required fields and bounds', () {
+      expect(
+        () => _sampleHypothesis(asOfDate: 'not-a-date'),
+        throwsA(isA<ToolValidationException>()),
+      );
+      expect(
+        () => _sampleHypothesis(tickers: const []),
+        throwsA(isA<ToolValidationException>()),
+      );
+      expect(
+        () => _sampleHypothesis(confidence: 6),
+        throwsA(isA<ToolValidationException>()),
+      );
+      expect(
+        () => _sampleHypothesis(horizonDays: 0),
+        throwsA(isA<ToolValidationException>()),
+      );
+    });
+  });
+
+  group('HypothesisStore', () {
+    test('enforces thesis immutability and persists reviews separately',
+        () async {
+      final store = HypothesisStore.forTest();
+      final hyp = _sampleHypothesis(
+        id: 'imm-1',
+        asOfDate: '2026-01-02',
+        horizonDays: 14,
+      );
+      await store.addHypothesis(hyp);
+
+      // Duplicate ID cannot overwrite saved thesis.
+      expect(
+        () => store.addHypothesis(hyp),
+        throwsA(isA<StateError>()),
+      );
+
+      // Status lifecycle: pending before due date, dueForReview after.
+      expect(
+        store.statusFor(hyp, now: DateTime.parse('2026-01-05')),
+        HypothesisStatus.pending,
+      );
+      expect(
+        store.statusFor(hyp, now: DateTime.parse('2026-02-01')),
+        HypothesisStatus.dueForReview,
+      );
+
+      final review = HypothesisReview(
+        hypothesisId: 'imm-1',
+        reviewedAt: '2026-02-02T10:00:00Z',
+        entryDate: '2026-01-02',
+        exitDate: '2026-01-23',
+        tradingDaysElapsed: 14,
+        grossReturnDecimal: 0.08,
+        benchmarkReturnDecimal: 0.03,
+        excessReturnDecimal: 0.05,
+        frictionBps: 10.0,
+        netExcessReturnDecimal: 0.049,
+        maxDrawdownDecimal: -0.025,
+        hit: true,
+        postMortemNote: 'Capex beat confirmed.',
+      );
+      await store.appendReview(review);
+
+      expect(store.statusFor(hyp), HypothesisStatus.reviewed);
+      expect(store.reviewsFor('imm-1').length, 1);
+
+      // Reload from SharedPreferences into a fresh instance.
+      final reloaded = HypothesisStore.forTest();
+      await reloaded.reload();
+      expect(reloaded.hypotheses.length, 1);
+      expect(reloaded.hypotheses.first.reasoning, hyp.reasoning);
+      expect(reloaded.latestReviewFor('imm-1')?.postMortemNote,
+          'Capex beat confirmed.');
+    });
+  });
+
+  group('evaluateHypothesisOnDailySeries', () {
+    const dates = [
+      '2026-01-02',
+      '2026-01-05',
+      '2026-01-06',
+      '2026-01-07',
+      '2026-01-08',
+      '2026-01-09',
+    ];
+
+    test('aligns weekend asOfDate to next trading day and tracks max drawdown',
+        () {
+      // Saturday 2026-01-03 -> should anchor on Monday 2026-01-05.
+      final hyp = _sampleHypothesis(
+        asOfDate: '2026-01-03',
+        horizonDays: 4,
+        direction: HypothesisDirection.relativeOutperform,
+      );
+
+      final review = evaluateHypothesisOnDailySeries(
+        hypothesis: hyp,
+        priceSeriesByTicker: {
+          // 100 -> 120 -> 90 (-25% DD from peak) -> 108 -> 115 (+15%)
+          'SMH': _seriesFromCloses(dates, [99, 100, 120, 90, 108, 115]),
+          // 100 -> 105 (+5%)
+          'SPY': _seriesFromCloses(dates, [98, 100, 101, 102, 104, 105]),
+        },
+        frictionBps: 20.0,
+      );
+
+      expect(review, isNotNull);
+      expect(review!.entryDate, '2026-01-05');
+      expect(review.exitDate, '2026-01-09');
+      expect(review.grossReturnDecimal, closeTo(0.15, 1e-6));
+      expect(review.benchmarkReturnDecimal, closeTo(0.05, 1e-6));
+      expect(review.excessReturnDecimal, closeTo(0.10, 1e-6));
+      expect(review.netExcessReturnDecimal, closeTo(0.098, 1e-6));
+      expect(review.maxDrawdownDecimal, closeTo(-0.25, 1e-6));
+      expect(review.hit, isTrue);
+    });
+
+    test('returns null when forward trading days are insufficient', () {
+      final hyp = _sampleHypothesis(asOfDate: '2026-01-05', horizonDays: 10);
+      final review = evaluateHypothesisOnDailySeries(
+        hypothesis: hyp,
+        priceSeriesByTicker: {
+          'SMH': _seriesFromCloses(dates, [99, 100, 101, 102, 103, 104]),
+          'SPY': _seriesFromCloses(dates, [98, 100, 100, 100, 100, 100]),
+        },
+      );
+      expect(review, isNull);
+    });
+
+    test('scores bearish direction hit when return is negative', () {
+      final hyp = _sampleHypothesis(
+        asOfDate: '2026-01-02',
+        horizonDays: 3,
+        direction: HypothesisDirection.bearish,
+      );
+      final review = evaluateHypothesisOnDailySeries(
+        hypothesis: hyp,
+        priceSeriesByTicker: {
+          'SMH': _seriesFromCloses(dates, [100, 95, 92, 90, 91, 92]),
+          'SPY': _seriesFromCloses(dates, [100, 100, 100, 100, 100, 100]),
+        },
+      );
+      expect(review, isNotNull);
+      expect(review!.hit, isTrue);
+      expect(review.grossReturnDecimal, closeTo(-0.10, 1e-6));
+      expect(review.netExcessReturnDecimal, closeTo(0.10, 1e-6));
+    });
+  });
+
+  group('computeCalibrationSummary', () {
+    test('groups hit rate and excess returns across all dimensions', () {
+      final h1 = _sampleHypothesis(
+        id: 'c1',
+        category: HypothesisCategory.macro,
+        confidence: 5,
+        horizonDays: 30,
+        decision: HypothesisDecision.swap,
+      );
+      final h2 = _sampleHypothesis(
+        id: 'c2',
+        category: HypothesisCategory.macro,
+        confidence: 5,
+        horizonDays: 30,
+        decision: HypothesisDecision.watch,
+      );
+      final h3 = _sampleHypothesis(
+        id: 'c3',
+        category: HypothesisCategory.earnings,
+        confidence: 2,
+        horizonDays: 14,
+        decision: HypothesisDecision.hold,
+      );
+
+      final summary = computeCalibrationSummary(
+        hypotheses: [h1, h2, h3],
+        reviews: const [
+          HypothesisReview(
+            hypothesisId: 'c1',
+            reviewedAt: '2026-02-01',
+            entryDate: '2026-01-02',
+            exitDate: '2026-02-01',
+            tradingDaysElapsed: 30,
+            grossReturnDecimal: 0.10,
+            benchmarkReturnDecimal: 0.04,
+            excessReturnDecimal: 0.06,
+            netExcessReturnDecimal: 0.058,
+            maxDrawdownDecimal: -0.02,
+            hit: true,
+          ),
+          HypothesisReview(
+            hypothesisId: 'c2',
+            reviewedAt: '2026-02-01',
+            entryDate: '2026-01-02',
+            exitDate: '2026-02-01',
+            tradingDaysElapsed: 30,
+            grossReturnDecimal: 0.02,
+            benchmarkReturnDecimal: 0.04,
+            excessReturnDecimal: -0.02,
+            netExcessReturnDecimal: -0.022,
+            maxDrawdownDecimal: -0.05,
+            hit: false,
+          ),
+          HypothesisReview(
+            hypothesisId: 'c3',
+            reviewedAt: '2026-01-20',
+            entryDate: '2026-01-02',
+            exitDate: '2026-01-20',
+            tradingDaysElapsed: 14,
+            grossReturnDecimal: 0.05,
+            benchmarkReturnDecimal: 0.01,
+            excessReturnDecimal: 0.04,
+            netExcessReturnDecimal: 0.039,
+            maxDrawdownDecimal: -0.01,
+            hit: true,
+          ),
+        ],
+      );
+
+      expect(summary.totalReviewed, 3);
+      expect(summary.totalHits, 2);
+      expect(summary.overallHitRate, closeTo(2 / 3, 1e-6));
+
+      final conf5 = summary.byConfidence.firstWhere((b) => b.key == '5');
+      expect(conf5.count, 2);
+      expect(conf5.hitRate, closeTo(0.5, 1e-6));
+      expect(conf5.avgGrossExcessDecimal, closeTo(0.02, 1e-6));
+
+      final macro = summary.byCategory.firstWhere((b) => b.key == 'macro');
+      expect(macro.count, 2);
+
+      final h14 = summary.byHorizonDays.firstWhere((b) => b.key == '14');
+      expect(h14.hitRate, closeTo(1.0, 1e-6));
+    });
+  });
+}
