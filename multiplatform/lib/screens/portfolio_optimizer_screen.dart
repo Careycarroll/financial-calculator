@@ -20,6 +20,7 @@ import '../widgets/quick_log_hypothesis_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/market_snapshot_service.dart';
 import '../widgets/ticker_import_dialog.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -272,6 +273,10 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           toolId: 'portfolio_optimizer',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'portfolio_optimizer',
+            dataSnapshotId: MarketSnapshotService.idForFactorFunds(
+              [...activeFunds, benchFund],
+              factorSeries: ds.factorSeries,
+            ),
             inputs: {
               'goal': _goal.name,
               'covEstimator': _covEstimator.name,

@@ -7,6 +7,7 @@ import '../engine/monte_carlo_engine.dart';
 import '../models/saved_portfolio.dart';
 import '../models/sensitivity_grid.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/market_snapshot_service.dart';
 import '../services/perf_timer.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
@@ -216,6 +217,9 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
         toolId: 'monte_carlo',
         buildExportEnvelope: () => ToolIoEnvelope.now(
           tool: 'monte_carlo',
+          dataSnapshotId: histAnnuals.isNotEmpty
+              ? MarketSnapshotService.idForFactorFunds(activeFunds)
+              : null,
           seed: 42,
           inputs: {
             'initialBalance': _initialBalance,

@@ -8,6 +8,7 @@ import '../engine/trading_friction_engine.dart';
 import '../models/market_hypothesis.dart';
 import '../models/saved_portfolio.dart';
 import '../services/hypothesis_context_service.dart';
+import '../services/market_snapshot_service.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
@@ -328,6 +329,12 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           toolId: 'portfolio_backtest',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'portfolio_backtest',
+            dataSnapshotId: MarketSnapshotService.idForFactorFunds(
+              [...activeHoldings, benchFund],
+              factorSeries: (_styleAnalysis || _factorRegression)
+                  ? ds.factorSeries
+                  : null,
+            ),
             inputs: {
               'initialBalance': _initialBalance,
               'rebalance': _rebalance.name,

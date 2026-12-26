@@ -10,6 +10,7 @@ import '../models/saved_portfolio.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/market_snapshot_service.dart';
 import '../widgets/ticker_import_dialog.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -175,6 +176,9 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
           toolId: 'fund_screener',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'fund_screener',
+            dataSnapshotId: MarketSnapshotService.idForFactorFunds(
+              [...allFunds, benchFund],
+            ),
             inputs: {'tickers': _ws.activeTickers},
           ),
           onImportEnvelope: (env) {

@@ -11,6 +11,7 @@ import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/sml_chart.dart';
 import '../widgets/studio_templates.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/market_snapshot_service.dart';
 import '../widgets/ticker_import_dialog.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -181,6 +182,7 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
           toolId: 'capm',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'capm',
+            dataSnapshotId: MarketSnapshotService.idForFactorFunds(activeFunds),
             inputs: {
               'benchmarkTicker': benchFund.ticker,
               'annualRf': rf,

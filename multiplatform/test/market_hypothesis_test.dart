@@ -512,5 +512,63 @@ void main() {
       expect(summary.counterfactualBeatRate, closeTo(0.5, 1e-6));
       expect(summary.avgVsCounterfactualDecimal, closeTo(0.03, 1e-6));
     });
+
+    test('dataSnapshotId trims, round-trips, and omits when null', () {
+      final base = _sampleHypothesis(id: 'snap_none');
+      expect(base.dataSnapshotId, isNull);
+      expect(base.toJson().containsKey('dataSnapshotId'), isFalse);
+
+      final pinned = MarketHypothesis(
+        id: 'snap_1',
+        asOfDate: '2026-01-02',
+        category: HypothesisCategory.positionThesis,
+        eventSummary: 'Snapshot pin test',
+        reasoning: 'Frozen data.',
+        invalidationNote: 'Restated.',
+        affectedTickers: const ['VTI'],
+        direction: HypothesisDirection.bullish,
+        horizonDays: 63,
+        confidence: 4,
+        decision: HypothesisDecision.hold,
+        dataSnapshotId: '  snap_0123456789abcdef  ',
+        createdAt: '2026-01-02T14:00:00Z',
+      );
+      expect(pinned.dataSnapshotId, 'snap_0123456789abcdef');
+      final decoded = MarketHypothesis.fromJson(pinned.toJson());
+      expect(decoded.dataSnapshotId, 'snap_0123456789abcdef');
+
+      final rev = HypothesisReview(
+        hypothesisId: 'snap_1',
+        reviewedAt: '2026-04-02T10:00:00Z',
+        entryDate: '2026-01-02',
+        exitDate: '2026-04-01',
+        tradingDaysElapsed: 63,
+        grossReturnDecimal: 0.04,
+        benchmarkReturnDecimal: 0.03,
+        excessReturnDecimal: 0.01,
+        netExcessReturnDecimal: 0.01,
+        maxDrawdownDecimal: -0.02,
+        hit: true,
+        dataSnapshotId: 'snap_fedcba9876543210',
+      );
+      expect(
+        HypothesisReview.fromJson(rev.toJson()).dataSnapshotId,
+        'snap_fedcba9876543210',
+      );
+      final revNoSnap = HypothesisReview(
+        hypothesisId: 'snap_1',
+        reviewedAt: '2026-04-02T10:00:00Z',
+        entryDate: '2026-01-02',
+        exitDate: '2026-04-01',
+        tradingDaysElapsed: 63,
+        grossReturnDecimal: 0.04,
+        benchmarkReturnDecimal: 0.03,
+        excessReturnDecimal: 0.01,
+        netExcessReturnDecimal: 0.01,
+        maxDrawdownDecimal: -0.02,
+        hit: true,
+      );
+      expect(revNoSnap.toJson().containsKey('dataSnapshotId'), isFalse);
+    });
   });
 }

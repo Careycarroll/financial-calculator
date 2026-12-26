@@ -11,6 +11,7 @@ import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/market_snapshot_service.dart';
 import '../widgets/ticker_import_dialog.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -223,6 +224,10 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
           toolId: 'factor_regression',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'factor_regression',
+            dataSnapshotId: MarketSnapshotService.idForFactorFunds(
+              [focusFund],
+              factorSeries: ds.factorSeries,
+            ),
             inputs: {
               'focusTicker': focusFund.ticker,
               'model': model.id,

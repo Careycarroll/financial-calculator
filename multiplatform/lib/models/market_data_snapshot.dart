@@ -44,12 +44,13 @@ class MarketDataSnapshot {
     required String asOfDate,
     required Map<String, List<({String date, double value})>> series,
   }) {
+    final sortedKeys = series.keys.toList()..sort();
     final payload = ToolIoEnvelope.canonicalJsonEncode({
       'asOfDate': asOfDate,
       'series': {
-        for (final entry in series.entries)
-          entry.key: [
-            for (final p in entry.value) {'d': p.date, 'v': p.value},
+        for (final key in sortedKeys)
+          key: [
+            for (final p in series[key]!) {'d': p.date, 'v': p.value},
           ],
       },
     });

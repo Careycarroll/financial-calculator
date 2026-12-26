@@ -15,6 +15,7 @@ import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/market_snapshot_service.dart';
 import '../widgets/ticker_import_dialog.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -235,6 +236,10 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           toolId: 'manager_performance',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'manager_performance',
+            dataSnapshotId: MarketSnapshotService.idForFactorFunds(
+              [focusFund, benchFund],
+              factorSeries: ds.factorSeries,
+            ),
             inputs: {'tickers': _ws.activeTickers},
           ),
           onImportEnvelope: (env) {

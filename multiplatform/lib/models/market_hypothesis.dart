@@ -164,6 +164,12 @@ String? _normalizeOptionalTicker(String? value) {
   return norm.isEmpty ? null : norm;
 }
 
+String? _normalizeOptionalId(String? value) {
+  if (value == null) return null;
+  final norm = value.trim();
+  return norm.isEmpty ? null : norm;
+}
+
 /// Immutable thesis snapshot logged before the outcome is known.
 ///
 /// Post-mortem evaluations and notes are stored separately in
@@ -203,6 +209,9 @@ class MarketHypothesis {
   final String? stopRule;
   /// Optional reproducible `ToolIoEnvelope.runId` values attached as evidence.
   final List<String> linkedRunIds;
+
+  /// Optional content-addressed [MarketDataSnapshot] ID pinned as of [asOfDate].
+  final String? dataSnapshotId;
   final HypothesisMacroContext? macroContext;
   final String createdAt;
 
@@ -226,6 +235,7 @@ class MarketHypothesis {
     this.expectedExcessDecimal,
     this.stopRule,
     List<String> linkedRunIds = const [],
+    String? dataSnapshotId,
     this.macroContext,
     required this.createdAt,
   })  : affectedTickers = List.unmodifiable(
@@ -234,6 +244,7 @@ class MarketHypothesis {
               .where((t) => t.isNotEmpty),
         ),
         counterfactualTicker = _normalizeOptionalTicker(counterfactualTicker),
+        dataSnapshotId = _normalizeOptionalId(dataSnapshotId),
         linkedRunIds = List.unmodifiable(
           linkedRunIds
               .map((r) => r.trim())
@@ -309,6 +320,7 @@ class MarketHypothesis {
           'expectedExcessDecimal': expectedExcessDecimal,
         if (stopRule != null) 'stopRule': stopRule,
         if (linkedRunIds.isNotEmpty) 'linkedRunIds': linkedRunIds,
+        if (dataSnapshotId != null) 'dataSnapshotId': dataSnapshotId,
         if (macroContext != null) 'macroContext': macroContext!.toJson(),
         'createdAt': createdAt,
       };
@@ -363,6 +375,7 @@ class MarketHypothesis {
         for (final r in rawRunIds)
           if (r is String) r,
       ],
+      dataSnapshotId: json['dataSnapshotId'] as String?,
       macroContext: macroJson is Map
           ? HypothesisMacroContext.fromJson(
               Map<String, dynamic>.from(macroJson),
@@ -395,6 +408,10 @@ class HypothesisReview {
   final bool invalidationTriggered;
   final String postMortemNote;
 
+  /// Optional content-addressed [MarketDataSnapshot] ID of the daily series
+  /// used to compute this review (trimmed to [exitDate]).
+  final String? dataSnapshotId;
+
   const HypothesisReview({
     required this.hypothesisId,
     required this.reviewedAt,
@@ -412,6 +429,7 @@ class HypothesisReview {
     required this.hit,
     this.invalidationTriggered = false,
     this.postMortemNote = '',
+    this.dataSnapshotId,
   });
 
   Map<String, dynamic> toJson() => {
@@ -433,6 +451,7 @@ class HypothesisReview {
         'hit': hit,
         'invalidationTriggered': invalidationTriggered,
         'postMortemNote': postMortemNote,
+        if (dataSnapshotId != null) 'dataSnapshotId': dataSnapshotId,
       };
 
   factory HypothesisReview.fromJson(Map<String, dynamic> json) =>
@@ -462,5 +481,6 @@ class HypothesisReview {
         invalidationTriggered:
             (json['invalidationTriggered'] as bool?) ?? false,
         postMortemNote: (json['postMortemNote'] as String?) ?? '',
+        dataSnapshotId: _normalizeOptionalId(json['dataSnapshotId'] as String?),
       );
 }

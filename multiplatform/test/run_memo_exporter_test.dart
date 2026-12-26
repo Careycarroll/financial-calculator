@@ -112,6 +112,7 @@ void main() {
         expectedExcessDecimal: 0.04,
         stopRule: 'Exit at -10% relative drawdown',
         linkedRunIds: [linkedRun.runId!, 'run_deleted_locally'],
+        dataSnapshotId: 'snap_hyp_20260115',
         macroContext: const HypothesisMacroContext(
           vix: 16.4,
           spy1mPct: 0.021,
@@ -137,6 +138,7 @@ void main() {
         hit: true,
         invalidationTriggered: false,
         postMortemNote: 'Thesis played out ahead of schedule.',
+        dataSnapshotId: 'snap_rev_20260417',
       );
 
       final md = RunMemoExporter.toInvestmentCommitteeMarkdown(
@@ -165,6 +167,8 @@ void main() {
       expect(md, contains('not found in local Run Journal'));
       expect(md, contains('## Post-Mortem Reviews'));
       expect(md, contains('| Counterfactual | `SGOV` |'));
+      expect(md, contains('| Data Snapshot | `snap_hyp_20260115` |'));
+      expect(md, contains('| Data Snapshot | `snap_rev_20260417` |'));
       expect(md, contains('Counterfactual Return (SGOV)'));
       expect(md, contains('12.80%'));
       expect(md, contains('8.82%'));

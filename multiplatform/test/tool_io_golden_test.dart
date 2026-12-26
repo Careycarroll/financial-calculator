@@ -91,6 +91,24 @@ void main() {
       final roundTrip = MarketDataSnapshot.fromJson(snap.toJson());
       expect(roundTrip.snapshotId, equals(snap.snapshotId));
     });
+
+    test('computeSnapshotId is invariant to unsorted map key order', () {
+      final a = MarketDataSnapshot.computeSnapshotId(
+        asOfDate: '2025-06-30',
+        series: const {
+          'VTI': [(date: '2025-06-01', value: 250.0)],
+          'BND': [(date: '2025-06-01', value: 72.0)],
+        },
+      );
+      final b = MarketDataSnapshot.computeSnapshotId(
+        asOfDate: '2025-06-30',
+        series: const {
+          'BND': [(date: '2025-06-01', value: 72.0)],
+          'VTI': [(date: '2025-06-01', value: 250.0)],
+        },
+      );
+      expect(a, equals(b));
+    });
   });
 
   group('EngineExecutionLimits (#258)', () {

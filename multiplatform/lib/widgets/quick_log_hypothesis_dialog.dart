@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/market_hypothesis.dart';
 import '../services/hypothesis_context_service.dart';
 import '../services/hypothesis_store.dart';
+import '../services/market_snapshot_service.dart';
 import '../theme/app_theme.dart';
 import 'ticker_picker_dialog.dart';
 
@@ -22,6 +23,7 @@ Future<bool> showQuickLogHypothesisDialog(
   int initialHorizonDays = 63,
   List<HypothesisDataPoint> initialDataPoints = const [],
   List<String> initialLinkedRunIds = const [],
+  String? initialDataSnapshotId,
 }) async {
   final result = await showDialog<bool>(
     context: context,
@@ -38,6 +40,7 @@ Future<bool> showQuickLogHypothesisDialog(
       initialHorizonDays: initialHorizonDays,
       initialDataPoints: initialDataPoints,
       initialLinkedRunIds: initialLinkedRunIds,
+      initialDataSnapshotId: initialDataSnapshotId,
     ),
   );
   return result == true;
@@ -56,6 +59,7 @@ class _QuickLogHypothesisDialog extends StatefulWidget {
   final int initialHorizonDays;
   final List<HypothesisDataPoint> initialDataPoints;
   final List<String> initialLinkedRunIds;
+  final String? initialDataSnapshotId;
 
   const _QuickLogHypothesisDialog({
     required this.initialTickers,
@@ -70,6 +74,7 @@ class _QuickLogHypothesisDialog extends StatefulWidget {
     required this.initialHorizonDays,
     required this.initialDataPoints,
     required this.initialLinkedRunIds,
+    this.initialDataSnapshotId,
   });
 
   @override
@@ -219,27 +224,39 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
       return;
     }
     try {
+      final tickers = _parseTickers(_tickersCtrl.text);
+      final bench = _benchCtrl.text.trim().isEmpty
+          ? 'SPY'
+          : _benchCtrl.text.trim().toUpperCase();
+      final cf = _counterfactualCtrl.text.trim().isEmpty
+          ? null
+          : _counterfactualCtrl.text.trim().toUpperCase();
+      final asOf = _asOfCtrl.text.trim();
+      final snapshotId = widget.initialDataSnapshotId ??
+          await MarketSnapshotService.tryPinDailySnapshotFromDb(
+            tickers: tickers,
+            asOfDate: asOf,
+            benchmarkTicker: bench,
+            counterfactualTicker: cf,
+          );
       final hyp = MarketHypothesis(
         id: 'hyp_${DateTime.now().microsecondsSinceEpoch}',
-        asOfDate: _asOfCtrl.text.trim(),
+        asOfDate: asOf,
         category: _category,
         eventSummary: summary,
         reasoning: _reasoningCtrl.text.trim(),
         invalidationNote: _invalidationCtrl.text.trim(),
         dataPoints: List.of(widget.initialDataPoints),
         articles: List.of(_draftArticles),
-        affectedTickers: _parseTickers(_tickersCtrl.text),
+        affectedTickers: tickers,
         direction: _direction,
-        benchmarkTicker: _benchCtrl.text.trim().isEmpty
-            ? 'SPY'
-            : _benchCtrl.text.trim().toUpperCase(),
-        counterfactualTicker: _counterfactualCtrl.text.trim().isEmpty
-            ? null
-            : _counterfactualCtrl.text.trim().toUpperCase(),
+        benchmarkTicker: bench,
+        counterfactualTicker: cf,
         horizonDays: _horizonDays,
         confidence: _confidence,
         decision: _decision,
         linkedRunIds: List.of(widget.initialLinkedRunIds),
+        dataSnapshotId: snapshotId,
         macroContext: _draftMacro,
         createdAt: DateTime.now().toIso8601String(),
       );

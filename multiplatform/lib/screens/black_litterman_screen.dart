@@ -13,6 +13,7 @@ import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/market_snapshot_service.dart';
 import '../widgets/ticker_import_dialog.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -315,6 +316,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
           toolId: 'black_litterman',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'black_litterman',
+            dataSnapshotId: MarketSnapshotService.idForFactorFunds(activeFunds),
             inputs: {
               'riskAversion': _riskAversion,
               'tau': _tau,

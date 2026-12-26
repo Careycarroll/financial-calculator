@@ -12,6 +12,7 @@ import '../models/saved_portfolio.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/market_snapshot_service.dart';
 import '../widgets/ticker_import_dialog.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -169,6 +170,9 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
         toolId: 'asset_correlation',
         buildExportEnvelope: () => ToolIoEnvelope.now(
           tool: 'asset_correlation',
+          dataSnapshotId: MarketSnapshotService.idForFactorFunds(
+            [...activeFunds, benchFund],
+          ),
           inputs: {'tickers': _ws.activeTickers},
         ),
         onImportEnvelope: (env) {

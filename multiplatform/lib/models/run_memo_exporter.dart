@@ -282,6 +282,9 @@ abstract final class RunMemoExporter {
     buf.writeln('| Portfolio Decision | ${hypothesis.decision.label} |');
     buf.writeln('| Horizon | ${hypothesis.horizonDays} trading days (due ~$dueIso) |');
     buf.writeln('| Confidence | ${hypothesis.confidence} / 5 |');
+    if (hypothesis.dataSnapshotId != null) {
+      buf.writeln('| Data Snapshot | `${_cell(hypothesis.dataSnapshotId!)}` |');
+    }
     buf.writeln('| Status | $derivedStatus |');
     buf.writeln();
 
@@ -481,6 +484,9 @@ abstract final class RunMemoExporter {
         buf.writeln('| Friction Applied | ${r.frictionBps.toStringAsFixed(1)} bps |');
         buf.writeln('| Net Excess Return | ${(r.netExcessReturnDecimal * 100).toStringAsFixed(2)}% |');
         buf.writeln('| Max Drawdown | ${(r.maxDrawdownDecimal * 100).toStringAsFixed(2)}% |');
+        if (r.dataSnapshotId != null) {
+          buf.writeln('| Data Snapshot | `${_cell(r.dataSnapshotId!)}` |');
+        }
         buf.writeln('| Invalidation Triggered | ${r.invalidationTriggered ? 'Yes' : 'No'} |');
         buf.writeln();
         if (r.postMortemNote.trim().isNotEmpty) {

@@ -9,9 +9,11 @@ import '../models/run_diff.dart';
 import '../models/run_memo_exporter.dart';
 import '../models/run_pdf_exporter.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/diagnostics_log.dart';
 import '../services/export_service.dart';
 import '../services/hypothesis_context_service.dart';
 import '../services/hypothesis_store.dart';
+import '../services/market_snapshot_service.dart';
 import '../services/run_journal_service.dart';
 import '../services/market_db_loader_stub.dart'
     if (dart.library.io) '../services/market_db_loader_io.dart'
@@ -66,6 +68,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
   bool _pullingContext = false;
   bool _evaluatingDue = false;
   final Map<String, HypothesisReview> _autoPreviews = {};
+  final Map<String, SnapshotVerification> _snapshotChecks = {};
   HypothesisCategory _category = HypothesisCategory.macro;
   HypothesisDirection _direction = HypothesisDirection.relativeOutperform;
   HypothesisDecision _decision = HypothesisDecision.watch;
@@ -167,6 +170,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         h.decision.name,
         h.eventSummary,
         _store.statusFor(h).name,
+        h.dataSnapshotId ?? '',
         r != null ? (r.grossReturnDecimal * 100).toStringAsFixed(2) : '',
         r != null ? (r.netExcessReturnDecimal * 100).toStringAsFixed(2) : '',
         r != null ? (r.hit ? 'true' : 'false') : '',
@@ -187,6 +191,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         'decision',
         'eventSummary',
         'status',
+        'dataSnapshotId',
         'grossReturnPct',
         'netExcessReturnPct',
         'hit',
@@ -325,8 +330,25 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
       }
 
       int evaluatedCount = 0;
+      int mismatchCount = 0;
       final nextPreviews = <String, HypothesisReview>{..._autoPreviews};
+      final nextChecks = <String, SnapshotVerification>{..._snapshotChecks};
       for (final h in dueList) {
+        final check = MarketSnapshotService.verifyDailySnapshot(
+          pinnedSnapshotId: h.dataSnapshotId,
+          asOfDate: h.asOfDate,
+          seriesByTicker: seriesMap,
+        );
+        nextChecks[h.id] = check;
+        if (check.isMismatch) {
+          mismatchCount++;
+          DiagnosticsLog.instance.log(
+            'JOURNAL',
+            'Snapshot mismatch for "${h.eventSummary}" (${h.id}) as of ${h.asOfDate}: '
+                'pinned=${check.shortId(check.pinnedId)} vs current=${check.shortId(check.currentId)}.',
+            tag: DiagnosticTag.warn,
+          );
+        }
         final defaultBps = HypothesisContextService.estimateDefaultFrictionBps(
           h.affectedTickers,
           benchmarkTicker: h.benchmarkTicker,
@@ -347,9 +369,14 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         _autoPreviews
           ..clear()
           ..addAll(nextPreviews);
+        _snapshotChecks
+          ..clear()
+          ..addAll(nextChecks);
       });
       _showSnack(
-        'Evaluated $evaluatedCount of ${dueList.length} due thesis(es) from Market DB.',
+        mismatchCount > 0
+            ? 'Evaluated $evaluatedCount of ${dueList.length} due thesis(es); $mismatchCount snapshot mismatch(es) detected.'
+            : 'Evaluated $evaluatedCount of ${dueList.length} due thesis(es) from Market DB.',
       );
     } catch (e) {
       if (!mounted) return;
@@ -375,9 +402,22 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     }
     try {
       final nowIso = DateTime.now().toIso8601String();
+      final asOf = _asOfCtrl.text.trim();
+      final bench = _benchmarkCtrl.text.trim().isEmpty
+          ? 'SPY'
+          : _benchmarkCtrl.text.trim().toUpperCase();
+      final cf = _counterfactualCtrl.text.trim().isEmpty
+          ? null
+          : _counterfactualCtrl.text.trim().toUpperCase();
+      final snapshotId = await MarketSnapshotService.tryPinDailySnapshotFromDb(
+        tickers: tickers,
+        asOfDate: asOf,
+        benchmarkTicker: bench,
+        counterfactualTicker: cf,
+      );
       final hyp = MarketHypothesis(
         id: 'hyp_${DateTime.now().microsecondsSinceEpoch}',
-        asOfDate: _asOfCtrl.text.trim(),
+        asOfDate: asOf,
         category: _category,
         eventSummary: summary,
         reasoning: _reasoningCtrl.text.trim(),
@@ -386,12 +426,8 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         articles: List.of(_draftArticles),
         affectedTickers: tickers,
         direction: _direction,
-        benchmarkTicker: _benchmarkCtrl.text.trim().isEmpty
-            ? 'SPY'
-            : _benchmarkCtrl.text.trim().toUpperCase(),
-        counterfactualTicker: _counterfactualCtrl.text.trim().isEmpty
-            ? null
-            : _counterfactualCtrl.text.trim().toUpperCase(),
+        benchmarkTicker: bench,
+        counterfactualTicker: cf,
         horizonDays: _horizonDays,
         confidence: _confidence,
         decision: _decision,
@@ -404,6 +440,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
             ? null
             : _stopRuleCtrl.text.trim(),
         linkedRunIds: List.of(_draftLinkedRunIds),
+        dataSnapshotId: snapshotId,
         macroContext: _draftMacro,
         createdAt: nowIso,
       );
@@ -492,6 +529,8 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     String entryDate = cached?.entryDate ?? h.asOfDate;
     String exitDate = _todayIso();
     int tradingDaysElapsed = h.horizonDays;
+    SnapshotVerification? snapshotCheck = _snapshotChecks[h.id];
+    String? reviewSnapshotId;
 
     Future<void> pullFromMarketDb(StateSetter setLocal) async {
       setLocal(() {
@@ -507,6 +546,21 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         };
         for (final sym in symbols) {
           seriesMap[sym] = await market_db.loadMarketDbDailySeries(sym);
+        }
+        final check = MarketSnapshotService.verifyDailySnapshot(
+          pinnedSnapshotId: h.dataSnapshotId,
+          asOfDate: h.asOfDate,
+          seriesByTicker: seriesMap,
+        );
+        snapshotCheck = check;
+        if (mounted) setState(() => _snapshotChecks[h.id] = check);
+        if (check.isMismatch) {
+          DiagnosticsLog.instance.log(
+            'JOURNAL',
+            'Snapshot mismatch during review of "${h.eventSummary}" (${h.id}): '
+                'pinned=${check.shortId(check.pinnedId)} vs current=${check.shortId(check.currentId)}.',
+            tag: DiagnosticTag.warn,
+          );
         }
         final frictionBps = (double.tryParse(frictionCtrl.text) ?? 0.0)
             .clamp(0.0, 10000.0)
@@ -535,6 +589,10 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         entryDate = evaluated.entryDate;
         exitDate = evaluated.exitDate;
         tradingDaysElapsed = evaluated.tradingDaysElapsed;
+        reviewSnapshotId = MarketSnapshotService.idForDailySeries(
+          seriesMap,
+          asOfDate: exitDate,
+        );
         setLocal(() {
           pullingDb = false;
           dbStatus =
@@ -591,6 +649,29 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                       style: const TextStyle(
                         fontSize: 11.5,
                         color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                  if (snapshotCheck != null && snapshotCheck!.isMismatch) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.warning.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: AppColors.warning.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Text(
+                        'Data snapshot mismatch as of ${h.asOfDate}: pinned '
+                        '${snapshotCheck!.shortId(snapshotCheck!.pinnedId)} vs current '
+                        '${snapshotCheck!.shortId(snapshotCheck!.currentId)}. '
+                        'Historical prices on/before entry may have been restated (split/dividend).',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.warning,
+                        ),
                       ),
                     ),
                   ],
@@ -751,6 +832,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         hit: hit,
         invalidationTriggered: invalidationTriggered,
         postMortemNote: noteCtrl.text.trim(),
+        dataSnapshotId: reviewSnapshotId,
       ),
     );
 
@@ -1581,6 +1663,23 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                         fontSize: 11.5, color: AppColors.accent)),
                 Text('Conf: ${h.confidence}/5',
                     style: const TextStyle(fontSize: 11.5)),
+                if (h.dataSnapshotId != null)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      _shortRunId(h.dataSnapshotId!),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontFamily: 'monospace',
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
               ],
             ),
             if (h.reasoning.isNotEmpty) ...[
@@ -1753,8 +1852,14 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  'Market DB Preview ready: Gross ${(_autoPreviews[h.id]!.grossReturnDecimal * 100).toStringAsFixed(2)}% · Net Excess ${(_autoPreviews[h.id]!.netExcessReturnDecimal * 100).toStringAsFixed(2)}% · Est. Friction ${_autoPreviews[h.id]!.frictionBps.toStringAsFixed(1)} bps',
-                  style: const TextStyle(fontSize: 11, color: AppColors.accent),
+                  'Market DB Preview ready: Gross ${(_autoPreviews[h.id]!.grossReturnDecimal * 100).toStringAsFixed(2)}% · Net Excess ${(_autoPreviews[h.id]!.netExcessReturnDecimal * 100).toStringAsFixed(2)}% · Est. Friction ${_autoPreviews[h.id]!.frictionBps.toStringAsFixed(1)} bps'
+                  '${_snapshotChecks[h.id]?.isMismatch == true ? ' · ⚠ Snapshot restated (${_snapshotChecks[h.id]!.shortId(_snapshotChecks[h.id]!.pinnedId)} ≠ ${_snapshotChecks[h.id]!.shortId(_snapshotChecks[h.id]!.currentId)})' : ''}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: _snapshotChecks[h.id]?.isMismatch == true
+                        ? AppColors.warning
+                        : AppColors.accent,
+                  ),
                 ),
               ),
             ],
