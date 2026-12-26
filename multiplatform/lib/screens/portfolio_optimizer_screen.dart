@@ -30,6 +30,9 @@ class PortfolioOptimizerScreen extends StatefulWidget {
 }
 
 class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
+  String? _cachedOptKey;
+  PortfolioOptimizationResult? _cachedOptRes;
+  String? _cachedOptErr;
   FactorDataset? _dataset;
   String? _loadError;
 
@@ -214,30 +217,47 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
       for (final f in activeFunds) f.ticker: _boundsFor(f.ticker),
     };
 
+    final optKey =
+        '${activeFunds.map((f) => f.ticker).join(",")}|${benchFund.ticker}|'
+        '${allFunds.length}|${_goal.name}|${_covEstimator.name}|${_baseline.name}|'
+        '$_robustOptimization|${activeFunds.map((f) => _ws.weightsPct[f.ticker] ?? "").join(",")}|'
+        '${effectiveBounds.entries.map((e) => "${e.key}:${e.value.min}-${e.value.max}").join(",")}|'
+        '${_assetGroups.entries.map((e) => "${e.key}:${e.value}").join(",")}|'
+        '${_groupBoundsPct.entries.map((e) => "${e.key}:${e.value.min}-${e.value.max}").join(",")}|'
+        '$_maxTurnoverPct|$_costBps|${_ws.riskFreeRateAnnual}|'
+        '$_riskAversion|$_targetPct|${_ws.dateWindow.months}';
     PortfolioOptimizationResult? res;
     String? optErr;
-    try {
-      res = runMultiObjectiveOptimization(
-        funds: activeFunds,
-        goal: _goal,
-        benchmark: benchFund,
-        factorSeries: ds.factorSeries,
-        covEstimator: _covEstimator,
-        baseline: _baseline,
-        robustOptimization: _robustOptimization,
-        workspaceWeights: _ws.weightsPct,
-        assetBoundsPct: effectiveBounds,
-        assetGroups: _assetGroups.isEmpty ? null : _assetGroups,
-        groupBoundsPct: _assetGroups.isEmpty ? null : _groupBoundsPct,
-        maxTurnoverPct: _maxTurnoverPct < 100.0 ? _maxTurnoverPct : null,
-        transactionCostBps: _costBps,
-        rf: _ws.riskFreeRateAnnual,
-        riskAversion: _riskAversion,
-        targetValue: _targetPct / 100.0,
-        maxMonths: _ws.dateWindow.months,
-      );
-    } catch (e) {
-      optErr = e.toString();
+    if (_cachedOptKey == optKey) {
+      res = _cachedOptRes;
+      optErr = _cachedOptErr;
+    } else {
+      try {
+        res = runMultiObjectiveOptimization(
+          funds: activeFunds,
+          goal: _goal,
+          benchmark: benchFund,
+          factorSeries: ds.factorSeries,
+          covEstimator: _covEstimator,
+          baseline: _baseline,
+          robustOptimization: _robustOptimization,
+          workspaceWeights: _ws.weightsPct,
+          assetBoundsPct: effectiveBounds,
+          assetGroups: _assetGroups.isEmpty ? null : _assetGroups,
+          groupBoundsPct: _assetGroups.isEmpty ? null : _groupBoundsPct,
+          maxTurnoverPct: _maxTurnoverPct < 100.0 ? _maxTurnoverPct : null,
+          transactionCostBps: _costBps,
+          rf: _ws.riskFreeRateAnnual,
+          riskAversion: _riskAversion,
+          targetValue: _targetPct / 100.0,
+          maxMonths: _ws.dateWindow.months,
+        );
+      } catch (e) {
+        optErr = e.toString();
+      }
+      _cachedOptKey = optKey;
+      _cachedOptRes = res;
+      _cachedOptErr = optErr;
     }
 
     return StudioScaffold(

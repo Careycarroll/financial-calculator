@@ -27,6 +27,12 @@ class PortfolioBacktestScreen extends StatefulWidget {
 }
 
 class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
+  String? _cachedBtKey;
+  PortfolioBacktestResult? _cachedBtRes;
+  String? _cachedBtErr;
+  RegressionResult? _cachedStyleReg;
+  RegressionResult? _cachedFullFactorReg;
+  String? _cachedFactorNote;
   FactorDataset? _dataset;
   String? _loadError;
 
@@ -204,72 +210,99 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
         ? '$effectiveEndYear-${_endMonth.toString().padLeft(2, '0')}'
         : '$effectiveEndYear-12';
 
+    final btKey =
+        '${activeHoldings.map((h) => h.ticker).join(",")}|'
+        '${activeHoldings.map((h) => weightsMap[h.ticker] ?? "").join(",")}|'
+        '${benchFund.ticker}|${allFunds.length}|$_initialBalance|'
+        '${_cashflowMode.name}|$_cashflowAmount|$_cashflowPercent|'
+        '${_rebalance.name}|${_leverageType.name}|$_leverageRatio|'
+        '$_fixedDebtAmount|$_borrowRatePct|$_reinvestDividends|'
+        '$_estimatedYieldPct|$_expenseRatioPct|$_rebalanceCostBps|'
+        '${_regimeMode.name}|${_ws.riskFreeRateAnnual}|'
+        '${availableYears.isNotEmpty ? startYm : ""}|'
+        '${availableYears.isNotEmpty ? endYm : ""}|$_includeYtd|'
+        '$_startYear|$_endYear|${_ws.dateWindow.months}|'
+        '$_styleAnalysis|$_factorRegression';
     PortfolioBacktestResult? result;
     String? btError;
-    try {
-      result = runPortfolioBacktest(
-        holdings: activeHoldings,
-        weightsPct: weightsMap,
-        benchmark: benchFund,
-        initialBalance: _initialBalance,
-        cashflowMode: _cashflowMode,
-        cashflowAmount: _cashflowAmount,
-        cashflowPercentAnnual: _cashflowPercent,
-        rebalance: _rebalance,
-        leverageType: _leverageType,
-        leverageRatio: _leverageRatio,
-        fixedDebtAmount: _fixedDebtAmount,
-        borrowRateAnnual: _borrowRatePct / 100.0,
-        reinvestDividends: _reinvestDividends,
-        estimatedYieldAnnual: _estimatedYieldPct / 100.0,
-        expenseRatioAnnual: _expenseRatioPct / 100.0,
-        rebalanceCostBps: _rebalanceCostBps,
-        regimeMode: _regimeMode,
-        annualRf: _ws.riskFreeRateAnnual,
-        startYm: availableYears.isNotEmpty ? startYm : null,
-        endYm: availableYears.isNotEmpty ? endYm : null,
-        includeYtd: _includeYtd,
-        maxMonths: _startYear == null && _endYear == null
-            ? _ws.dateWindow.months
-            : null,
-      );
-    } catch (e) {
-      btError = e.toString();
-    }
-
     RegressionResult? styleReg;
     RegressionResult? fullFactorReg;
     String? factorNote;
-    if (result != null && (_styleAnalysis || _factorRegression)) {
-      final aligned = alignFundWithFactors(
-        result.portfolioMonthlySeries,
-        ds.factorSeries,
-      );
-      if (_styleAnalysis) {
-        try {
-          styleReg = runMultivariateRegression(aligned, const [
-            'mkt_rf',
-            'smb',
-            'hml',
-          ], definitions: ds.definitions);
-        } catch (e) {
-          factorNote = 'Style Analysis: $e';
+    if (_cachedBtKey == btKey) {
+      result = _cachedBtRes;
+      btError = _cachedBtErr;
+      styleReg = _cachedStyleReg;
+      fullFactorReg = _cachedFullFactorReg;
+      factorNote = _cachedFactorNote;
+    } else {
+      try {
+        result = runPortfolioBacktest(
+          holdings: activeHoldings,
+          weightsPct: weightsMap,
+          benchmark: benchFund,
+          initialBalance: _initialBalance,
+          cashflowMode: _cashflowMode,
+          cashflowAmount: _cashflowAmount,
+          cashflowPercentAnnual: _cashflowPercent,
+          rebalance: _rebalance,
+          leverageType: _leverageType,
+          leverageRatio: _leverageRatio,
+          fixedDebtAmount: _fixedDebtAmount,
+          borrowRateAnnual: _borrowRatePct / 100.0,
+          reinvestDividends: _reinvestDividends,
+          estimatedYieldAnnual: _estimatedYieldPct / 100.0,
+          expenseRatioAnnual: _expenseRatioPct / 100.0,
+          rebalanceCostBps: _rebalanceCostBps,
+          regimeMode: _regimeMode,
+          annualRf: _ws.riskFreeRateAnnual,
+          startYm: availableYears.isNotEmpty ? startYm : null,
+          endYm: availableYears.isNotEmpty ? endYm : null,
+          includeYtd: _includeYtd,
+          maxMonths: _startYear == null && _endYear == null
+              ? _ws.dateWindow.months
+              : null,
+        );
+      } catch (e) {
+        btError = e.toString();
+      }
+
+      if (result != null && (_styleAnalysis || _factorRegression)) {
+        final aligned = alignFundWithFactors(
+          result.portfolioMonthlySeries,
+          ds.factorSeries,
+        );
+        if (_styleAnalysis) {
+          try {
+            styleReg = runMultivariateRegression(aligned, const [
+              'mkt_rf',
+              'smb',
+              'hml',
+            ], definitions: ds.definitions);
+          } catch (e) {
+            factorNote = 'Style Analysis: $e';
+          }
+        }
+        if (_factorRegression) {
+          try {
+            fullFactorReg = runMultivariateRegression(aligned, const [
+              'mkt_rf',
+              'smb',
+              'hml',
+              'rmw',
+              'cma',
+              'mom',
+            ], definitions: ds.definitions);
+          } catch (e) {
+            factorNote ??= 'Factor Regression: $e';
+          }
         }
       }
-      if (_factorRegression) {
-        try {
-          fullFactorReg = runMultivariateRegression(aligned, const [
-            'mkt_rf',
-            'smb',
-            'hml',
-            'rmw',
-            'cma',
-            'mom',
-          ], definitions: ds.definitions);
-        } catch (e) {
-          factorNote ??= 'Factor Regression: $e';
-        }
-      }
+      _cachedBtKey = btKey;
+      _cachedBtRes = result;
+      _cachedBtErr = btError;
+      _cachedStyleReg = styleReg;
+      _cachedFullFactorReg = fullFactorReg;
+      _cachedFactorNote = factorNote;
     }
 
     return StudioScaffold(

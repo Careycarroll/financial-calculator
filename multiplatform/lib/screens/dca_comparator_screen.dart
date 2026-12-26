@@ -22,6 +22,9 @@ class DcaComparatorScreen extends StatefulWidget {
 }
 
 class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
+  String? _cachedDcaKey;
+  DcaComparisonResult? _cachedDcaRes;
+  String? _cachedDcaErr;
   FactorDataset? _dataset;
   String? _loadError;
 
@@ -133,20 +136,33 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
         .whereType<FactorFund>()
         .toList();
 
+    final dcaKey =
+        '${activeFunds.map((f) => f.ticker).join(",")}|'
+        '${activeFunds.map((f) => _ws.weightsPct[f.ticker] ?? "").join(",")}|'
+        '${allFunds.length}|$_totalCapital|$_dcaMonths|'
+        '${_ws.riskFreeRateAnnual}|$_cashEarnsRf|${_ws.dateWindow.months}';
     DcaComparisonResult? res;
     String? err;
-    try {
-      res = runDcaComparison(
-        funds: activeFunds,
-        weightsPct: _ws.weightsPct,
-        totalCapital: _totalCapital,
-        dcaMonths: _dcaMonths,
-        annualRf: _ws.riskFreeRateAnnual,
-        cashEarnsRf: _cashEarnsRf,
-        maxMonths: _ws.dateWindow.months,
-      );
-    } catch (e) {
-      err = e.toString();
+    if (_cachedDcaKey == dcaKey) {
+      res = _cachedDcaRes;
+      err = _cachedDcaErr;
+    } else {
+      try {
+        res = runDcaComparison(
+          funds: activeFunds,
+          weightsPct: _ws.weightsPct,
+          totalCapital: _totalCapital,
+          dcaMonths: _dcaMonths,
+          annualRf: _ws.riskFreeRateAnnual,
+          cashEarnsRf: _cashEarnsRf,
+          maxMonths: _ws.dateWindow.months,
+        );
+      } catch (e) {
+        err = e.toString();
+      }
+      _cachedDcaKey = dcaKey;
+      _cachedDcaRes = res;
+      _cachedDcaErr = err;
     }
 
     return StudioScaffold(
