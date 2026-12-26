@@ -62,10 +62,10 @@ class DashboardItem {
 
 class _GridCell {
   String id;
-  int x; // 0..11
+  int x; // 0..columns-1
   int y; // 0..∞
-  int w; // 2..12
-  int h; // 2..20
+  int w; // 2..columns
+  int h; // 2..24
   bool hidden;
 
   _GridCell({
@@ -94,7 +94,7 @@ class _GridCell {
         'hidden': hidden,
       };
 
-  static _GridCell? fromJson(Map<String, dynamic> j) {
+  static _GridCell? fromJson(Map<String, dynamic> j, {int maxColumns = 48}) {
     final id = j['id'];
     final x = j['x'];
     final y = j['y'];
@@ -103,18 +103,22 @@ class _GridCell {
     if (id is! String || x is! int || y is! int || w is! int || h is! int) {
       return null;
     }
+    final clampedW = w.clamp(2, maxColumns).toInt();
+    final clampedX = x.clamp(0, math.max(0, maxColumns - clampedW)).toInt();
     return _GridCell(
       id: id,
-      x: x.clamp(0, 11),
+      x: clampedX,
       y: math.max(0, y),
-      w: w.clamp(2, 12),
+      w: clampedW,
       h: h.clamp(2, 24),
       hidden: (j['hidden'] as bool?) ?? false,
     );
   }
 }
 
-/// True 2D 12-column `(x, y, w, h)` drag-and-resize dashboard grid.
+/// True 2D configurable-column `(x, y, w, h)` drag-and-resize dashboard grid.
+/// [DashboardItem.defaultSpan] values use a 12-column design basis and scale
+/// proportionally to the active column count.
 /// Zero external dependencies; persists layout per [storageKey].
 class CustomizableDashboardGrid extends StatefulWidget {
   final String storageKey;
@@ -139,6 +143,7 @@ class CustomizableDashboardGrid extends StatefulWidget {
 
 class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
   static const _storagePrefix = 'fc_dash_grid_v2_';
+  static const int _designColumns = 12;
 
   bool _editMode = false;
   List<_GridCell> _cells = [];
@@ -177,13 +182,23 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
       return;
     }
     setState(() {
+      final oldCols = _columns;
       _columns = ds.gridColumns;
       _rowHeight = ds.gridRowHeight;
-      for (final c in _cells) {
-        c.w = c.w.clamp(2, _columns);
-        c.x = c.x.clamp(0, _columns - c.w);
+      if (oldCols != _columns) {
+        _rescaleCellsForColumns(oldCols, _columns);
       }
     });
+  }
+
+  void _rescaleCellsForColumns(int oldCols, int newCols) {
+    if (oldCols <= 0 || newCols <= 0) return;
+    final scale = newCols / oldCols;
+    for (final c in _cells) {
+      c.w = (c.w * scale).round().clamp(2, newCols);
+      c.x = (c.x * scale).round().clamp(0, math.max(0, newCols - c.w));
+    }
+    _packVisibleCells();
   }
 
   @override
@@ -204,27 +219,57 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
   }
 
   int _scaledSpan(DashboardItem item) {
-    final scale = _columns / widget.columns;
+    final scale = _columns / _designColumns;
     return (item.resolvedDefaultSpan * scale).round().clamp(2, _columns);
+  }
+
+  /// Finds the highest, leftmost `(x, y)` slot that fits `w × h` without
+  /// overlapping any cell in [placed].
+  (int, int) _findFirstFitSlot(List<_GridCell> placed, int w, int h) {
+    final clampedW = w.clamp(2, _columns);
+    final candidateYs = <int>{0};
+    for (final p in placed) {
+      candidateYs.add(p.y + p.h);
+    }
+    final sortedYs = candidateYs.toList()..sort();
+
+    for (final y in sortedYs) {
+      for (int x = 0; x <= _columns - clampedW; x++) {
+        final overlaps = placed.any(
+          (p) =>
+              x < p.x + p.w &&
+              x + clampedW > p.x &&
+              y < p.y + p.h &&
+              y + h > p.y,
+        );
+        if (!overlaps) return (x, y);
+      }
+    }
+    return (0, sortedYs.isEmpty ? 0 : sortedYs.last);
+  }
+
+  /// First-fit bin-packing for visible cells while preserving `(y, x)` order.
+  void _packVisibleCells() {
+    final visible = _cells.where((c) => !c.hidden).toList()
+      ..sort((a, b) => a.y != b.y ? a.y.compareTo(b.y) : a.x.compareTo(b.x));
+    final placed = <_GridCell>[];
+    for (final cell in visible) {
+      cell.w = cell.w.clamp(2, _columns);
+      cell.h = cell.h.clamp(2, 24);
+      final (x, y) = _findFirstFitSlot(placed, cell.w, cell.h);
+      cell.x = x;
+      cell.y = y;
+      placed.add(cell);
+    }
   }
 
   List<_GridCell> _autoPackDefaults() {
     final result = <_GridCell>[];
-    int curX = 0;
-    int curY = 0;
-    int rowMaxH = 0;
-
     for (final item in widget.items) {
       final w = _scaledSpan(item);
       final h = item.defaultRows.clamp(2, 24);
-      if (curX + w > _columns) {
-        curX = 0;
-        curY += rowMaxH;
-        rowMaxH = 0;
-      }
-      result.add(_GridCell(id: item.id, x: curX, y: curY, w: w, h: h));
-      curX += w;
-      rowMaxH = math.max(rowMaxH, h);
+      final (x, y) = _findFirstFitSlot(result, w, h);
+      result.add(_GridCell(id: item.id, x: x, y: y, w: w, h: h));
     }
     return result;
   }
@@ -253,13 +298,19 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('$_storagePrefix${widget.storageKey}');
-      if (raw == null) return;
+      if (raw == null) {
+        if (mounted) {
+          WidgetsBinding.instance
+              .addPostFrameCallback((_) => _fitTablesToContent());
+        }
+        return;
+      }
       final decoded = jsonDecode(raw);
       if (decoded is! List) return;
       final parsed = <_GridCell>[];
       for (final entry in decoded) {
         if (entry is Map<String, dynamic>) {
-          final cell = _GridCell.fromJson(entry);
+          final cell = _GridCell.fromJson(entry, maxColumns: _columns);
           if (cell != null) parsed.add(cell);
         }
       }
@@ -267,6 +318,10 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
       setState(() {
         _cells = parsed;
         _reconcileWithItems();
+        for (final c in _cells) {
+          c.w = c.w.clamp(2, _columns);
+          c.x = c.x.clamp(0, math.max(0, _columns - c.w));
+        }
       });
     } catch (_) {
       // Ignore storage errors in headless/test environments.
@@ -356,10 +411,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
     }
     if (changedIds.isNotEmpty) {
       setState(() {
-        for (final id in changedIds) {
-          _resolveCollisions(id);
-        }
-        _compactUp();
+        _packVisibleCells();
       });
       _saveLayout();
     }
@@ -483,11 +535,15 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
         Row(
           children: [
             if (_editMode)
-              const Text(
-                'Drag header to move · Drag bottom-right corner to resize',
-                style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-              ),
-            const Spacer(),
+              const Expanded(
+                child: Text(
+                  'Drag header to move · Drag bottom-right corner to resize',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                ),
+              )
+            else
+              const Spacer(),
             if (_editMode && hidden.isNotEmpty) ...[
               PopupMenuButton<String>(
                 tooltip: 'Restore hidden cards',
@@ -536,11 +592,9 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
                 onChanged: (v) {
                   if (v == null || v == _columns) return;
                   setState(() {
+                    final oldCols = _columns;
                     _columns = v;
-                    for (final c in _cells) {
-                      c.w = c.w.clamp(2, _columns);
-                      c.x = c.x.clamp(0, _columns - c.w);
-                    }
+                    _rescaleCellsForColumns(oldCols, _columns);
                   });
                 },
               ),
