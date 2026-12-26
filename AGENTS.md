@@ -46,6 +46,7 @@ Rules for any AI agent working in `financial-calculator`.
   - **Simpler/exact math first:** Prefer closed-form analytical equations or exact scaling identities when valid (e.g., lognormal wealth for `parameterized` sweeps with no cashflows) instead of re-running Monte Carlo loops.
   - **No envelope overhead in hot loops:** For grids/sweeps, call core engine functions directly with unused heavy flags disabled (e.g., `computeSwrTargets: false`) instead of wrapping every cell in `ToolIoEnvelope` hashing and small LRU caches.
   - **Auto-tested registration:** Register every new studio in `buildStudioTools()` (`navigation/studio_registry.dart`) so `test/studio_menu_and_export_smoke_test.dart` automatically checks its 5-slot menu, JSON I/O token round-trip, and `ExportPayload`.
+  - **Debug & perf instrumentation:** Wrap heavy engine/grid/data calls in `PerfTimer.measure(...)` / `PerfTimer.measureAsync(...)` (no-ops in release) and log notable events or errors via `DiagnosticsLog.instance.log(source, message, tag: ..., isError: ...)` so they surface in `DevInspectorScreen` (enabled in debug builds or `--dart-define=DEV_TOOLS=true`). Do not duplicate the tag name in `source`.
 
 ---
 
