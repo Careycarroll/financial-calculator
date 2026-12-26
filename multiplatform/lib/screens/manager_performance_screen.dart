@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/capm_engine.dart';
 import '../engine/factor_engine.dart';
+import '../services/factor_dataset_loader.dart';
 import '../engine/manager_matching_engine.dart';
 import '../engine/portfolio_backtest_engine.dart';
 import '../models/saved_portfolio.dart';
@@ -69,7 +70,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
 
   Future<void> _loadData() async {
     try {
-      final ds = await FactorDataset.loadFromAssets();
+      final ds = await loadFactorDatasetFromAssets();
       if (!mounted) return;
       setState(() => _dataset = ds);
     } catch (e) {

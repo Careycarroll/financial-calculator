@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/factor_engine.dart';
+import '../services/factor_dataset_loader.dart';
 import '../engine/optimization_engine.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
@@ -102,7 +103,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
 
   Future<void> _loadData() async {
     try {
-      final ds = await FactorDataset.loadFromAssets();
+      final ds = await loadFactorDatasetFromAssets();
       if (!mounted) return;
       setState(() => _dataset = ds);
     } catch (e) {

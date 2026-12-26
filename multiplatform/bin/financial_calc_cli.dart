@@ -1,0 +1,252 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:financial_calculator/cli/mcp_server.dart';
+import 'package:financial_calculator/cli/tool_runner.dart';
+import 'package:financial_calculator/models/tool_io_envelope.dart';
+import 'package:financial_calculator/models/tool_schema_registry.dart';
+
+Future<void> main(List<String> args) async {
+  if (args.isEmpty || args.first == '--help' || args.first == '-h') {
+    _printUsage();
+    return;
+  }
+
+  final cmd = args.first;
+  final flags = _parseFlags(args.sublist(1));
+  final runner = HeadlessToolRunner(
+    config: HeadlessDataConfig.fromEnv(
+      dbPath: flags.values['db'],
+      factorDataPath: flags.values['factor-data'],
+      dataDir: flags.values['data-dir'],
+    ),
+  );
+
+  try {
+    switch (cmd) {
+      case 'list':
+        final payload = {
+          'tools': [
+            for (final spec in kHeadlessToolSpecs)
+              {
+                'toolId': spec.toolId,
+                'mcpName': spec.mcpName,
+                'description': spec.description,
+                'exampleInputs': kToolExampleInputs[spec.toolId] ?? const {},
+              },
+          ],
+          'utilities': [
+            for (final spec in kMcpUtilityToolSpecs)
+              {
+                'toolId': spec.toolId,
+                'mcpName': spec.mcpName,
+                'description': spec.description,
+              },
+          ],
+        };
+        stdout.writeln(_encode(payload, pretty: flags.bools.contains('pretty')));
+        return;
+
+      case 'run':
+        if (flags.positionals.isEmpty) {
+          stderr.writeln('Error: missing <tool> argument for "run".');
+          exitCode = 2;
+          return;
+        }
+        final toolId = flags.positionals.first;
+        final token = flags.values['token'];
+        final inputPath = flags.values['input'];
+        ToolIoEnvelope? env;
+        Map<String, dynamic>? inp;
+        if (token != null) {
+          env = ToolIoEnvelope.decodeCompactToken(token);
+        } else if (inputPath != null) {
+          final raw = await _readTextOrStdin(inputPath);
+          final decoded = jsonDecode(raw);
+          if (decoded is! Map) {
+            throw const FormatException('Input JSON must be an object.');
+          }
+          final map = Map<String, dynamic>.from(decoded);
+          if (map.containsKey('schemaVersion') && map.containsKey('inputs')) {
+            env = ToolIoEnvelope.fromJson(map);
+          } else {
+            inp = map;
+          }
+        } else {
+          inp = Map<String, dynamic>.from(kToolExampleInputs[toolId] ?? const {});
+        }
+        final result = await runner.run(
+          toolId,
+          inputs: inp,
+          envelope: env,
+          asOfDateOverride: flags.values['as-of'],
+          includeMemo: flags.bools.contains('memo'),
+        );
+        if (flags.bools.contains('memo') && !flags.bools.contains('json')) {
+          stdout.writeln(result.memoMarkdown);
+        } else {
+          stdout.writeln(
+            _encode(result.toJson(), pretty: flags.bools.contains('pretty')),
+          );
+        }
+        return;
+
+      case 'audit':
+        final token = flags.values['token'];
+        final inputPath = flags.values['input'];
+        Map<String, dynamic>? envJson;
+        if (token == null && inputPath != null) {
+          final decoded = jsonDecode(await _readTextOrStdin(inputPath));
+          if (decoded is! Map) {
+            throw const FormatException('Audit input must be a JSON object.');
+          }
+          envJson = Map<String, dynamic>.from(decoded);
+        }
+        final report = HeadlessToolRunner.auditPayload(
+          envelopeJson: envJson,
+          token: token,
+        );
+        stdout.writeln(_encode(report, pretty: flags.bools.contains('pretty')));
+        return;
+
+      case 'diff':
+        final beforePath = flags.values['before'];
+        final afterPath = flags.values['after'];
+        if (beforePath == null || afterPath == null) {
+          stderr.writeln('Error: "diff" requires --before and --after paths.');
+          exitCode = 2;
+          return;
+        }
+        final beforeRaw = jsonDecode(await File(beforePath).readAsString());
+        final afterRaw = jsonDecode(await File(afterPath).readAsString());
+        final diff = HeadlessToolRunner.diffPayloads(
+          beforeJson: Map<String, dynamic>.from(beforeRaw as Map),
+          afterJson: Map<String, dynamic>.from(afterRaw as Map),
+        );
+        stdout.writeln(_encode(diff, pretty: flags.bools.contains('pretty')));
+        return;
+
+      case 'decode':
+        final token = flags.values['token'];
+        if (token == null || token.trim().isEmpty) {
+          stderr.writeln('Error: "decode" requires --token <z1:/j1:...>.');
+          exitCode = 2;
+          return;
+        }
+        final env = ToolIoEnvelope.decodeCompactToken(token);
+        stdout.writeln(
+          _encode(env.toJson(), pretty: flags.bools.contains('pretty')),
+        );
+        return;
+
+      case 'encode':
+        final inputPath = flags.values['input'];
+        if (inputPath == null) {
+          stderr.writeln('Error: "encode" requires --input <file|->.');
+          exitCode = 2;
+          return;
+        }
+        final env = ToolIoEnvelope.parse(await _readTextOrStdin(inputPath));
+        stdout.writeln(env.encodeCompactToken());
+        return;
+
+      case 'mcp':
+        final server = McpStdioServer(runner: runner);
+        stderr.writeln(
+          'financial-calculator MCP stdio server ready (${server.allTools.length} tools).',
+        );
+        await server.serve(
+          input: stdin,
+          writeLine: (line) => stdout.writeln(line),
+        );
+        return;
+
+      default:
+        stderr.writeln('Unknown command "$cmd".');
+        _printUsage();
+        exitCode = 2;
+    }
+  } catch (e) {
+    stderr.writeln(
+      jsonEncode({
+        'error': e.runtimeType.toString(),
+        'message': e.toString(),
+      }),
+    );
+    exitCode = 1;
+  } finally {
+    await runner.close();
+  }
+}
+
+Future<String> _readTextOrStdin(String path) async {
+  if (path == '-') {
+    return stdin.transform(utf8.decoder).join();
+  }
+  return File(path).readAsString();
+}
+
+String _encode(Map<String, dynamic> data, {bool pretty = false}) =>
+    pretty ? const JsonEncoder.withIndent('  ').convert(data) : jsonEncode(data);
+
+void _printUsage() {
+  stdout.writeln('''
+financial-calculator headless CLI & MCP stdio server (#231)
+
+Usage:
+  dart run bin/financial_calc_cli.dart <command> [options]
+
+Commands:
+  list                                   List supported tools and example inputs
+  run <tool> [--input file|-] [--token]  Execute a deterministic engine adapter
+             [--as-of YYYY-MM] [--memo] [--json] [--pretty]
+  audit [--input file|-] [--token]       Run AssumptionAuditor on envelope/token
+  diff --before <file> --after <file>    Compare two envelopes via RunDiff
+  decode --token <z1:/j1:...>            Decode compact replay token to JSON
+  encode --input <file|->                Encode envelope JSON to compact token
+  mcp                                    Start JSON-RPC 2.0 MCP server on stdio
+
+Global Data Options (or set FC_MARKET_DB / FC_FACTOR_DATA / FC_DATA_DIR):
+  --db <path>           Optional SQLite market_data.db (read-only)
+  --factor-data <path>  Optional path to assets/data/factor_data.json
+  --data-dir <path>     Optional CSV/Stooq ticker folder
+  --pretty              Pretty-print JSON output
+''');
+}
+
+({
+  List<String> positionals,
+  Map<String, String> values,
+  Set<String> bools,
+}) _parseFlags(List<String> args) {
+  final positionals = <String>[];
+  final values = <String, String>{};
+  final bools = <String>{};
+  const valueFlags = {
+    'input',
+    'token',
+    'as-of',
+    'db',
+    'factor-data',
+    'data-dir',
+    'before',
+    'after',
+  };
+  for (var i = 0; i < args.length; i++) {
+    final arg = args[i];
+    if (arg.startsWith('--')) {
+      final raw = arg.substring(2);
+      final eq = raw.indexOf('=');
+      if (eq != -1) {
+        values[raw.substring(0, eq)] = raw.substring(eq + 1);
+      } else if (valueFlags.contains(raw) && i + 1 < args.length) {
+        values[raw] = args[++i];
+      } else {
+        bools.add(raw);
+      }
+    } else {
+      positionals.add(arg);
+    }
+  }
+  return (positionals: positionals, values: values, bools: bools);
+}

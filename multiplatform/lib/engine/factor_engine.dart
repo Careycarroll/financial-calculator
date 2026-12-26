@@ -1,6 +1,4 @@
-import 'dart:convert';
 import 'dart:math' as math;
-import 'package:flutter/services.dart' show rootBundle;
 import '../models/series_provenance.dart';
 
 class FactorDefinition {
@@ -442,15 +440,6 @@ class FactorDataset {
       preloadedFunds: funds,
       factorSeries: series,
     );
-  }
-
-  static FactorDataset? _cached;
-
-  static Future<FactorDataset> loadFromAssets() async {
-    if (_cached != null) return _cached!;
-    final raw = await rootBundle.loadString('assets/data/factor_data.json');
-    _cached = FactorDataset.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    return _cached!;
   }
 }
 

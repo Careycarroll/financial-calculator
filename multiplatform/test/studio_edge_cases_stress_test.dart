@@ -1,5 +1,4 @@
 import 'package:financial_calculator/engine/adapters/monte_carlo_json_adapter.dart';
-import 'package:financial_calculator/engine/factor_engine.dart';
 import 'package:financial_calculator/models/tool_io_envelope.dart';
 import 'package:financial_calculator/screens/asset_correlation_screen.dart';
 import 'package:financial_calculator/screens/dca_comparator_screen.dart';
@@ -8,6 +7,7 @@ import 'package:financial_calculator/screens/monte_carlo_screen.dart';
 import 'package:financial_calculator/screens/retirement_guided_screen.dart';
 import 'package:financial_calculator/screens/roth_traditional_screen.dart';
 import 'package:financial_calculator/screens/valuation_screen.dart';
+import 'package:financial_calculator/services/factor_dataset_loader.dart';
 import 'package:financial_calculator/services/workspace_context.dart';
 import 'package:financial_calculator/widgets/export_menu_button.dart';
 import 'package:financial_calculator/widgets/studio_templates.dart';
@@ -21,7 +21,7 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    await FactorDataset.loadFromAssets();
+    await loadFactorDatasetFromAssets();
   });
 
   group('Unmount safety', () {

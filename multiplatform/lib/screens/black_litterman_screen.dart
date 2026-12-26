@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/black_litterman_engine.dart';
 import '../engine/factor_engine.dart';
+import '../services/factor_dataset_loader.dart';
 import '../services/perf_timer.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
@@ -81,7 +82,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
     try {
       final ds = await PerfTimer.measureAsync(
         'BlackLitterman.FactorDataset.loadFromAssets',
-        FactorDataset.loadFromAssets,
+        loadFactorDatasetFromAssets,
       );
       if (!mounted) return;
       setState(() => _dataset = ds);

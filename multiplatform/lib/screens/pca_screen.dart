@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/factor_engine.dart';
+import '../services/factor_dataset_loader.dart';
 import '../engine/pca_engine.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
@@ -58,7 +59,7 @@ class _PcaScreenState extends State<PcaScreen> {
 
   Future<void> _loadData() async {
     try {
-      final ds = await FactorDataset.loadFromAssets();
+      final ds = await loadFactorDatasetFromAssets();
       if (!mounted) return;
       setState(() => _dataset = ds);
     } catch (e) {

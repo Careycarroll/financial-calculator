@@ -1,0 +1,361 @@
+/// Pure-Dart registry of canonical example `inputs` payloads and MCP/CLI
+/// JSON Schema descriptors shared between `ToolJsonIoDialog`, the headless CLI,
+/// and the stdio MCP server (#231).
+const Map<String, Map<String, dynamic>> kToolExampleInputs = {
+  'monte_carlo': {
+    'initialBalance': 100000,
+    'horizonYears': 30,
+    'numSimulations': 5000,
+    'model': 'parameterized',
+    'expectedAnnualReturn': 0.09,
+    'annualVolatility': 0.15,
+    'fixedInflationRate': 0.025,
+    'useGlidePath': false,
+    'useHistoricalInflation': false,
+  },
+  'dca': {
+    'totalCapital': 100000,
+    'dcaMonths': 12,
+    'annualRf': 0.03,
+    'cashEarnsRf': true,
+  },
+  'portfolio_backtest': {
+    'initialBalance': 10000,
+    'rebalance': 'annual',
+    'reinvestDividends': true,
+    'expenseRatioAnnual': 0.0,
+    'rebalanceCostBps': 0.0,
+    'includeYtd': true,
+  },
+  'black_litterman': {
+    'riskAversion': 2.5,
+    'tau': 0.05,
+    'minWeight': 0.0,
+    'maxWeight': 1.0,
+  },
+  'portfolio_optimizer': {
+    'goal': 'maxSharpe',
+    'covEstimator': 'ledoitWolf',
+    'riskAversion': 3.0,
+    'targetValue': 0.10,
+  },
+  'capm': {
+    'benchmarkTicker': 'MKT',
+    'annualRf': 0.03,
+  },
+  'factor_regression': {
+    'model': 'ff5',
+    'rollingMonths': 36,
+    'factorKeys': ['mkt_rf', 'smb', 'hml', 'rmw', 'cma'],
+  },
+  'pca': {
+    'tickers': ['VTI', 'VXUS', 'BND', 'GLD'],
+  },
+  'tactical_allocation': {
+    'tickers': ['SPY', 'EFA', 'IEF', 'SHY'],
+  },
+  'asset_analytics': {
+    'tickers': ['VTI', 'BND'],
+  },
+  'asset_correlation': {
+    'tickers': ['VTI', 'VXUS', 'BND', 'GLD'],
+  },
+  'fund_screener': {
+    'tickers': ['VTI', 'VOO', 'QQQ', 'BND'],
+  },
+  'manager_performance': {
+    'tickers': ['VTI', 'SPY'],
+  },
+  'efficient_frontier': {
+    'tickers': ['VTI', 'VXUS', 'BND', 'VNQ'],
+  },
+  'hypothesis_journal': {
+    'hypotheses': [
+      {
+        'id': 'hyp_example_ai_capex',
+        'asOfDate': '2026-01-15',
+        'category': 'industry',
+        'eventSummary': 'Hyperscaler AI capex guidance raised YoY',
+        'reasoning': 'Backlog expansion supports semiconductor outperformance.',
+        'invalidationNote': 'Capex guidance cut > 10% YoY.',
+        'dataPoints': [
+          {'label': 'Cloud Capex YoY', 'value': '+32', 'unit': '%'},
+        ],
+        'affectedTickers': ['SMH', 'NVDA'],
+        'direction': 'relativeOutperform',
+        'benchmarkTicker': 'SPY',
+        'horizonDays': 63,
+        'confidence': 4,
+        'decision': 'swap',
+        'createdAt': '2026-01-15T14:00:00Z',
+      },
+    ],
+    'reviews': [],
+  },
+};
+
+/// Metadata and JSON Schema descriptor for one headless calculation or utility tool.
+class HeadlessToolSpec {
+  final String toolId;
+  final String mcpName;
+  final String description;
+  final bool requiresSeriesData;
+  final Map<String, dynamic> inputSchema;
+
+  const HeadlessToolSpec({
+    required this.toolId,
+    required this.mcpName,
+    required this.description,
+    required this.requiresSeriesData,
+    required this.inputSchema,
+  });
+
+  Map<String, dynamic> toMcpToolJson() => {
+        'name': mcpName,
+        'description': description,
+        'inputSchema': inputSchema,
+      };
+}
+
+const Map<String, dynamic> _inlineSeriesSchema = {
+  'type': 'object',
+  'description':
+      'Optional map of TICKER -> [{date: "YYYY-MM", ret: 0.01}, ...] monthly return rows.',
+  'additionalProperties': {
+    'type': 'array',
+    'items': {
+      'type': 'object',
+      'required': ['date', 'ret'],
+      'properties': {
+        'date': {'type': 'string'},
+        'ret': {'type': 'number'},
+      },
+    },
+  },
+};
+
+/// Canonical tool definitions exposed by the headless CLI and stdio MCP server.
+const List<HeadlessToolSpec> kHeadlessToolSpecs = [
+  HeadlessToolSpec(
+    toolId: 'monte_carlo',
+    mcpName: 'calc_monte_carlo',
+    description:
+        'Run deterministic Monte Carlo wealth simulation (parameterized or block bootstrap) with AssumptionAuditor flags and provenance.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'required': ['initialBalance'],
+      'properties': {
+        'initialBalance': {'type': 'number', 'minimum': 0.01},
+        'horizonYears': {'type': 'integer', 'default': 30},
+        'numSimulations': {'type': 'integer', 'default': 500},
+        'model': {
+          'type': 'string',
+          'enum': ['parameterized', 'blockBootstrap'],
+          'default': 'parameterized',
+        },
+        'expectedAnnualReturn': {'type': 'number', 'default': 0.09},
+        'annualVolatility': {'type': 'number', 'default': 0.15},
+        'fixedInflationRate': {'type': 'number', 'default': 0.025},
+        'useGlidePath': {'type': 'boolean', 'default': false},
+        'useHistoricalInflation': {'type': 'boolean', 'default': false},
+        'historicalAnnualReturns': {
+          'type': 'array',
+          'items': {'type': 'number'},
+        },
+        'seed': {'type': 'integer', 'default': 42},
+        'computeSwrTargets': {'type': 'boolean', 'default': true},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'dca',
+    mcpName: 'calc_dca',
+    description:
+        'Compare dollar-cost averaging vs. lump-sum investing over historical monthly returns with optional point-in-time asOfDate cutoff.',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'tickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'weightsPct': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'totalCapital': {'type': 'number', 'default': 100000},
+        'dcaMonths': {'type': 'integer', 'default': 12},
+        'annualRf': {'type': 'number', 'default': 0.03},
+        'cashEarnsRf': {'type': 'boolean', 'default': true},
+        'maxMonths': {'type': 'integer'},
+        'asOfDate': {'type': 'string', 'description': 'YYYY-MM or YYYY-MM-DD'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'portfolio_backtest',
+    mcpName: 'calc_portfolio_backtest',
+    description:
+        'Backtest a rebalanced portfolio vs. benchmark with fee/spread drag, provenance, and strict point-in-time asOfDate cutoff.',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'tickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'benchmarkTicker': {'type': 'string', 'default': 'MKT'},
+        'weightsPct': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'initialBalance': {'type': 'number', 'default': 10000},
+        'monthlyContribution': {'type': 'number', 'default': 0},
+        'rebalance': {
+          'type': 'string',
+          'enum': ['none', 'monthly', 'quarterly', 'semiAnnual', 'annual', 'bands5'],
+          'default': 'annual',
+        },
+        'reinvestDividends': {'type': 'boolean', 'default': true},
+        'expenseRatioAnnual': {'type': 'number', 'default': 0.0},
+        'rebalanceCostBps': {'type': 'number', 'default': 0.0},
+        'annualRf': {'type': 'number', 'default': 0.03},
+        'startYm': {'type': 'string'},
+        'endYm': {'type': 'string'},
+        'maxMonths': {'type': 'integer'},
+        'asOfDate': {'type': 'string', 'description': 'YYYY-MM or YYYY-MM-DD'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'black_litterman',
+    mcpName: 'calc_black_litterman',
+    description:
+        'Run Black-Litterman posterior return and weight optimization across resolved monthly fund series.',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'tickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'priorWeights': {
+          'type': 'array',
+          'items': {'type': 'number'},
+        },
+        'riskAversion': {'type': 'number', 'default': 2.5},
+        'tau': {'type': 'number', 'default': 0.05},
+        'minWeight': {'type': 'number', 'default': 0.0},
+        'maxWeight': {'type': 'number', 'default': 1.0},
+        'annualRf': {'type': 'number', 'default': 0.03},
+        'maxMonths': {'type': 'integer'},
+        'asOfDate': {'type': 'string'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'portfolio_optimizer',
+    mcpName: 'calc_portfolio_optimizer',
+    description:
+        'Run multi-objective portfolio optimization (Ledoit-Wolf or sample covariance) across at least 2 tickers.',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'tickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'benchmarkTicker': {'type': 'string'},
+        'goal': {'type': 'string', 'default': 'maxSharpe'},
+        'covEstimator': {'type': 'string', 'default': 'ledoitWolf'},
+        'rf': {'type': 'number', 'default': 0.03},
+        'riskAversion': {'type': 'number', 'default': 3.0},
+        'targetValue': {'type': 'number', 'default': 0.10},
+        'transactionCostBps': {'type': 'number', 'default': 10.0},
+        'maxMonths': {'type': 'integer'},
+        'asOfDate': {'type': 'string'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'capm',
+    mcpName: 'calc_capm',
+    description:
+        'Run single-factor CAPM regression (beta, alpha, R2, tracking error) for a focus ticker against a benchmark.',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'ticker': {'type': 'string'},
+        'benchmarkTicker': {'type': 'string', 'default': 'MKT'},
+        'annualRf': {'type': 'number', 'default': 0.03},
+        'maxMonths': {'type': 'integer'},
+        'asOfDate': {'type': 'string'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'factor_regression',
+    mcpName: 'calc_factor_regression',
+    description:
+        'Run multivariate Fama-French OLS regression on a ticker against bundled factor observations.',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'ticker': {'type': 'string'},
+        'factorKeys': {
+          'type': 'array',
+          'items': {'type': 'string'},
+          'default': ['mkt_rf', 'smb', 'hml', 'rmw', 'cma'],
+        },
+        'maxMonths': {'type': 'integer'},
+        'asOfDate': {'type': 'string'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
+];
+
+/// Utility MCP tool specs (non-engine verification helpers).
+const List<HeadlessToolSpec> kMcpUtilityToolSpecs = [
+  HeadlessToolSpec(
+    toolId: 'audit_envelope',
+    mcpName: 'audit_envelope',
+    description:
+        'Audit a ToolIoEnvelope JSON object or compact z1:/j1: token with AssumptionAuditor.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'envelope': {'type': 'object'},
+        'token': {'type': 'string'},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'diff_runs',
+    mcpName: 'diff_runs',
+    description:
+        'Compare two ToolIoEnvelope runs of the same tool using RunDiff.compare.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'required': ['before', 'after'],
+      'properties': {
+        'before': {'type': 'object'},
+        'after': {'type': 'object'},
+      },
+    },
+  ),
+];

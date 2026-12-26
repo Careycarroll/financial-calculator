@@ -4,89 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../models/assumption_auditor.dart';
 import '../models/run_memo_exporter.dart';
 import '../models/tool_io_envelope.dart';
+import '../models/tool_schema_registry.dart';
 import '../services/run_journal_service.dart';
 import '../theme/app_theme.dart';
 
-/// Canonical example `inputs` payloads per tool ID so humans and AI agents
-/// can see the expected field names and units right inside the dialog.
-const Map<String, Map<String, dynamic>> kToolExampleInputs = {
-  'monte_carlo': {
-    'initialBalance': 100000,
-    'horizonYears': 30,
-    'numSimulations': 5000,
-    'model': 'parameterized',
-    'expectedAnnualReturn': 0.09,
-    'annualVolatility': 0.15,
-    'fixedInflationRate': 0.025,
-    'useGlidePath': false,
-    'useHistoricalInflation': false,
-  },
-  'dca': {
-    'totalCapital': 100000,
-    'dcaMonths': 12,
-    'annualRf': 0.03,
-    'cashEarnsRf': true,
-  },
-  'portfolio_backtest': {
-    'initialBalance': 10000,
-    'rebalance': 'annual',
-    'reinvestDividends': true,
-    'expenseRatioAnnual': 0.0,
-    'rebalanceCostBps': 0.0,
-    'includeYtd': true,
-  },
-  'black_litterman': {
-    'riskAversion': 2.5,
-    'tau': 0.05,
-    'minWeight': 0.0,
-    'maxWeight': 1.0,
-  },
-  'portfolio_optimizer': {
-    'goal': 'maxSharpe',
-    'covEstimator': 'ledoitWolf',
-    'riskAversion': 3.0,
-    'targetValue': 0.10,
-  },
-  'capm': {
-    'benchmarkTicker': 'MKT',
-    'annualRf': 0.03,
-  },
-  'factor_regression': {
-    'model': 'ff5',
-    'rollingMonths': 36,
-    'factorKeys': ['mkt_rf', 'smb', 'hml', 'rmw', 'cma'],
-  },
-  'pca': {'tickers': ['VTI', 'VXUS', 'BND', 'GLD']},
-  'tactical_allocation': {'tickers': ['SPY', 'EFA', 'IEF', 'SHY']},
-  'asset_analytics': {'tickers': ['VTI', 'BND']},
-  'asset_correlation': {'tickers': ['VTI', 'VXUS', 'BND', 'GLD']},
-  'fund_screener': {'tickers': ['VTI', 'VOO', 'QQQ', 'BND']},
-  'manager_performance': {'tickers': ['VTI', 'SPY']},
-  'efficient_frontier': {'tickers': ['VTI', 'VXUS', 'BND', 'VNQ']},
-  'hypothesis_journal': {
-    'hypotheses': [
-      {
-        'id': 'hyp_example_ai_capex',
-        'asOfDate': '2026-01-15',
-        'category': 'industry',
-        'eventSummary': 'Hyperscaler AI capex guidance raised YoY',
-        'reasoning': 'Backlog expansion supports semiconductor outperformance.',
-        'invalidationNote': 'Capex guidance cut > 10% YoY.',
-        'dataPoints': [
-          {'label': 'Cloud Capex YoY', 'value': '+32', 'unit': '%'},
-        ],
-        'affectedTickers': ['SMH', 'NVDA'],
-        'direction': 'relativeOutperform',
-        'benchmarkTicker': 'SPY',
-        'horizonDays': 63,
-        'confidence': 4,
-        'decision': 'swap',
-        'createdAt': '2026-01-15T14:00:00Z',
-      },
-    ],
-    'reviews': [],
-  },
-};
+export '../models/tool_schema_registry.dart' show kToolExampleInputs;
 
 /// Compact reusable button for studio `headerActions` that opens the
 /// [ToolIoEnvelope] import/export dialog.

@@ -1,8 +1,16 @@
-import 'diagnostics_log.dart';
+/// Signature for reporting non-finite engine output paths to a logger.
+typedef NumericWatchdogReporter = void Function(
+  String tool,
+  String? runId,
+  List<String> badPaths,
+);
 
 /// Scans structured engine outputs for `NaN`, `Infinity`, or `-Infinity` values
-/// and logs any offenders to [DiagnosticsLog] with [DiagnosticTag.error].
+/// and invokes [onViolation] (if registered by the host app) for any offenders.
 abstract final class NumericWatchdog {
+  /// Optional host callback (wired to `DiagnosticsLog` in Flutter `main.dart`).
+  static NumericWatchdogReporter? onViolation;
+
   /// Returns a list of field paths containing non-finite numbers.
   static List<String> scanOutputs({
     required String tool,
@@ -35,13 +43,7 @@ abstract final class NumericWatchdog {
     }
 
     if (badPaths.isNotEmpty) {
-      DiagnosticsLog.instance.log(
-        'WATCHDOG',
-        '$tool (runId=${runId ?? 'none'}) emitted non-finite output(s): '
-        '${badPaths.join(', ')}',
-        tag: DiagnosticTag.error,
-        isError: true,
-      );
+      onViolation?.call(tool, runId, badPaths);
     }
     return badPaths;
   }

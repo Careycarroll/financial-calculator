@@ -1,0 +1,724 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../engine/adapters/black_litterman_json_adapter.dart';
+import '../engine/adapters/capm_json_adapter.dart';
+import '../engine/adapters/dca_json_adapter.dart';
+import '../engine/adapters/factor_json_adapter.dart';
+import '../engine/adapters/monte_carlo_json_adapter.dart';
+import '../engine/adapters/portfolio_backtest_json_adapter.dart';
+import '../engine/adapters/portfolio_optimizer_json_adapter.dart';
+import '../engine/capm_engine.dart';
+import '../engine/csv_ticker_parser.dart';
+import '../engine/factor_engine.dart';
+import '../models/assumption_auditor.dart';
+import '../models/market_data_snapshot.dart';
+import '../models/run_diff.dart';
+import '../models/run_memo_exporter.dart';
+import '../models/series_provenance.dart';
+import '../models/tool_io_envelope.dart';
+import '../models/tool_schema_registry.dart';
+
+/// Configuration for pluggable headless market-data sources (#231).
+class HeadlessDataConfig {
+  final String? dbPath;
+  final String? factorDataPath;
+  final String? dataDir;
+
+  const HeadlessDataConfig({
+    this.dbPath,
+    this.factorDataPath,
+    this.dataDir,
+  });
+
+  factory HeadlessDataConfig.fromEnv({
+    String? dbPath,
+    String? factorDataPath,
+    String? dataDir,
+  }) {
+    final env = Platform.environment;
+    return HeadlessDataConfig(
+      dbPath: _nonEmpty(dbPath) ?? _nonEmpty(env['FC_MARKET_DB']),
+      factorDataPath:
+          _nonEmpty(factorDataPath) ?? _nonEmpty(env['FC_FACTOR_DATA']),
+      dataDir: _nonEmpty(dataDir) ?? _nonEmpty(env['FC_DATA_DIR']),
+    );
+  }
+
+  static String? _nonEmpty(String? v) {
+    if (v == null) return null;
+    final t = v.trim();
+    return t.isEmpty ? null : t;
+  }
+}
+
+/// Structured result produced by [HeadlessToolRunner.run].
+class HeadlessRunResult {
+  final ToolIoEnvelope envelope;
+  final AuditReport audit;
+  final String? memoMarkdown;
+  final List<String> loaderNotes;
+
+  const HeadlessRunResult({
+    required this.envelope,
+    required this.audit,
+    this.memoMarkdown,
+    this.loaderNotes = const [],
+  });
+
+  Map<String, dynamic> toJson() => {
+        'envelope': envelope.toJson(),
+        'audit': audit.toJson(),
+        if (loaderNotes.isNotEmpty) 'loaderNotes': loaderNotes,
+        if (memoMarkdown != null) 'memoMarkdown': memoMarkdown,
+      };
+}
+
+/// Pure-Dart calculation dispatcher shared by the headless CLI and stdio MCP
+/// server (#231). Has zero Flutter or `path_provider` dependencies.
+class HeadlessToolRunner {
+  final HeadlessDataConfig config;
+  FactorDataset? _dataset;
+  Database? _db;
+  bool _dbInitAttempted = false;
+  String? _dbUnavailableReason;
+
+  HeadlessToolRunner({this.config = const HeadlessDataConfig()});
+
+  Future<void> close() async {
+    try {
+      await _db?.close();
+    } catch (_) {}
+    _db = null;
+  }
+
+  /// Resolves and parses the bundled `factor_data.json` dataset.
+  Future<FactorDataset> loadDataset() async {
+    if (_dataset != null) return _dataset!;
+    final candidates = <String>[
+      if (config.factorDataPath != null) config.factorDataPath!,
+      p.join(Directory.current.path, 'assets', 'data', 'factor_data.json'),
+      p.join(
+        Directory.current.path,
+        'multiplatform',
+        'assets',
+        'data',
+        'factor_data.json',
+      ),
+    ];
+    try {
+      final scriptDir = File.fromUri(Platform.script).parent.path;
+      candidates.add(
+        p.normalize(p.join(scriptDir, '..', 'assets', 'data', 'factor_data.json')),
+      );
+    } catch (_) {}
+
+    for (final path in candidates) {
+      final file = File(path);
+      if (file.existsSync()) {
+        final raw = await file.readAsString();
+        _dataset = FactorDataset.fromJson(
+          jsonDecode(raw) as Map<String, dynamic>,
+        );
+        return _dataset!;
+      }
+    }
+    throw StateError(
+      'Could not locate assets/data/factor_data.json. Pass --factor-data <path> or set FC_FACTOR_DATA.',
+    );
+  }
+
+  Future<Database?> _openDbIfConfigured(List<String> notes) async {
+    if (_dbInitAttempted) {
+      if (_dbUnavailableReason != null) notes.add(_dbUnavailableReason!);
+      return _db;
+    }
+    _dbInitAttempted = true;
+    final path = config.dbPath;
+    if (path == null) return null;
+    if (!File(path).existsSync()) {
+      _dbUnavailableReason = 'Market DB not found at "$path"; falling back.';
+      notes.add(_dbUnavailableReason!);
+      return null;
+    }
+    try {
+      sqfliteFfiInit();
+      _db = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(readOnly: true),
+      );
+      return _db;
+    } catch (e) {
+      _dbUnavailableReason =
+          'SQLite unavailable for "$path" ($e); falling back to bundled/CSV data.';
+      notes.add(_dbUnavailableReason!);
+      return null;
+    }
+  }
+
+  Future<FactorFund?> _loadFundFromDb(
+    String symbol, {
+    String? asOfDate,
+    required List<String> notes,
+  }) async {
+    final db = await _openDbIfConfigured(notes);
+    if (db == null) return null;
+    final sym = symbol.trim().toUpperCase();
+    final cutoff = normalizeAsOfDailyCutoff(asOfDate);
+
+    bool hasFallbackCol = false;
+    try {
+      final cols = await db.rawQuery('PRAGMA table_info(daily_prices)');
+      hasFallbackCol = cols.any((r) => r['name']?.toString() == 'adj_fallback');
+    } catch (_) {}
+    final selectFallback =
+        hasFallbackCol ? 'adj_fallback' : '0 AS adj_fallback';
+
+    final rows = await db.rawQuery(
+      cutoff == null
+          ? 'SELECT date, adj_close AS v, source, updated_at, $selectFallback FROM daily_prices WHERE symbol = ? AND adj_close IS NOT NULL ORDER BY date'
+          : 'SELECT date, adj_close AS v, source, updated_at, $selectFallback FROM daily_prices WHERE symbol = ? AND adj_close IS NOT NULL AND date <= ? ORDER BY date',
+      cutoff == null ? [sym] : [sym, cutoff],
+    );
+    if (rows.length < 2) return null;
+
+    final monthClose = <String, double>{};
+    final sources = <String>{};
+    String? maxUpdated;
+    var fallbackCount = 0;
+    for (final r in rows) {
+      final d = r['date'] as String;
+      final v = (r['v'] as num).toDouble();
+      if (d.length >= 7 && v > 0) {
+        monthClose[d.substring(0, 7)] = v;
+      }
+      final s = r['source'] as String?;
+      if (s != null && s.trim().isNotEmpty) sources.add(s.trim());
+      final u = r['updated_at'] as String?;
+      if (u != null && (maxUpdated == null || u.compareTo(maxUpdated) > 0)) {
+        maxUpdated = u;
+      }
+      if (((r['adj_fallback'] as num?)?.toInt() ?? 0) != 0) fallbackCount++;
+    }
+    final months = monthClose.keys.toList()..sort();
+    if (months.length < 2) return null;
+
+    final returns = <MonthlyReturnPoint>[];
+    for (var i = 1; i < months.length; i++) {
+      final prev = monthClose[months[i - 1]]!;
+      final cur = monthClose[months[i]]!;
+      if (prev > 0) {
+        returns.add(MonthlyReturnPoint(date: months[i], ret: (cur / prev) - 1.0));
+      }
+    }
+    if (returns.isEmpty) return null;
+
+    final src = sources.isEmpty
+        ? 'unknown'
+        : (sources.length == 1
+            ? sources.first
+            : (sources.toList()..sort()).join('+'));
+    return FactorFund(
+      ticker: sym,
+      name: '$sym (Market DB)',
+      returns: returns,
+      provenance: SeriesProvenance(
+        source: src,
+        adjustmentType: PriceAdjustmentType.totalReturnAdj,
+        asOfDate: normalizeAsOfYm(asOfDate),
+        firstDate: returns.first.date,
+        lastDate: returns.last.date,
+        fetchedAt: maxUpdated,
+        observationCount: returns.length,
+        hasAdjustmentFallback: fallbackCount > 0,
+        vintageStatus: DataVintageStatus.latestRevised,
+      ),
+    );
+  }
+
+  Future<FactorFund?> _loadFundFromCsvDir(String symbol) async {
+    final dirPath = config.dataDir;
+    if (dirPath == null) return null;
+    final dir = Directory(dirPath);
+    if (!dir.existsSync()) return null;
+    final sym = symbol.trim().toUpperCase();
+    final lower = sym.toLowerCase();
+    final candidates = [
+      '$sym.csv',
+      '$lower.csv',
+      '$lower.us.txt',
+      '$sym.txt',
+      '$lower.txt',
+    ];
+    for (final name in candidates) {
+      final file = File(p.join(dirPath, name));
+      if (file.existsSync()) {
+        final text = await file.readAsString();
+        return parseCsvToFactorFund(
+          text,
+          filename: file.path,
+          tickerOverride: sym,
+          nameOverride: '$sym (Local Data)',
+          source: 'local_folder',
+        );
+      }
+    }
+    return null;
+  }
+
+  Map<String, FactorFund> _parseInlineSeries(Object? raw) {
+    if (raw is! Map) return const {};
+    final out = <String, FactorFund>{};
+    for (final entry in raw.entries) {
+      final sym = entry.key.toString().trim().toUpperCase();
+      final list = entry.value;
+      if (sym.isEmpty || list is! List) continue;
+      final returns = <MonthlyReturnPoint>[];
+      for (final item in list) {
+        if (item is Map && item['date'] != null && item['ret'] is num) {
+          returns.add(
+            MonthlyReturnPoint(
+              date: item['date'].toString(),
+              ret: (item['ret'] as num).toDouble(),
+            ),
+          );
+        }
+      }
+      if (returns.isEmpty) continue;
+      returns.sort((a, b) => a.date.compareTo(b.date));
+      out[sym] = FactorFund(
+        ticker: sym,
+        name: '$sym (Inline JSON)',
+        returns: returns,
+        provenance: SeriesProvenance(
+          source: 'inline_json',
+          adjustmentType: PriceAdjustmentType.unknown,
+          firstDate: returns.first.date,
+          lastDate: returns.last.date,
+          observationCount: returns.length,
+          vintageStatus: DataVintageStatus.unknown,
+        ),
+      );
+    }
+    return out;
+  }
+
+  FactorFund _mktProxy(List<FactorObservation> series) {
+    return FactorFund(
+      ticker: 'MKT',
+      name: 'Broad Market (FF Mkt-RF + RF)',
+      returns: [
+        for (final pt in series)
+          MonthlyReturnPoint(date: pt.date, ret: pt.mktRf + pt.rf),
+      ],
+      provenance: SeriesProvenance(
+        source: 'bundled_json',
+        adjustmentType: PriceAdjustmentType.macroLevel,
+        firstDate: series.isNotEmpty ? series.first.date : null,
+        lastDate: series.isNotEmpty ? series.last.date : null,
+        observationCount: series.length,
+        vintageStatus: DataVintageStatus.frozenSnapshot,
+        note: 'Derived from Fama-French MKT-RF + RF',
+      ),
+    );
+  }
+
+  Future<FactorFund?> _resolveOne(
+    String rawSymbol, {
+    required FactorDataset ds,
+    required Map<String, FactorFund> inlineFunds,
+    required String? asOfYm,
+    required List<String> notes,
+  }) async {
+    final sym = rawSymbol.trim().toUpperCase();
+    if (sym.isEmpty) return null;
+    if (inlineFunds.containsKey(sym)) {
+      return trimFactorFundAsOf(inlineFunds[sym]!, asOfYm);
+    }
+    if (sym == 'MKT') {
+      return trimFactorFundAsOf(_mktProxy(ds.factorSeries), asOfYm);
+    }
+    final dbFund = await _loadFundFromDb(sym, asOfDate: asOfYm, notes: notes);
+    if (dbFund != null) return trimFactorFundAsOf(dbFund, asOfYm);
+
+    for (final f in ds.preloadedFunds) {
+      if (f.ticker.toUpperCase() == sym) {
+        return trimFactorFundAsOf(f, asOfYm);
+      }
+    }
+    final csvFund = await _loadFundFromCsvDir(sym);
+    if (csvFund != null) return trimFactorFundAsOf(csvFund, asOfYm);
+    return null;
+  }
+
+  String? _computeSnapshotId(
+    List<FactorFund> funds, {
+    List<FactorObservation>? factorSeries,
+    String? asOfYm,
+  }) {
+    final series = <String, List<({String date, double value})>>{};
+    var latest = '';
+    for (final f in funds) {
+      if (f.returns.isEmpty) continue;
+      final key = f.ticker.trim().toUpperCase();
+      series[key] = [
+        for (final p in f.returns) (date: p.date, value: p.ret),
+      ];
+      for (final p in f.returns) {
+        if (p.date.compareTo(latest) > 0) latest = p.date;
+      }
+    }
+    if (factorSeries != null && factorSeries.isNotEmpty) {
+      series['__FF_MKT_RF__'] = [
+        for (final o in factorSeries) (date: o.date, value: o.mktRf),
+      ];
+      series['__FF_RF__'] = [
+        for (final o in factorSeries) (date: o.date, value: o.rf),
+      ];
+      for (final o in factorSeries) {
+        if (o.date.compareTo(latest) > 0) latest = o.date;
+      }
+    }
+    if (series.isEmpty) return null;
+    final anchor = asOfYm ?? latest;
+    if (anchor.isEmpty) return null;
+    final snap = MarketDataSnapshot.freeze(asOfDate: anchor, series: series);
+    return snap.series.values.any((pts) => pts.isNotEmpty)
+        ? snap.snapshotId
+        : null;
+  }
+
+  /// Executes one of the 7 registered deterministic calculation adapters.
+  Future<HeadlessRunResult> run(
+    String toolId, {
+    Map<String, dynamic>? inputs,
+    ToolIoEnvelope? envelope,
+    String? asOfDateOverride,
+    bool includeMemo = false,
+  }) async {
+    final normalizedTool = toolId.trim();
+    final notes = <String>[];
+    final baseEnv = envelope ??
+        ToolIoEnvelope.now(
+          tool: normalizedTool,
+          seed: (inputs?['seed'] as num?)?.toInt(),
+          asOfDate: asOfDateOverride ?? (inputs?['asOfDate'] as String?),
+          inputs: inputs ?? const {},
+        );
+    final effectiveInputs = Map<String, dynamic>.from(baseEnv.inputs);
+    final asOfYm = normalizeAsOfYm(
+      asOfDateOverride ??
+          baseEnv.asOfDate ??
+          (effectiveInputs['asOfDate'] as String?),
+    );
+
+    // Strip verbose inlineSeries from echoed envelope inputs so runId/memos stay clean.
+    final inlineFunds = _parseInlineSeries(effectiveInputs.remove('inlineSeries'));
+
+    ToolIoEnvelope outputEnv;
+    switch (normalizedTool) {
+      case 'monte_carlo':
+        final env = ToolIoEnvelope.now(
+          tool: 'monte_carlo',
+          seed: baseEnv.seed ?? (effectiveInputs['seed'] as num?)?.toInt() ?? 42,
+          dataSnapshotId: baseEnv.dataSnapshotId,
+          asOfDate: asOfYm,
+          inputs: effectiveInputs,
+        );
+        outputEnv = runMonteCarloFromEnvelope(env);
+        break;
+
+      case 'dca':
+      case 'portfolio_backtest':
+      case 'black_litterman':
+      case 'portfolio_optimizer':
+      case 'capm':
+      case 'factor_regression':
+        final ds = await loadDataset();
+        final requestedTickers = _extractTickers(effectiveInputs, ds);
+        final resolved = <FactorFund>[];
+        final missing = <String>[];
+        for (final t in requestedTickers) {
+          final f = await _resolveOne(
+            t,
+            ds: ds,
+            inlineFunds: inlineFunds,
+            asOfYm: asOfYm,
+            notes: notes,
+          );
+          if (f != null) {
+            resolved.add(f);
+          } else {
+            missing.add(t);
+          }
+        }
+        if (missing.isNotEmpty) {
+          notes.add('Unresolved tickers skipped: ${missing.join(', ')}');
+        }
+        if (resolved.isEmpty) {
+          throw FormatException(
+            'No tickers could be resolved from requested list ${requestedTickers.join(', ')}.',
+          );
+        }
+
+        if (normalizedTool == 'dca') {
+          final snapId = baseEnv.dataSnapshotId ??
+              _computeSnapshotId(resolved, asOfYm: asOfYm);
+          final env = ToolIoEnvelope.now(
+            tool: 'dca',
+            dataSnapshotId: snapId,
+            asOfDate: asOfYm,
+            inputs: effectiveInputs,
+          );
+          outputEnv = runDcaFromEnvelope(env, funds: resolved);
+        } else if (normalizedTool == 'portfolio_backtest') {
+          final benchSym =
+              (effectiveInputs['benchmarkTicker'] as String?) ?? 'MKT';
+          final bench = await _resolveOne(
+                benchSym,
+                ds: ds,
+                inlineFunds: inlineFunds,
+                asOfYm: asOfYm,
+                notes: notes,
+              ) ??
+              trimFactorFundAsOf(_mktProxy(ds.factorSeries), asOfYm);
+          final snapId = baseEnv.dataSnapshotId ??
+              _computeSnapshotId([...resolved, bench], asOfYm: asOfYm);
+          final env = ToolIoEnvelope.now(
+            tool: 'portfolio_backtest',
+            dataSnapshotId: snapId,
+            asOfDate: asOfYm,
+            inputs: effectiveInputs,
+          );
+          outputEnv = runPortfolioBacktestFromEnvelope(
+            env,
+            holdings: resolved,
+            benchmark: bench,
+          );
+        } else if (normalizedTool == 'black_litterman') {
+          if (resolved.length < 2) {
+            throw const FormatException(
+              'black_litterman requires at least 2 resolved tickers.',
+            );
+          }
+          final snapId = baseEnv.dataSnapshotId ??
+              _computeSnapshotId(resolved, asOfYm: asOfYm);
+          final env = ToolIoEnvelope.now(
+            tool: 'black_litterman',
+            dataSnapshotId: snapId,
+            asOfDate: asOfYm,
+            inputs: effectiveInputs,
+          );
+          outputEnv = runBlackLittermanFromEnvelope(env, funds: resolved);
+        } else if (normalizedTool == 'portfolio_optimizer') {
+          if (resolved.length < 2) {
+            throw const FormatException(
+              'portfolio_optimizer requires at least 2 resolved tickers.',
+            );
+          }
+          final benchSym = effectiveInputs['benchmarkTicker'] as String?;
+          final bench = benchSym == null
+              ? null
+              : await _resolveOne(
+                  benchSym,
+                  ds: ds,
+                  inlineFunds: inlineFunds,
+                  asOfYm: asOfYm,
+                  notes: notes,
+                );
+          final snapId = baseEnv.dataSnapshotId ??
+              _computeSnapshotId(
+                [...resolved, ?bench],
+                asOfYm: asOfYm,
+              );
+          final env = ToolIoEnvelope.now(
+            tool: 'portfolio_optimizer',
+            dataSnapshotId: snapId,
+            asOfDate: asOfYm,
+            inputs: effectiveInputs,
+          );
+          outputEnv = runPortfolioOptimizerFromEnvelope(
+            env,
+            funds: resolved,
+            benchmark: bench,
+          );
+        } else if (normalizedTool == 'capm') {
+          final focus = resolved.first;
+          final benchSym =
+              (effectiveInputs['benchmarkTicker'] as String?) ?? 'MKT';
+          final bench = await _resolveOne(
+                benchSym,
+                ds: ds,
+                inlineFunds: inlineFunds,
+                asOfYm: asOfYm,
+                notes: notes,
+              ) ??
+              trimFactorFundAsOf(_mktProxy(ds.factorSeries), asOfYm);
+          final pairs = alignFundAndBenchmark(
+            focus.returns,
+            bench.returns,
+            maxMonths: (effectiveInputs['maxMonths'] as num?)?.toInt(),
+          );
+          final snapId = baseEnv.dataSnapshotId ??
+              _computeSnapshotId([focus, bench], asOfYm: asOfYm);
+          final prov = buildFundsProvenanceSummary(
+            [focus, bench],
+            asOfDate: asOfYm,
+          );
+          final env = ToolIoEnvelope.now(
+            tool: 'capm',
+            dataSnapshotId: snapId,
+            asOfDate: asOfYm,
+            inputs: effectiveInputs,
+          );
+          final rawOut = runCapmFromEnvelope(env, pairs: pairs);
+          outputEnv = ToolIoEnvelope.now(
+            tool: rawOut.tool,
+            dataSnapshotId: rawOut.dataSnapshotId,
+            asOfDate: rawOut.asOfDate,
+            provenance: prov,
+            inputs: rawOut.inputs,
+            outputs: rawOut.outputs,
+            warnings: rawOut.warnings,
+            errors: rawOut.errors,
+          );
+        } else {
+          // factor_regression
+          final focus = resolved.first;
+          final effFactors = trimFactorSeriesAsOf(ds.factorSeries, asOfYm);
+          var aligned = alignFundWithFactors(focus.returns, effFactors);
+          final maxMonths = (effectiveInputs['maxMonths'] as num?)?.toInt();
+          if (maxMonths != null && aligned.length > maxMonths) {
+            aligned = aligned.sublist(aligned.length - maxMonths);
+          }
+          final factorKeys = (effectiveInputs['factorKeys'] as List?) ??
+              const ['mkt_rf', 'smb', 'hml', 'rmw', 'cma'];
+          effectiveInputs['factorKeys'] = factorKeys;
+          final snapId = baseEnv.dataSnapshotId ??
+              _computeSnapshotId(
+                [focus],
+                factorSeries: effFactors,
+                asOfYm: asOfYm,
+              );
+          final prov = buildFundsProvenanceSummary(
+            [focus],
+            factorSeries: effFactors,
+            asOfDate: asOfYm,
+          );
+          final env = ToolIoEnvelope.now(
+            tool: 'factor_regression',
+            dataSnapshotId: snapId,
+            asOfDate: asOfYm,
+            inputs: effectiveInputs,
+          );
+          final rawOut = runFactorRegressionFromEnvelope(
+            env,
+            alignedData: aligned,
+            definitions: ds.definitions,
+          );
+          outputEnv = ToolIoEnvelope.now(
+            tool: rawOut.tool,
+            dataSnapshotId: rawOut.dataSnapshotId,
+            asOfDate: rawOut.asOfDate,
+            provenance: prov,
+            inputs: rawOut.inputs,
+            outputs: rawOut.outputs,
+            warnings: rawOut.warnings,
+            errors: rawOut.errors,
+          );
+        }
+        break;
+
+      default:
+        throw FormatException(
+          'Unsupported headless tool "$normalizedTool". Supported: ${kHeadlessToolSpecs.map((s) => s.toolId).join(', ')}.',
+        );
+    }
+
+    final audit = AssumptionAuditor.audit(outputEnv);
+    final memo = includeMemo
+        ? RunMemoExporter.toMarkdown(outputEnv, auditReport: audit)
+        : null;
+    return HeadlessRunResult(
+      envelope: outputEnv,
+      audit: audit,
+      memoMarkdown: memo,
+      loaderNotes: notes,
+    );
+  }
+
+  List<String> _extractTickers(
+    Map<String, dynamic> inputs,
+    FactorDataset ds,
+  ) {
+    final rawList = inputs['tickers'];
+    if (rawList is List && rawList.isNotEmpty) {
+      return [
+        for (final t in rawList)
+          if (t.toString().trim().isNotEmpty) t.toString().trim().toUpperCase(),
+      ];
+    }
+    final single = inputs['ticker'] ?? inputs['focusTicker'];
+    if (single is String && single.trim().isNotEmpty) {
+      return [single.trim().toUpperCase()];
+    }
+    return [for (final f in ds.preloadedFunds.take(4)) f.ticker];
+  }
+
+  /// Audits a [ToolIoEnvelope] JSON map or compact `z1:`/`j1:` token.
+  static Map<String, dynamic> auditPayload({
+    Map<String, dynamic>? envelopeJson,
+    String? token,
+  }) {
+    final env = _decodeEnvelopeOrToken(envelopeJson: envelopeJson, token: token);
+    final report = AssumptionAuditor.audit(env);
+    return {
+      'tool': env.tool,
+      'runId': env.runId,
+      'asOfDate': env.asOfDate,
+      'audit': report.toJson(),
+    };
+  }
+
+  /// Compares two [ToolIoEnvelope] runs of the same tool.
+  static Map<String, dynamic> diffPayloads({
+    required Map<String, dynamic> beforeJson,
+    required Map<String, dynamic> afterJson,
+  }) {
+    final before = ToolIoEnvelope.fromJson(beforeJson);
+    final after = ToolIoEnvelope.fromJson(afterJson);
+    final diff = RunDiff.compare(before, after);
+    Map<String, dynamic> deltaJson(FieldDelta d) => {
+          'key': d.key,
+          'before': d.before,
+          'after': d.after,
+          if (d.numericDelta != null) 'numericDelta': d.numericDelta,
+        };
+    return {
+      'tool': diff.tool,
+      'beforeRunId': diff.beforeRunId,
+      'afterRunId': diff.afterRunId,
+      'hasChanges': diff.hasChanges,
+      'inputChanges': [for (final d in diff.inputChanges) deltaJson(d)],
+      'outputChanges': [for (final d in diff.outputChanges) deltaJson(d)],
+      'warningsAdded': diff.warningsAdded,
+      'warningsRemoved': diff.warningsRemoved,
+    };
+  }
+
+  static ToolIoEnvelope _decodeEnvelopeOrToken({
+    Map<String, dynamic>? envelopeJson,
+    String? token,
+  }) {
+    if (token != null && token.trim().isNotEmpty) {
+      return ToolIoEnvelope.decodeCompactToken(token.trim());
+    }
+    if (envelopeJson != null) {
+      return ToolIoEnvelope.fromJson(envelopeJson);
+    }
+    throw const FormatException('Provide either "envelope" JSON or "token".');
+  }
+}

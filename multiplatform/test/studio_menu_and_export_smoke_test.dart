@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:financial_calculator/engine/factor_engine.dart';
 import 'package:financial_calculator/models/tool_io_envelope.dart';
 import 'package:financial_calculator/navigation/studio_registry.dart';
+import 'package:financial_calculator/services/factor_dataset_loader.dart';
 import 'package:financial_calculator/widgets/export_menu_button.dart';
 import 'package:financial_calculator/widgets/studio_templates.dart';
 import 'package:financial_calculator/widgets/tool_json_io_dialog.dart';
@@ -34,7 +34,7 @@ void main() {
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    await FactorDataset.loadFromAssets();
+    await loadFactorDatasetFromAssets();
   });
 
   test('registry has studio tools to smoke-test', () {

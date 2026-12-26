@@ -10,6 +10,7 @@ import 'screens/home_studios_screen.dart';
 import 'services/diagnostics_log.dart';
 import 'services/display_settings.dart';
 import 'services/hypothesis_store.dart';
+import 'services/numeric_watchdog.dart';
 import 'services/retirement_plan_store.dart';
 import 'services/workspace_context.dart';
 import 'theme/app_theme.dart';
@@ -39,6 +40,17 @@ void main() {
       isError: true,
     );
     return true;
+  };
+
+  // Route non-finite output watchdog reports into in-app DiagnosticsLog.
+  NumericWatchdog.onViolation = (tool, runId, badPaths) {
+    DiagnosticsLog.instance.log(
+      'WATCHDOG',
+      '$tool (runId=${runId ?? 'none'}) emitted non-finite output(s): '
+      '${badPaths.join(', ')}',
+      tag: DiagnosticTag.error,
+      isError: true,
+    );
   };
 
   runApp(const FinancialCalculatorApp());

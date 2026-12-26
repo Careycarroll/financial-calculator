@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/factor_engine.dart';
+import '../services/factor_dataset_loader.dart';
 import '../engine/monte_carlo_engine.dart';
 import '../models/saved_portfolio.dart';
 import '../models/sensitivity_grid.dart';
@@ -93,7 +94,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
     try {
       final ds = await PerfTimer.measureAsync(
         'MonteCarlo.FactorDataset.loadFromAssets',
-        FactorDataset.loadFromAssets,
+        loadFactorDatasetFromAssets,
       );
       if (!mounted) return;
       setState(() => _dataset = ds);

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/factor_engine.dart';
+import '../services/factor_dataset_loader.dart';
 import '../engine/screener_engine.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
@@ -59,7 +60,7 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
 
   Future<void> _loadData() async {
     try {
-      final ds = await FactorDataset.loadFromAssets();
+      final ds = await loadFactorDatasetFromAssets();
       if (!mounted) return;
       setState(() => _dataset = ds);
     } catch (e) {
