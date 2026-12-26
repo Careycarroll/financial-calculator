@@ -1629,7 +1629,7 @@ PortfolioOptimizationResult runMultiObjectiveOptimization({
         factors: fPt,
       ));
     }
-    const ff6Keys = ['mkt_rf', 'smb', 'hml', 'rmw', 'cma', 'umd'];
+    const ff6Keys = ['mkt_rf', 'smb', 'hml', 'rmw', 'cma', 'mom'];
     if (optAligned.length > ff6Keys.length + 3) {
       try {
         optimalFactorReg = runMultivariateRegression(optAligned, ff6Keys);

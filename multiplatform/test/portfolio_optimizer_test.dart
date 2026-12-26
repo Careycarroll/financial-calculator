@@ -80,4 +80,36 @@ void main() {
     expect(robust.oneWayTurnoverPct, lessThanOrEqualTo(25.5));
     expect(robust.netCagr, lessThanOrEqualTo(robust.optimalMetrics.cagr + 1e-9));
   });
+
+  test('FF6 factor attribution populates all 6 loadings including mom', () {
+    final factors = [
+      for (int i = 0; i < 36; i++)
+        FactorObservation(
+          date: '${2022 + i ~/ 12}-${((i % 12) + 1).toString().padLeft(2, '0')}',
+          mktRf: 0.005 + 0.03 * ((i % 5) - 2) / 2.0,
+          smb: 0.002 * ((i % 3) - 1),
+          hml: 0.003 * ((i % 4) - 1.5),
+          rmw: 0.0015 * ((i % 7) - 3) / 3.0,
+          cma: 0.0025 * ((i % 6) - 2.5) / 2.5,
+          mom: 0.004 * (i.isEven ? 1.0 : -1.0) + 0.001 * ((i % 5) - 2),
+          rf: 0.002,
+        ),
+    ];
+    final res = runMultiObjectiveOptimization(
+      funds: funds,
+      goal: OptimizationGoal.maxSharpe,
+      factorSeries: factors,
+    );
+    expect(res.optimalFactorReg, isNotNull);
+    expect(res.providedFactorReg, isNotNull);
+    expect(
+      res.optimalFactorReg!.loadings.map((l) => l.key).toList(),
+      const ['mkt_rf', 'smb', 'hml', 'rmw', 'cma', 'mom'],
+    );
+    expect(
+      res.providedFactorReg!.loadings.map((l) => l.key).toList(),
+      const ['mkt_rf', 'smb', 'hml', 'rmw', 'cma', 'mom'],
+    );
+    expect(res.optimalFactorReg!.loadings.last.beta.isFinite, isTrue);
+  });
 }

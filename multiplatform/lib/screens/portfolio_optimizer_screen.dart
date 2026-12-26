@@ -1662,14 +1662,14 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
   Widget _buildFactorExposureTable(PortfolioOptimizationResult res) {
     final opt = res.optimalFactorReg!;
     final prov = res.providedFactorReg!;
-    const keys = ['mkt_rf', 'smb', 'hml', 'rmw', 'cma', 'umd'];
+    const keys = ['mkt_rf', 'smb', 'hml', 'rmw', 'cma', 'mom'];
     const labels = {
       'mkt_rf': 'Market Beta (Mkt-RF)',
       'smb': 'Size (SMB)',
       'hml': 'Value (HML)',
       'rmw': 'Profitability (RMW)',
       'cma': 'Investment (CMA)',
-      'umd': 'Momentum (UMD)',
+      'mom': 'Momentum (MOM)',
     };
 
     double? betaOf(RegressionResult r, String k) =>
