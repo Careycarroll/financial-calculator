@@ -29,18 +29,20 @@ dart run bin/financial_calc_cli.dart mcp --db /path/to/market_data.db
 
 Optional environment variables: `FC_MARKET_DB`, `FC_FACTOR_DATA`, `FC_DATA_DIR`.
 
-For fast (~10 ms) MCP startup, compile a local native binary:
+For fast (~10 ms) MCP startup, build a local native CLI bundle (required on Dart 3.14+ because `sqflite_common_ffi` uses `sqlite3`/`objective_c` build hooks, so `dart build cli` replaces `dart compile exe`):
 
 ```bash
-cd multiplatform && dart compile exe bin/financial_calc_cli.dart -o bin/financial_calc
+cd multiplatform && dart build cli -t bin/financial_calc_cli.dart
 ```
+
+This writes the executable and its bundled dynamic libraries under `multiplatform/build/cli/macos_arm64/bundle/` (keep `bin/` alongside `lib/`).
 
 Example MCP client config (`mcpServers`):
 
 ```json
 {
   "financial-calculator": {
-    "command": "/ABSOLUTE/PATH/TO/multiplatform/bin/financial_calc",
+    "command": "/ABSOLUTE/PATH/TO/multiplatform/build/cli/macos_arm64/bundle/bin/financial_calc_cli",
     "args": ["mcp", "--db", "/ABSOLUTE/PATH/TO/market_data.db"]
   }
 }
