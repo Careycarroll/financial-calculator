@@ -181,12 +181,33 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
     super.dispose();
   }
 
+  String _extractJsonCandidate(String raw) {
+    final trimmed = raw.trim();
+    final fenceMatch = RegExp(
+      r'```(?:json)?\s*([\s\S]*?)```',
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (fenceMatch != null) {
+      return fenceMatch.group(1)!.trim();
+    }
+    return trimmed;
+  }
+
   void _applyImport() {
     try {
       final raw = _importCtrl.text.trim();
-      final env = (raw.startsWith('z1:') || raw.startsWith('j1:'))
-          ? ToolIoEnvelope.decodeCompactToken(raw)
-          : ToolIoEnvelope.parse(raw);
+      if (raw.startsWith('Convert the investment thesis/decision') ||
+          raw.contains('"bullish | bearish | relativeOutperform"')) {
+        setState(() {
+          _error =
+              'Looks like you pasted the AI prompt template. Send it to an AI first, then paste the returned JSON (or click Load Example).';
+        });
+        return;
+      }
+      final candidate = _extractJsonCandidate(raw);
+      final env = (candidate.startsWith('z1:') || candidate.startsWith('j1:'))
+          ? ToolIoEnvelope.decodeCompactToken(candidate)
+          : ToolIoEnvelope.parse(candidate);
       if (env.tool != widget.toolId) {
         setState(() {
           _error =

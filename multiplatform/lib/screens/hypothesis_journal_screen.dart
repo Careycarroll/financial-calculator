@@ -794,7 +794,6 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         ),
       ],
       exportButton: ExportMenuButton(buildPayload: _buildExportPayload),
-      sidebar: _buildNewThesisSidebar(),
       sections: [
         SegmentedButton<int>(
           segments: const [
@@ -805,11 +804,16 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
             ),
             ButtonSegment(
               value: 1,
+              icon: Icon(Icons.add_box_outlined, size: 16),
+              label: Text('New Thesis'),
+            ),
+            ButtonSegment(
+              value: 2,
               icon: Icon(Icons.analytics_outlined, size: 16),
               label: Text('Calibration'),
             ),
             ButtonSegment(
-              value: 2,
+              value: 3,
               icon: Icon(Icons.swap_horiz, size: 16),
               label: Text('Friction Lab'),
             ),
@@ -818,34 +822,32 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
           onSelectionChanged: (s) => setState(() => _activeTab = s.first),
         ),
         if (_activeTab == 0) _buildQueueTab(),
-        if (_activeTab == 1) _buildCalibrationTab(),
-        if (_activeTab == 2) _buildFrictionLabTab(),
+        if (_activeTab == 1) _buildNewThesisTab(),
+        if (_activeTab == 2) _buildCalibrationTab(),
+        if (_activeTab == 3) _buildFrictionLabTab(),
       ],
     );
   }
 
-  Widget _buildNewThesisSidebar() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildNewThesisTab() {
+    final leftFields = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Log New Hypothesis',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _loadSampleThesis,
-                  child: const Text('Load Sample',
-                      style: TextStyle(fontSize: 11.5)),
-                ),
-              ],
+            const Expanded(
+              child: Text(
+                'Log New Hypothesis',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
             ),
+            TextButton(
+              onPressed: _loadSampleThesis,
+              child: const Text('Load Sample',
+                  style: TextStyle(fontSize: 11.5)),
+            ),
+          ],
+        ),
             const SizedBox(height: 8),
             TextField(
               controller: _asOfCtrl,
@@ -1022,7 +1024,12 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 isDense: true,
               ),
             ),
-            const SizedBox(height: 10),
+          ],
+        );
+
+    final rightContext = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
             const Text(
               'Snapshot Data Points',
               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
@@ -1291,6 +1298,32 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
               label: const Text('Save Immutable Thesis'),
             ),
           ],
+        );
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 900) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: leftFields),
+                  const SizedBox(width: 24),
+                  Expanded(child: rightContext),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                leftFields,
+                const SizedBox(height: 16),
+                rightContext,
+              ],
+            );
+          },
         ),
       ),
     );
@@ -1372,10 +1405,16 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Use "Load Sample" in the left panel to test logging & post-mortem reviews.',
+                    'Create a thesis in the "New Thesis" tab or import one via ⋮ → JSON I/O.',
                     style: TextStyle(
                         fontSize: 12, color: AppColors.textSecondary),
                     textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: () => setState(() => _activeTab = 1),
+                    icon: const Icon(Icons.add_box_outlined, size: 16),
+                    label: const Text('New Thesis'),
                   ),
                 ],
               ),
