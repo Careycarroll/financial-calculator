@@ -41,6 +41,11 @@ Rules for any AI agent working in `financial-calculator`.
   - Engine adapters (`engine/adapters/`): `monte_carlo`, `dca`, `portfolio_backtest`, `black_litterman`, `portfolio_optimizer`, `capm`, `factor_regression` (all emit structured `ToolWarning`s; `black_litterman` and `dca` use `ToolValidation`).
   - Shared UI: `ToolJsonIoButton` / `showToolJsonIoDialog` (`widgets/tool_json_io_dialog.dart`), wired into all 14 studios' `headerActions` (`⋮` menu) with `kToolExampleInputs` and a **Load Example** button.
   - Tests: `test/tool_io_envelope_test.dart`, `test/monte_carlo_json_adapter_test.dart`, `test/tool_io_golden_test.dart`, `test/run_diff_test.dart` (use `package:financial_calculator/...` imports).
+- **Performance & new-studio standards:**
+  - **Staged / memoized pipelines:** Split expensive calculations into cached stages keyed *only* by the inputs each stage depends on (e.g., cache unit-balance, zero-inflation simulated results so balance/inflation sliders only scale/deflate in `O(1)`).
+  - **Simpler/exact math first:** Prefer closed-form analytical equations or exact scaling identities when valid (e.g., lognormal wealth for `parameterized` sweeps with no cashflows) instead of re-running Monte Carlo loops.
+  - **No envelope overhead in hot loops:** For grids/sweeps, call core engine functions directly with unused heavy flags disabled (e.g., `computeSwrTargets: false`) instead of wrapping every cell in `ToolIoEnvelope` hashing and small LRU caches.
+  - **Auto-tested registration:** Register every new studio in `buildStudioTools()` (`navigation/studio_registry.dart`) so `test/studio_menu_and_export_smoke_test.dart` automatically checks its 5-slot menu, JSON I/O token round-trip, and `ExportPayload`.
 
 ---
 

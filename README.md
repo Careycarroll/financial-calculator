@@ -234,12 +234,14 @@ The repo also includes a Flutter/Dart multiplatform workbench (macOS & Web) feat
 - **Validation, snapshots & execution caps:** `ToolValidation` / `ToolErrorCodes` (`multiplatform/lib/models/tool_validation.dart`) enforce explicit rate units (`decimal` vs `percent`) and math invariants; `MarketDataSnapshot` (`multiplatform/lib/models/market_data_snapshot.dart`) pins market series to an `asOfDate` with deterministic `snap_<hex>` hashing; `EngineExecutionLimits` (`multiplatform/lib/models/engine_execution_limits.dart`) caps simulations, iterations, and asset counts.
 - **Run journal & diffing:** `RunJournalService` (`multiplatform/lib/services/run_journal_service.dart`) deduplicates runs by `runId` with permanent manual pins (optional thesis notes) and optional capped auto-logging; `RunDiff.compare` (`multiplatform/lib/models/run_diff.dart`) computes input/output numeric deltas and warning diffs.
 - **Startup auto-import (desktop/native):** `AutoImportService` (`multiplatform/lib/features/investment_db/data/auto_import_service.dart`) runs non-blocking ticker & FRED macro sync on launch (configurable in **Settings → Data & Auto-Import**) with fast-skipping for recently synced tickers and manual **Refresh Now / Stop Sync** controls.
+- **Performance & new-studio standards:** New studios should use **staged/memoized calculation pipelines** (cache expensive stages keyed only by the inputs they depend on), prefer **closed-form/exact scaling math** where valid (e.g., lognormal wealth for `parameterized` sweeps), and call core engine functions directly inside hot loops/grids with unused flags disabled (avoiding per-cell `ToolIoEnvelope` hashing or LRU cache thrashing). Register every new studio in `buildStudioTools()` (`multiplatform/lib/navigation/studio_registry.dart`) so the registry-driven smoke & round-trip test suite automatically covers it.
 
 ### Testing (from `multiplatform/`)
 
 ```bash
 flutter analyze lib/models/ lib/engine/adapters/ lib/widgets/ lib/screens/
 flutter test test/tool_io_envelope_test.dart test/monte_carlo_json_adapter_test.dart test/tool_io_golden_test.dart test/run_diff_test.dart
+flutter test -r expanded test/envelope_adapter_roundtrip_test.dart test/studio_edge_cases_stress_test.dart test/studio_menu_and_export_smoke_test.dart
 ```
 
 ---
