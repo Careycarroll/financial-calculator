@@ -1,8 +1,10 @@
+import 'package:financial_calculator/models/market_hypothesis.dart';
 import 'package:financial_calculator/models/tool_io_envelope.dart';
 import 'package:financial_calculator/screens/hypothesis_journal_screen.dart';
 import 'package:financial_calculator/services/hypothesis_store.dart';
 import 'package:financial_calculator/services/run_journal_service.dart';
 import 'package:financial_calculator/widgets/tool_json_io_dialog.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -159,5 +161,72 @@ void main() {
         : runA.runId;
     expect(find.text('Log New Hypothesis'), findsOneWidget);
     expect(find.text(shortId), findsOneWidget);
+  });
+
+  testWidgets('Queue card IC Memo menu copies complete Markdown memo',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    String? copiedText;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        final args = call.arguments as Map;
+        copiedText = args['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    final pinned = await RunJournalService.instance.pinRun(
+      ToolIoEnvelope.now(
+        tool: 'monte_carlo',
+        seed: 9,
+        inputs: const {'horizonYears': 15},
+        outputs: const {'medianEndBalance': 275000.0},
+      ),
+      note: 'Evidence run for IC memo',
+    );
+    await HypothesisStore.instance.addHypothesis(
+      MarketHypothesis(
+        id: 'hyp_memo_ui',
+        asOfDate: '2026-12-20',
+        category: HypothesisCategory.macro,
+        eventSummary: 'Rate Cut Cycle Memo',
+        reasoning: 'Duration tailwind on lower real yields.',
+        invalidationNote: 'Core CPI re-accelerates > 3.5%.',
+        affectedTickers: const ['TLT'],
+        direction: HypothesisDirection.bullish,
+        horizonDays: 63,
+        confidence: 4,
+        decision: HypothesisDecision.watch,
+        linkedRunIds: [pinned.runId],
+        createdAt: '2026-12-20T12:00:00Z',
+      ),
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: HypothesisJournalScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('IC Memo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy Markdown'));
+    await tester.pumpAndSettle();
+
+    expect(copiedText, isNotNull);
+    expect(copiedText, contains('# Investment Committee Memo: Rate Cut Cycle Memo'));
+    expect(copiedText, contains('Duration tailwind on lower real yields.'));
+    expect(copiedText, contains('Evidence run for IC memo'));
+    expect(copiedText, contains(pinned.runId));
   });
 }

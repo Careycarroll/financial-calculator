@@ -7,6 +7,8 @@ String _mimeTypeFor(String fileName) {
   final lower = fileName.toLowerCase();
   if (lower.endsWith('.csv')) return 'text/csv;charset=utf-8';
   if (lower.endsWith('.json')) return 'application/json;charset=utf-8';
+  if (lower.endsWith('.md')) return 'text/markdown;charset=utf-8';
+  if (lower.endsWith('.pdf')) return 'application/pdf';
   if (lower.endsWith('.png')) return 'image/png';
   return 'application/octet-stream';
 }

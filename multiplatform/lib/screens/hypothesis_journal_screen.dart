@@ -6,7 +6,10 @@ import '../engine/hypothesis_evaluation_engine.dart';
 import '../engine/trading_friction_engine.dart';
 import '../models/market_hypothesis.dart';
 import '../models/run_diff.dart';
+import '../models/run_memo_exporter.dart';
+import '../models/run_pdf_exporter.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/export_service.dart';
 import '../services/hypothesis_context_service.dart';
 import '../services/hypothesis_store.dart';
 import '../services/run_journal_service.dart';
@@ -1730,6 +1733,57 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                PopupMenuButton<String>(
+                  tooltip: 'Export Investment Committee Memo',
+                  onSelected: (action) => _exportIcMemo(h, action),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'copy_md',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.content_copy_outlined, size: 16),
+                        title: Text('Copy Markdown'),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'save_md',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.description_outlined, size: 16),
+                        title: Text('Save Markdown (.md)'),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'save_pdf',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.picture_as_pdf_outlined, size: 16),
+                        title: Text('Save PDF (.pdf)'),
+                      ),
+                    ),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.article_outlined,
+                            size: 15, color: AppColors.accent),
+                        const SizedBox(width: 4),
+                        Text(
+                          'IC Memo',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 TextButton.icon(
                   onPressed: () => _openReviewDialog(h),
                   icon: const Icon(Icons.rate_review_outlined, size: 15),
@@ -2172,6 +2226,76 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         ),
       ),
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Investment Committee Memo export (#275)
+  // ---------------------------------------------------------------------------
+
+  String _buildIcMemoMarkdown(MarketHypothesis h) {
+    final status = _store.statusFor(h);
+    final latest = _store.latestReviewFor(h.id);
+    final statusLabel = status == HypothesisStatus.reviewed
+        ? ((latest?.hit ?? false) ? 'Reviewed · Hit' : 'Reviewed · Miss')
+        : status.label;
+    final runMap = {for (final e in _runJournal.entries) e.runId: e};
+    final linkedEnvs = <ToolIoEnvelope>[];
+    final linkedNotes = <String, String>{};
+    for (final rid in h.linkedRunIds) {
+      final entry = runMap[rid];
+      if (entry == null) continue;
+      linkedEnvs.add(entry.envelope);
+      if (entry.note.isNotEmpty) linkedNotes[rid] = entry.note;
+    }
+    final estFriction = HypothesisContextService.estimateDefaultFrictionBps(
+      h.affectedTickers,
+      benchmarkTicker: h.benchmarkTicker,
+    );
+    return RunMemoExporter.toInvestmentCommitteeMarkdown(
+      hypothesis: h,
+      statusLabel: statusLabel,
+      reviews: _store.reviewsFor(h.id),
+      linkedRunEnvelopes: linkedEnvs,
+      linkedRunNotes: linkedNotes,
+      estimatedFrictionBps: estFriction,
+    );
+  }
+
+  String _safeMemoFileBase(MarketHypothesis h) {
+    final clean = h.id
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')
+        .replaceAll(RegExp(r'_+'), '_');
+    return 'ic_memo_$clean';
+  }
+
+  Future<void> _exportIcMemo(MarketHypothesis h, String action) async {
+    try {
+      final md = _buildIcMemoMarkdown(h);
+      final baseName = _safeMemoFileBase(h);
+      if (action == 'copy_md') {
+        await Clipboard.setData(ClipboardData(text: md));
+        _showSnack('Copied IC Memo Markdown to clipboard.');
+      } else if (action == 'save_md') {
+        final msg = await ExportService.exportMarkdown(
+          fileName: '$baseName.md',
+          content: md,
+        );
+        _showSnack(msg, isError: msg.startsWith('Save failed'));
+      } else if (action == 'save_pdf') {
+        final bytes = await RunPdfExporter.fromMarkdown(
+          md,
+          title: 'IC Memo: ${h.eventSummary}',
+          footerLabel: 'Hypothesis ${h.id} · ${h.asOfDate}',
+        );
+        final msg = await ExportService.exportBytes(
+          fileName: '$baseName.pdf',
+          bytes: bytes,
+        );
+        _showSnack(msg, isError: msg.startsWith('Save failed'));
+      }
+    } catch (e) {
+      _showSnack('IC Memo export failed: $e', isError: true);
+    }
   }
 
   // ---------------------------------------------------------------------------

@@ -60,6 +60,24 @@ class ExportService {
     return msg;
   }
 
+  static Future<String> exportMarkdown({
+    required String fileName,
+    required String content,
+  }) async {
+    final msg = await saver.saveExportText(fileName: fileName, content: content);
+    DiagnosticsLog.instance.log('Export', msg);
+    return msg;
+  }
+
+  static Future<String> exportBytes({
+    required String fileName,
+    required Uint8List bytes,
+  }) async {
+    final msg = await saver.saveExportBytes(fileName: fileName, bytes: bytes);
+    DiagnosticsLog.instance.log('Export', msg);
+    return msg;
+  }
+
   static Future<Uint8List?> capturePngBytes({
     required GlobalKey boundaryKey,
     double pixelRatio = 2.0,
