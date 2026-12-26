@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/market_hypothesis.dart';
+import '../services/hypothesis_context_service.dart';
 import '../services/hypothesis_store.dart';
 import '../theme/app_theme.dart';
 import 'ticker_picker_dialog.dart';
@@ -75,6 +76,11 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
   late final TextEditingController _summaryCtrl;
   late final TextEditingController _reasoningCtrl;
   final TextEditingController _invalidationCtrl = TextEditingController();
+  final TextEditingController _articleTitleCtrl = TextEditingController();
+  final List<HypothesisArticle> _draftArticles = [];
+  HypothesisMacroContext? _draftMacro;
+  bool _pullingContext = false;
+  String? _contextNote;
 
   late HypothesisCategory _category;
   late HypothesisDirection _direction;
@@ -130,7 +136,30 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
     _summaryCtrl.dispose();
     _reasoningCtrl.dispose();
     _invalidationCtrl.dispose();
+    _articleTitleCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pullContext({bool forceLiveNews = false}) async {
+    if (_pullingContext) return;
+    setState(() {
+      _pullingContext = true;
+      _contextNote = null;
+    });
+    final bundle = await HypothesisContextService.fetchContext(
+      tickers: _parseTickers(_tickersCtrl.text),
+      asOfDate: _asOfCtrl.text.trim(),
+      forceLiveNews: forceLiveNews,
+      existingTitles: {for (final a in _draftArticles) a.title},
+      existingArticleCount: _draftArticles.length,
+    );
+    if (!mounted) return;
+    setState(() {
+      _pullingContext = false;
+      if (bundle.macro != null) _draftMacro = bundle.macro;
+      _draftArticles.addAll(bundle.articles);
+      _contextNote = bundle.statusMessage;
+    });
   }
 
   List<String> _parseTickers(String raw) => raw
@@ -152,6 +181,7 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
               .where((t) => t.isNotEmpty),
         };
         setState(() => _tickersCtrl.text = merged.join(', '));
+        _pullContext();
       },
       onLoadPortfolio: (portfolio) {
         setState(() {
@@ -164,6 +194,7 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
             _benchCtrl.text = portfolio.benchmarkTicker.trim().toUpperCase();
           }
         });
+        _pullContext();
       },
     );
   }
@@ -183,6 +214,7 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
         reasoning: _reasoningCtrl.text.trim(),
         invalidationNote: _invalidationCtrl.text.trim(),
         dataPoints: List.of(widget.initialDataPoints),
+        articles: List.of(_draftArticles),
         affectedTickers: _parseTickers(_tickersCtrl.text),
         direction: _direction,
         benchmarkTicker: _benchCtrl.text.trim().isEmpty
@@ -191,6 +223,7 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
         horizonDays: _horizonDays,
         confidence: _confidence,
         decision: _decision,
+        macroContext: _draftMacro,
         createdAt: DateTime.now().toIso8601String(),
       );
       await HypothesisStore.instance.addHypothesis(hyp);
@@ -405,6 +438,123 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
                   isDense: true,
                 ),
               ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _pullingContext
+                    ? null
+                    : () => _pullContext(forceLiveNews: true),
+                icon: _pullingContext
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_awesome_outlined, size: 15),
+                label: Text(
+                  _pullingContext
+                      ? 'Pulling Macro & News...'
+                      : 'Auto-Pull Macro, News & SEC',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+              if (_contextNote != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  _contextNote!,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+              if (_draftMacro != null) ...[
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    if (_draftMacro!.vix != null)
+                      Chip(
+                        label: Text(
+                          'VIX ${_draftMacro!.vix!.toStringAsFixed(1)}',
+                          style: const TextStyle(fontSize: 10.5),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    if (_draftMacro!.spy1mPct != null)
+                      Chip(
+                        label: Text(
+                          'SPY 1M ${(_draftMacro!.spy1mPct! * 100).toStringAsFixed(1)}%',
+                          style: const TextStyle(fontSize: 10.5),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    if (_draftMacro!.treasury10yPct != null)
+                      Chip(
+                        label: Text(
+                          '10Y ${(_draftMacro!.treasury10yPct! * 100).toStringAsFixed(2)}%',
+                          style: const TextStyle(fontSize: 10.5),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _articleTitleCtrl,
+                      decoration: const InputDecoration(
+                        hintText: 'Add headline / filing note',
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Add article',
+                    icon: const Icon(Icons.add_circle_outline, size: 18),
+                    onPressed: () {
+                      final t = _articleTitleCtrl.text.trim();
+                      if (t.isEmpty) return;
+                      setState(() {
+                        _draftArticles.add(
+                          HypothesisArticle(title: t, source: 'manual'),
+                        );
+                        _articleTitleCtrl.clear();
+                      });
+                    },
+                  ),
+                ],
+              ),
+              if (_draftArticles.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                for (int i = 0; i < _draftArticles.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _draftArticles[i].title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Remove article',
+                          icon: const Icon(Icons.close, size: 14),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () =>
+                              setState(() => _draftArticles.removeAt(i)),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 8),
                 Text(

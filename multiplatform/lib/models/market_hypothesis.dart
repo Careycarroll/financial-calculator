@@ -87,11 +87,15 @@ class HypothesisArticle {
   final String? source;
   final String? publishedAt;
 
+  /// Optional preserved excerpt or personal takeaway in case the link dies.
+  final String? excerpt;
+
   const HypothesisArticle({
     required this.title,
     this.url,
     this.source,
     this.publishedAt,
+    this.excerpt,
   });
 
   Map<String, dynamic> toJson() => {
@@ -99,6 +103,7 @@ class HypothesisArticle {
         if (url != null) 'url': url,
         if (source != null) 'source': source,
         if (publishedAt != null) 'publishedAt': publishedAt,
+        if (excerpt != null) 'excerpt': excerpt,
       };
 
   factory HypothesisArticle.fromJson(Map<String, dynamic> json) =>
@@ -107,6 +112,7 @@ class HypothesisArticle {
         url: json['url'] as String?,
         source: json['source'] as String?,
         publishedAt: json['publishedAt'] as String?,
+        excerpt: json['excerpt'] as String?,
       );
 }
 

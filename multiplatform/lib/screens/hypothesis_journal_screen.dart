@@ -1,12 +1,12 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../engine/hypothesis_evaluation_engine.dart';
 import '../engine/trading_friction_engine.dart';
-import '../features/investment_db/core/http/app_http_client.dart';
-import '../features/investment_db/data/sources/google_news_source.dart';
-import '../features/investment_db/domain/models/company.dart';
 import '../models/market_hypothesis.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/hypothesis_context_service.dart';
 import '../services/hypothesis_store.dart';
 import '../services/market_db_loader_stub.dart'
     if (dart.library.io) '../services/market_db_loader_io.dart'
@@ -45,10 +45,16 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
   final _dataValueCtrl = TextEditingController();
   final _articleTitleCtrl = TextEditingController();
   final _articleUrlCtrl = TextEditingController();
+  final _articleExcerptCtrl = TextEditingController();
+  final _positionSizeCtrl = TextEditingController();
+  final _expectedExcessCtrl = TextEditingController();
+  final _stopRuleCtrl = TextEditingController();
   final List<HypothesisDataPoint> _draftDataPoints = [];
   final List<HypothesisArticle> _draftArticles = [];
   HypothesisMacroContext? _draftMacro;
   bool _pullingContext = false;
+  bool _evaluatingDue = false;
+  final Map<String, HypothesisReview> _autoPreviews = {};
   HypothesisCategory _category = HypothesisCategory.macro;
   HypothesisDirection _direction = HypothesisDirection.relativeOutperform;
   HypothesisDecision _decision = HypothesisDecision.watch;
@@ -95,6 +101,10 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     _dataValueCtrl.dispose();
     _articleTitleCtrl.dispose();
     _articleUrlCtrl.dispose();
+    _articleExcerptCtrl.dispose();
+    _positionSizeCtrl.dispose();
+    _expectedExcessCtrl.dispose();
+    _stopRuleCtrl.dispose();
     _notionalCtrl.dispose();
     _fromTickerCtrl.dispose();
     _toTickerCtrl.dispose();
@@ -254,55 +264,86 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     );
   }
 
-  Future<void> _pullMacroAndNews() async {
+  Future<void> _pullMacroAndNews({bool forceLiveNews = false}) async {
     final tickers = _parseTickers(_tickersCtrl.text);
     if (_pullingContext) return;
     setState(() => _pullingContext = true);
 
-    HypothesisMacroContext? macro;
-    try {
-      macro = await market_db.loadMarketDbMacroSnapshot(_asOfCtrl.text.trim());
-    } catch (_) {}
-
-    final pulled = <HypothesisArticle>[];
-    final seenTitles = {
-      for (final a in _draftArticles) a.title.trim().toLowerCase(),
-    };
-    if (tickers.isNotEmpty) {
-      final newsSource = GoogleNewsSource(DefaultAppHttpClient());
-      for (final sym in tickers.take(4)) {
-        try {
-          final items = await newsSource.fetch(
-            Company(ticker: sym, name: sym, cik: 0),
-          );
-          for (final item in items.take(5)) {
-            final key = item.title.trim().toLowerCase();
-            if (key.isEmpty || !seenTitles.add(key)) continue;
-            pulled.add(
-              HypothesisArticle(
-                title: item.title.trim(),
-                url: item.url.trim().isEmpty ? null : item.url.trim(),
-                source: item.source.name,
-                publishedAt: item.publishedAt.toUtc().toIso8601String(),
-              ),
-            );
-            if (_draftArticles.length + pulled.length >= 12) break;
-          }
-        } catch (_) {
-          // Offline or CORS on Web — keep going without blocking.
-        }
-        if (_draftArticles.length + pulled.length >= 12) break;
-      }
-    }
+    final bundle = await HypothesisContextService.fetchContext(
+      tickers: tickers,
+      asOfDate: _asOfCtrl.text.trim(),
+      forceLiveNews: forceLiveNews,
+      existingTitles: {for (final a in _draftArticles) a.title},
+      existingArticleCount: _draftArticles.length,
+    );
 
     if (!mounted) return;
     setState(() {
       _pullingContext = false;
-      if (macro != null) _draftMacro = macro;
-      _draftArticles.addAll(pulled);
+      if (bundle.macro != null) _draftMacro = bundle.macro;
+      _draftArticles.addAll(bundle.articles);
     });
-    final macroMsg = macro != null ? 'Macro stamped' : 'No DB macro data';
-    _showSnack('$macroMsg · added ${pulled.length} headline(s).');
+    _showSnack(bundle.statusMessage);
+  }
+
+  Future<void> _evaluateAllDue() async {
+    if (_evaluatingDue) return;
+    final dueList = _store.dueForReview();
+    if (dueList.isEmpty) {
+      _showSnack('No theses are currently due for review.');
+      return;
+    }
+    setState(() => _evaluatingDue = true);
+    try {
+      final uniqueSymbols = <String>{
+        for (final h in dueList) ...h.affectedTickers,
+        for (final h in dueList) h.benchmarkTicker.trim().toUpperCase(),
+      };
+      final seriesMap = <String, List<DailyPricePoint>>{};
+      for (final sym in uniqueSymbols) {
+        seriesMap[sym] = await market_db.loadMarketDbDailySeries(sym);
+      }
+
+      int evaluatedCount = 0;
+      final nextPreviews = <String, HypothesisReview>{..._autoPreviews};
+      for (final h in dueList) {
+        final defaultBps = HypothesisContextService.estimateDefaultFrictionBps(
+          h.affectedTickers,
+          benchmarkTicker: h.benchmarkTicker,
+        );
+        final preview = evaluateHypothesisOnDailySeries(
+          hypothesis: h,
+          priceSeriesByTicker: seriesMap,
+          frictionBps: defaultBps,
+        );
+        if (preview != null) {
+          nextPreviews[h.id] = preview;
+          evaluatedCount++;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _evaluatingDue = false;
+        _autoPreviews
+          ..clear()
+          ..addAll(nextPreviews);
+      });
+      _showSnack(
+        'Evaluated $evaluatedCount of ${dueList.length} due thesis(es) from Market DB.',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _evaluatingDue = false);
+      _showSnack('Batch evaluation failed: $e', isError: true);
+    }
+  }
+
+  Future<void> _copyAiPrompt() async {
+    final prompt = HypothesisContextService.buildAiThesisPrompt(
+      asOfDate: _asOfCtrl.text.trim(),
+    );
+    await Clipboard.setData(ClipboardData(text: prompt));
+    _showSnack('Copied AI thesis JSON prompt to clipboard.');
   }
 
   Future<void> _saveHypothesis() async {
@@ -331,6 +372,14 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         horizonDays: _horizonDays,
         confidence: _confidence,
         decision: _decision,
+        positionSizePct: double.tryParse(_positionSizeCtrl.text.trim()),
+        expectedExcessDecimal:
+            double.tryParse(_expectedExcessCtrl.text.trim()) != null
+                ? double.parse(_expectedExcessCtrl.text.trim()) / 100.0
+                : null,
+        stopRule: _stopRuleCtrl.text.trim().isEmpty
+            ? null
+            : _stopRuleCtrl.text.trim(),
         macroContext: _draftMacro,
         createdAt: nowIso,
       );
@@ -340,6 +389,9 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         _summaryCtrl.clear();
         _reasoningCtrl.clear();
         _invalidationCtrl.clear();
+        _positionSizeCtrl.clear();
+        _expectedExcessCtrl.clear();
+        _stopRuleCtrl.clear();
         _draftDataPoints.clear();
         _draftArticles.clear();
         _draftMacro = null;
@@ -374,15 +426,36 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
   }
 
   Future<void> _openReviewDialog(MarketHypothesis h) async {
-    final grossCtrl = TextEditingController(text: '0.0');
-    final benchCtrl = TextEditingController(text: '0.0');
-    final ddCtrl = TextEditingController(text: '0.0');
-    final frictionCtrl = TextEditingController(text: '5.0');
+    final cached = _autoPreviews[h.id];
+    final defaultBps = HypothesisContextService.estimateDefaultFrictionBps(
+      h.affectedTickers,
+      benchmarkTicker: h.benchmarkTicker,
+    );
+    final grossCtrl = TextEditingController(
+      text: cached != null
+          ? (cached.grossReturnDecimal * 100).toStringAsFixed(2)
+          : '0.0',
+    );
+    final benchCtrl = TextEditingController(
+      text: cached != null
+          ? (cached.benchmarkReturnDecimal * 100).toStringAsFixed(2)
+          : '0.0',
+    );
+    final ddCtrl = TextEditingController(
+      text: cached != null
+          ? (cached.maxDrawdownDecimal * 100).toStringAsFixed(2)
+          : '0.0',
+    );
+    final frictionCtrl = TextEditingController(
+      text: (cached?.frictionBps ?? defaultBps).toStringAsFixed(1),
+    );
     final noteCtrl = TextEditingController();
     bool invalidationTriggered = false;
     bool pullingDb = false;
-    String? dbStatus;
-    String entryDate = h.asOfDate;
+    String? dbStatus = cached != null
+        ? 'Pre-filled from batch check: ${cached.entryDate} → ${cached.exitDate} (${cached.tradingDaysElapsed}d).'
+        : 'Default friction est.: ${defaultBps.toStringAsFixed(1)} bps (from LiquidityTier).';
+    String entryDate = cached?.entryDate ?? h.asOfDate;
     String exitDate = _todayIso();
     int tradingDaysElapsed = h.horizonDays;
 
@@ -708,6 +781,18 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         buildExportEnvelope: _buildEnvelope,
         onImportEnvelope: _importEnvelope,
       ),
+      headerActions: [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: const Size(0, 28),
+          ),
+          onPressed: _copyAiPrompt,
+          icon: const Icon(Icons.content_copy_outlined, size: 13),
+          label: const Text('Copy AI Prompt', style: TextStyle(fontSize: 11)),
+        ),
+      ],
       exportButton: ExportMenuButton(buildPayload: _buildExportPayload),
       sidebar: _buildNewThesisSidebar(),
       sections: [
@@ -1003,7 +1088,9 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
             ],
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              onPressed: _pullingContext ? null : _pullMacroAndNews,
+              onPressed: _pullingContext
+                  ? null
+                  : () => _pullMacroAndNews(forceLiveNews: true),
               icon: _pullingContext
                   ? const SizedBox(
                       width: 14,
@@ -1089,20 +1176,31 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                     final t = _articleTitleCtrl.text.trim();
                     if (t.isEmpty) return;
                     final u = _articleUrlCtrl.text.trim();
+                    final ex = _articleExcerptCtrl.text.trim();
                     setState(() {
                       _draftArticles.add(
                         HypothesisArticle(
                           title: t,
                           url: u.isEmpty ? null : u,
                           source: 'manual',
+                          excerpt: ex.isEmpty ? null : ex,
                         ),
                       );
                       _articleTitleCtrl.clear();
                       _articleUrlCtrl.clear();
+                      _articleExcerptCtrl.clear();
                     });
                   },
                 ),
               ],
+            ),
+            const SizedBox(height: 4),
+            TextField(
+              controller: _articleExcerptCtrl,
+              decoration: const InputDecoration(
+                hintText: 'Key quote / excerpt (optional)',
+                isDense: true,
+              ),
             ),
             if (_draftArticles.isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -1139,7 +1237,54 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                   ),
                 ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: 6),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 6),
+              title: const Text(
+                'Sizing & Exit Rules (Optional)',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+              ),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _positionSizeCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Size (%)',
+                          isDense: true,
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _expectedExcessCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Exp. Excess (%)',
+                          isDense: true,
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            signed: true, decimal: true),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _stopRuleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Stop / Exit Rule',
+                    hintText: 'e.g. Exit at -10% rel drawdown',
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: _saveHypothesis,
               icon: const Icon(Icons.lock_outline, size: 16),
@@ -1191,6 +1336,24 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
               onSelected: (_) =>
                   setState(() => _statusFilter = HypothesisStatus.reviewed),
             ),
+            if (dueCount > 0)
+              OutlinedButton.icon(
+                onPressed: _evaluatingDue ? null : _evaluateAllDue,
+                icon: _evaluatingDue
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.storage_outlined, size: 15),
+                label: Text(
+                  _evaluatingDue ? 'Evaluating...' : 'Evaluate Due ($dueCount)',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 12),
@@ -1355,15 +1518,86 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
               const SizedBox(height: 8),
               for (final a in h.articles)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
-                  child: Text(
-                    '• ${a.title}${a.source != null ? ' (${a.source})' : ''}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11.5, color: AppColors.textSecondary),
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InkWell(
+                        onTap: (a.url != null && a.url!.trim().isNotEmpty)
+                            ? () {
+                                final uri = Uri.tryParse(a.url!.trim());
+                                if (uri != null) {
+                                  launchUrl(
+                                    uri,
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                }
+                              }
+                            : null,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                '• ${a.title}${a.source != null ? ' (${a.source})' : ''}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: (a.url != null &&
+                                          a.url!.trim().isNotEmpty)
+                                      ? AppColors.accent
+                                      : AppColors.textSecondary,
+                                  decoration: (a.url != null &&
+                                          a.url!.trim().isNotEmpty)
+                                      ? TextDecoration.underline
+                                      : TextDecoration.none,
+                                ),
+                              ),
+                            ),
+                            if (a.url != null && a.url!.trim().isNotEmpty) ...[
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.open_in_new,
+                                size: 11,
+                                color: AppColors.accent,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (a.excerpt != null && a.excerpt!.trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 10, top: 1),
+                          child: Text(
+                            a.excerpt!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.textSecondary,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
+            ],
+            if (review == null && _autoPreviews.containsKey(h.id)) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'Market DB Preview ready: Gross ${(_autoPreviews[h.id]!.grossReturnDecimal * 100).toStringAsFixed(2)}% · Net Excess ${(_autoPreviews[h.id]!.netExcessReturnDecimal * 100).toStringAsFixed(2)}% · Est. Friction ${_autoPreviews[h.id]!.frictionBps.toStringAsFixed(1)} bps',
+                  style: const TextStyle(fontSize: 11, color: AppColors.accent),
+                ),
+              ),
             ],
             if (review != null) ...[
               const Divider(height: 18),
@@ -1463,6 +1697,14 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
               '${(summary.overallHitRate * 100).toStringAsFixed(1)}%',
             ),
             _kpiTile(
+              'Overconf. Gap',
+              '${summary.overconfidenceGap >= 0 ? '+' : ''}${(summary.overconfidenceGap * 100).toStringAsFixed(1)}%',
+            ),
+            _kpiTile(
+              'Brier Score',
+              summary.brierScore.toStringAsFixed(3),
+            ),
+            _kpiTile(
               'Avg Gross Excess',
               '${(summary.avgGrossExcessDecimal * 100).toStringAsFixed(2)}%',
             ),
@@ -1473,6 +1715,8 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
           ],
         ),
         const SizedBox(height: 12),
+        _bucketCard('By Macro Regime (VIX)', summary.byVixRegime),
+        const SizedBox(height: 10),
         _bucketCard('By Confidence (1–5)', summary.byConfidence),
         const SizedBox(height: 10),
         _bucketCard('By Category', summary.byCategory),

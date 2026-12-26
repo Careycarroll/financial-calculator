@@ -23,6 +23,8 @@ class CalibrationBucket {
   final double hitRate;
   final double avgGrossExcessDecimal;
   final double avgNetExcessDecimal;
+  final double expectedHitRate;
+  final double overconfidenceGap;
 
   const CalibrationBucket({
     required this.key,
@@ -31,6 +33,8 @@ class CalibrationBucket {
     required this.hitRate,
     required this.avgGrossExcessDecimal,
     required this.avgNetExcessDecimal,
+    this.expectedHitRate = 0.0,
+    this.overconfidenceGap = 0.0,
   });
 }
 
@@ -39,23 +43,31 @@ class CalibrationSummary {
   final int totalReviewed;
   final int totalHits;
   final double overallHitRate;
+  final double expectedHitRate;
+  final double overconfidenceGap;
+  final double brierScore;
   final double avgGrossExcessDecimal;
   final double avgNetExcessDecimal;
   final List<CalibrationBucket> byConfidence;
   final List<CalibrationBucket> byCategory;
   final List<CalibrationBucket> byHorizonDays;
   final List<CalibrationBucket> byDecision;
+  final List<CalibrationBucket> byVixRegime;
 
   const CalibrationSummary({
     required this.totalReviewed,
     required this.totalHits,
     required this.overallHitRate,
+    this.expectedHitRate = 0.0,
+    this.overconfidenceGap = 0.0,
+    this.brierScore = 0.0,
     required this.avgGrossExcessDecimal,
     required this.avgNetExcessDecimal,
     required this.byConfidence,
     required this.byCategory,
     required this.byHorizonDays,
     required this.byDecision,
+    this.byVixRegime = const [],
   });
 }
 
@@ -194,6 +206,7 @@ List<CalibrationBucket> _groupCalibration(
   final hits = <String, int>{};
   final grossSum = <String, double>{};
   final netSum = <String, double>{};
+  final expProbSum = <String, double>{};
 
   for (final (h, r) in pairs) {
     final k = keyOf(h);
@@ -201,20 +214,34 @@ List<CalibrationBucket> _groupCalibration(
     if (r.hit) hits[k] = (hits[k] ?? 0) + 1;
     grossSum[k] = (grossSum[k] ?? 0.0) + r.excessReturnDecimal;
     netSum[k] = (netSum[k] ?? 0.0) + r.netExcessReturnDecimal;
+    expProbSum[k] = (expProbSum[k] ?? 0.0) + (h.confidence / 5.0);
   }
 
   final keys = counts.keys.toList()..sort();
   return [
     for (final k in keys)
-      CalibrationBucket(
-        key: k,
-        count: counts[k]!,
-        hits: hits[k] ?? 0,
-        hitRate: (hits[k] ?? 0) / counts[k]!,
-        avgGrossExcessDecimal: grossSum[k]! / counts[k]!,
-        avgNetExcessDecimal: netSum[k]! / counts[k]!,
-      ),
+      () {
+        final count = counts[k]!;
+        final hitRate = (hits[k] ?? 0) / count;
+        final expHit = expProbSum[k]! / count;
+        return CalibrationBucket(
+          key: k,
+          count: count,
+          hits: hits[k] ?? 0,
+          hitRate: hitRate,
+          avgGrossExcessDecimal: grossSum[k]! / count,
+          avgNetExcessDecimal: netSum[k]! / count,
+          expectedHitRate: expHit,
+          overconfidenceGap: hitRate - expHit,
+        );
+      }(),
   ];
+}
+
+String _vixRegimeKey(MarketHypothesis h) {
+  final vix = h.macroContext?.vix;
+  if (vix == null) return 'No Macro Stamp';
+  return vix < 18.0 ? 'VIX < 18 (Low Vol)' : 'VIX >= 18 (Elevated)';
 }
 
 /// Computes hit rate and average gross/net excess returns grouped by
@@ -250,20 +277,34 @@ CalibrationSummary computeCalibrationSummary({
   }
 
   final totalHits = pairs.where((p) => p.$2.hit).length;
+  final overallHitRate = totalHits / pairs.length;
   final totalGross =
       pairs.fold<double>(0.0, (acc, p) => acc + p.$2.excessReturnDecimal);
   final totalNet =
       pairs.fold<double>(0.0, (acc, p) => acc + p.$2.netExcessReturnDecimal);
+  final totalExpProb =
+      pairs.fold<double>(0.0, (acc, p) => acc + (p.$1.confidence / 5.0));
+  final expectedHitRate = totalExpProb / pairs.length;
+  final brierSum = pairs.fold<double>(0.0, (acc, p) {
+    final prob = p.$1.confidence / 5.0;
+    final y = p.$2.hit ? 1.0 : 0.0;
+    final diff = prob - y;
+    return acc + diff * diff;
+  });
 
   return CalibrationSummary(
     totalReviewed: pairs.length,
     totalHits: totalHits,
-    overallHitRate: totalHits / pairs.length,
+    overallHitRate: overallHitRate,
+    expectedHitRate: expectedHitRate,
+    overconfidenceGap: overallHitRate - expectedHitRate,
+    brierScore: brierSum / pairs.length,
     avgGrossExcessDecimal: totalGross / pairs.length,
     avgNetExcessDecimal: totalNet / pairs.length,
     byConfidence: _groupCalibration(pairs, (h) => '${h.confidence}'),
     byCategory: _groupCalibration(pairs, (h) => h.category.name),
     byHorizonDays: _groupCalibration(pairs, (h) => '${h.horizonDays}'),
     byDecision: _groupCalibration(pairs, (h) => h.decision.name),
+    byVixRegime: _groupCalibration(pairs, _vixRegimeKey),
   );
 }

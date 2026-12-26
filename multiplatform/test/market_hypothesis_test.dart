@@ -1,6 +1,7 @@
 import 'package:financial_calculator/engine/hypothesis_evaluation_engine.dart';
 import 'package:financial_calculator/models/market_hypothesis.dart';
 import 'package:financial_calculator/models/tool_validation.dart';
+import 'package:financial_calculator/services/hypothesis_context_service.dart';
 import 'package:financial_calculator/services/hypothesis_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -313,6 +314,63 @@ void main() {
 
       final h14 = summary.byHorizonDays.firstWhere((b) => b.key == '14');
       expect(h14.hitRate, closeTo(1.0, 1e-6));
+
+      // Overconfidence gap: expected = (1.0 + 1.0 + 0.4) / 3 = 0.8, actual = 2/3
+      expect(summary.expectedHitRate, closeTo(0.8, 1e-6));
+      expect(summary.overconfidenceGap, closeTo((2 / 3) - 0.8, 1e-6));
+      // Brier = ((1-1)^2 + (1-0)^2 + (0.4-1)^2) / 3 = 1.36 / 3
+      expect(summary.brierScore, closeTo(1.36 / 3, 1e-6));
+      // Sample hypotheses all have VIX 15.2 -> Low Vol bucket
+      expect(summary.byVixRegime.length, 1);
+      expect(summary.byVixRegime.first.key, 'VIX < 18 (Low Vol)');
+    });
+  });
+
+  group('HypothesisContextService & HypothesisArticle excerpt', () {
+    test('round-trips article excerpt in JSON', () {
+      const a = HypothesisArticle(
+        title: '8-K Filing',
+        url: 'https://www.sec.gov/example',
+        source: 'SEC',
+        excerpt: 'Raised FY revenue outlook by 8%.',
+      );
+      final decoded = HypothesisArticle.fromJson(a.toJson());
+      expect(decoded.excerpt, a.excerpt);
+      expect(decoded.url, a.url);
+    });
+
+    test('isRecentAsOfDate guards live news on backdated theses', () {
+      final now = DateTime(2026, 12, 26);
+      expect(
+        HypothesisContextService.isRecentAsOfDate('2026-12-24', now: now),
+        isTrue,
+      );
+      expect(
+        HypothesisContextService.isRecentAsOfDate('2026-12-01', now: now),
+        isFalse,
+      );
+    });
+
+    test('estimateDefaultFrictionBps distinguishes ultra-liquid ETFs vs stocks',
+        () {
+      final etfBps = HypothesisContextService.estimateDefaultFrictionBps(
+        ['VOO'],
+        benchmarkTicker: 'SPY',
+      );
+      final stockBps = HypothesisContextService.estimateDefaultFrictionBps(
+        ['ACME'],
+        benchmarkTicker: 'SPY',
+      );
+      expect(etfBps, closeTo(3.0, 1e-6));
+      expect(stockBps, greaterThan(etfBps));
+    });
+
+    test('buildAiThesisPrompt includes schema tool name and enums', () {
+      final prompt =
+          HypothesisContextService.buildAiThesisPrompt(asOfDate: '2026-12-26');
+      expect(prompt, contains('"tool": "hypothesis_journal"'));
+      expect(prompt, contains('2026-12-26'));
+      expect(prompt, contains('relativeOutperform'));
     });
   });
 }
