@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/series_provenance.dart';
 import 'diagnostics_log.dart';
 import 'ticker_universe_store.dart';
 
@@ -123,6 +124,7 @@ class WorkspaceContext extends ChangeNotifier {
   String _benchmarkTicker = 'VOO';
   double _riskFreeRateAnnual = 0.03;
   DateWindowPreset _dateWindow = DateWindowPreset.max;
+  String? _asOfDate;
   bool _loaded = false;
 
   GuidedWorkflow? _activeWorkflow;
@@ -137,6 +139,10 @@ class WorkspaceContext extends ChangeNotifier {
   String get benchmarkTicker => _benchmarkTicker;
   double get riskFreeRateAnnual => _riskFreeRateAnnual;
   DateWindowPreset get dateWindow => _dateWindow;
+  /// Optional point-in-time cutoff (`YYYY-MM` or `YYYY-MM-DD`). Null = live.
+  String? get asOfDate => _asOfDate;
+  /// Normalized `YYYY-MM` cutoff for monthly return engines, or null = live.
+  String? get asOfYm => normalizeAsOfYm(_asOfDate);
   GuidedWorkflow? get activeWorkflow => _activeWorkflow;
   int get workflowStepIndex => _workflowStepIndex;
 
@@ -170,6 +176,10 @@ class WorkspaceContext extends ChangeNotifier {
           orElse: () => DateWindowPreset.max,
         );
       }
+      final savedAsOf = prefs.getString('${_prefsKey}_as_of');
+      _asOfDate = (savedAsOf != null && savedAsOf.trim().isNotEmpty)
+          ? savedAsOf.trim()
+          : null;
       notifyListeners();
       // Auto-restore local ticker folder & resolve active base tickers
       await TickerUniverseStore.instance.ensureRestoredAndResolve(_activeTickers);
@@ -191,6 +201,11 @@ class WorkspaceContext extends ChangeNotifier {
       await prefs.setString('${_prefsKey}_bench', _benchmarkTicker);
       await prefs.setDouble('${_prefsKey}_rf', _riskFreeRateAnnual);
       await prefs.setString('${_prefsKey}_win', _dateWindow.name);
+      if (_asOfDate != null && _asOfDate!.isNotEmpty) {
+        await prefs.setString('${_prefsKey}_as_of', _asOfDate!);
+      } else {
+        await prefs.remove('${_prefsKey}_as_of');
+      }
     } catch (_) {}
   }
 
@@ -255,6 +270,23 @@ class WorkspaceContext extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sets the global point-in-time cutoff (`YYYY-MM` or `YYYY-MM-DD`).
+  /// Passing null or blank returns to live (unbounded) mode.
+  void setAsOfDate(String? raw) {
+    final cleaned = raw?.trim();
+    if (cleaned == null || cleaned.isEmpty) {
+      if (_asOfDate == null) return;
+      _asOfDate = null;
+    } else if (RegExp(r'^\d{4}-\d{2}(-\d{2})?$').hasMatch(cleaned)) {
+      if (_asOfDate == cleaned) return;
+      _asOfDate = cleaned;
+    } else {
+      return;
+    }
+    _savePrefs();
+    notifyListeners();
+  }
+
   void startWorkflow(GuidedWorkflow workflow, {int stepIndex = 0}) {
     _activeWorkflow = workflow;
     _workflowStepIndex = stepIndex.clamp(0, workflow.steps.length - 1);
@@ -298,6 +330,7 @@ class WorkspaceContext extends ChangeNotifier {
     _benchmarkTicker = 'VOO';
     _riskFreeRateAnnual = 0.03;
     _dateWindow = DateWindowPreset.max;
+    _asOfDate = null;
     _savePrefs();
     notifyListeners();
   }

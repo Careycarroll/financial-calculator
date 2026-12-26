@@ -128,12 +128,14 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final allFunds = <FactorFund>[
+    final asOfYm = _ws.asOfYm;
+    final effFactorSeries = trimFactorSeriesAsOf(ds.factorSeries, asOfYm);
+    final allFunds = trimFactorFundsAsOf(<FactorFund>[
       ...ds.preloadedFunds,
       ...TickerUniverseStore.instance.importedFunds.where(
         (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
       ),
-    ];
+    ], asOfYm);
 
     final model = ds.models.firstWhere(
       (m) => m.id == _selectedModelId,
@@ -145,7 +147,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
       orElse: () => allFunds.first,
     );
 
-    var aligned = alignFundWithFactors(focusFund.returns, ds.factorSeries);
+    var aligned = alignFundWithFactors(focusFund.returns, effFactorSeries);
     final windowMonths = _ws.dateWindow.months;
     if (windowMonths != null && aligned.length > windowMonths) {
       aligned = aligned.sublist(aligned.length - windowMonths);
@@ -177,7 +179,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
     }
 
     final factorStats = computeFactorStatistics(
-      ds.factorSeries,
+      effFactorSeries,
       model.factors,
       definitions: ds.definitions,
       maxMonths: windowMonths,
@@ -195,7 +197,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
     for (final ticker in _activeTickers) {
       final f = allFunds.where((x) => x.ticker == ticker).firstOrNull;
       if (f == null) continue;
-      var fAligned = alignFundWithFactors(f.returns, ds.factorSeries);
+      var fAligned = alignFundWithFactors(f.returns, effFactorSeries);
       if (windowMonths != null && fAligned.length > windowMonths) {
         fAligned = fAligned.sublist(fAligned.length - windowMonths);
       }
@@ -219,15 +221,23 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
     return StudioScaffold(
       captureKey: _chartCaptureKey,
       title: 'Factor Regression & Style Analysis',
-      subtitle:
-          'Multivariate OLS across Kenneth French factors (${ds.factorSeries.first.date} to ${ds.factorSeries.last.date}) · ${model.name}',
+      subtitle: effFactorSeries.isEmpty
+          ? 'No factor observations on or before $asOfYm · ${model.name}'
+          : 'Multivariate OLS across Kenneth French factors (${effFactorSeries.first.date} to ${effFactorSeries.last.date}) · ${model.name}',
       jsonIoButton: ToolJsonIoButton(
           toolId: 'factor_regression',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'factor_regression',
             dataSnapshotId: MarketSnapshotService.idForFactorFunds(
               [focusFund],
-              factorSeries: ds.factorSeries,
+              factorSeries: effFactorSeries,
+              asOfDate: asOfYm,
+            ),
+            asOfDate: asOfYm,
+            provenance: buildFundsProvenanceSummary(
+              [focusFund],
+              factorSeries: effFactorSeries,
+              asOfDate: asOfYm,
             ),
             inputs: {
               'focusTicker': focusFund.ticker,

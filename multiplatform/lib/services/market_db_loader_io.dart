@@ -2,6 +2,7 @@ import '../engine/factor_engine.dart';
 import '../engine/hypothesis_evaluation_engine.dart';
 import '../features/investment_db/data/market_db.dart';
 import '../models/market_hypothesis.dart';
+import '../models/series_provenance.dart';
 
 MarketDb? _sharedDb;
 bool _attemptedOpen = false;
@@ -29,11 +30,16 @@ Future<List<String>> listMarketDbTickers() async {
   return _cachedSymbols!;
 }
 
-Future<FactorFund?> loadMarketDbTicker(String symbol) async {
+Future<FactorFund?> loadMarketDbTicker(
+  String symbol, {
+  String? asOfDate,
+}) async {
   final db = await _getDb();
   if (db == null) return null;
   final sym = symbol.trim().toUpperCase();
-  final pts = await db.getSeries(sym, 'ticker');
+  final cutoff = normalizeAsOfDailyCutoff(asOfDate);
+  final meta = await db.getSeriesWithMeta(sym, 'ticker', asOfDate: cutoff);
+  final pts = meta.points;
   if (pts.length < 2) return null;
 
   // Convert daily closes to month-end returns (YYYY-MM) matching FactorFund.
@@ -61,18 +67,40 @@ Future<FactorFund?> loadMarketDbTicker(String symbol) async {
   }
   if (returns.isEmpty) return null;
 
+  final note = meta.source == 'yfinance'
+      ? 'Legacy DB rows written before adj_fallback tracking; re-sync to verify.'
+      : (meta.hasAdjFallback
+          ? '${meta.adjFallbackCount} daily row(s) fell back from missing adj_close to close.'
+          : null);
+
   return FactorFund(
     ticker: sym,
     name: '$sym (Market DB)',
     returns: returns,
+    provenance: SeriesProvenance(
+      source: meta.source,
+      adjustmentType: PriceAdjustmentType.totalReturnAdj,
+      asOfDate: normalizeAsOfYm(asOfDate),
+      firstDate: returns.first.date,
+      lastDate: returns.last.date,
+      fetchedAt: meta.maxUpdatedAt,
+      observationCount: returns.length,
+      hasAdjustmentFallback: meta.hasAdjFallback,
+      vintageStatus: DataVintageStatus.latestRevised,
+      note: note,
+    ),
   );
 }
 
-Future<List<DailyPricePoint>> loadMarketDbDailySeries(String symbol) async {
+Future<List<DailyPricePoint>> loadMarketDbDailySeries(
+  String symbol, {
+  String? asOfDate,
+}) async {
   final db = await _getDb();
   if (db == null) return const [];
   final sym = symbol.trim().toUpperCase();
-  final pts = await db.getSeries(sym, 'ticker');
+  final cutoff = normalizeAsOfDailyCutoff(asOfDate);
+  final pts = await db.getSeries(sym, 'ticker', asOfDate: cutoff);
   if (pts.isEmpty) return const [];
   final out = <DailyPricePoint>[
     for (final p in pts)

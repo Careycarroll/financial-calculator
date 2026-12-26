@@ -122,12 +122,13 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final allFunds = <FactorFund>[
+    final asOfYm = _ws.asOfYm;
+    final allFunds = trimFactorFundsAsOf(<FactorFund>[
       ...ds.preloadedFunds,
       ...TickerUniverseStore.instance.importedFunds.where(
         (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
       ),
-    ];
+    ], asOfYm);
     final fundMap = {for (final f in allFunds) f.ticker: f};
     final activeFunds = _ws.activeTickers
         .map((t) => fundMap[t])
@@ -144,6 +145,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
     final histAnnuals = computeBlendedAnnualReturns(activeFunds, weightsMap);
     final cacheKey = [
       activeFunds.map((f) => f.ticker).join(','),
+      asOfYm ?? '',
       weightsMap.entries
           .map((e) => '${e.key}:${e.value.toStringAsFixed(2)}')
           .join(','),
@@ -219,7 +221,14 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
         buildExportEnvelope: () => ToolIoEnvelope.now(
           tool: 'monte_carlo',
           dataSnapshotId: histAnnuals.isNotEmpty
-              ? MarketSnapshotService.idForFactorFunds(activeFunds)
+              ? MarketSnapshotService.idForFactorFunds(
+                  activeFunds,
+                  asOfDate: asOfYm,
+                )
+              : null,
+          asOfDate: histAnnuals.isNotEmpty ? asOfYm : null,
+          provenance: histAnnuals.isNotEmpty
+              ? buildFundsProvenanceSummary(activeFunds, asOfDate: asOfYm)
               : null,
           seed: 42,
           inputs: {

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../engine/csv_ticker_parser.dart';
+import '../models/series_provenance.dart';
 import '../features/investment_db/investment_db_studio_launcher.dart';
 import '../services/diagnostics_log.dart';
 import '../services/ticker_universe_store.dart';
@@ -65,6 +66,7 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
   int _dateCol = 0;
   int _valueCol = 1;
   CsvValueKind _valueKind = CsvValueKind.price;
+  PriceAdjustmentType _adjustmentType = PriceAdjustmentType.unknown;
 
   static const _csvTemplate =
       'Date,Adj Close\n2024-01-02,100.00\n2024-02-01,103.50\n2024-03-01,106.20';
@@ -210,6 +212,7 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
         dateColIndex: _dateCol,
         valueColIndex: _valueCol,
         valueKind: _valueKind,
+        adjustmentType: _adjustmentType,
         filename: sym.isNotEmpty ? '$sym.csv' : 'custom.csv',
         tickerOverride: sym.isNotEmpty ? sym : null,
       );
@@ -217,6 +220,7 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
       _tickerCtrl.clear();
       setState(() {
         _inspection = null;
+        _adjustmentType = PriceAdjustmentType.unknown;
         _isError = false;
         _status =
             'Imported ${fund.ticker} (${fund.returns.length} monthly return points).';
@@ -466,6 +470,31 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                 ],
                 onChanged: (v) {
                   if (v != null) setState(() => _valueKind = v);
+                },
+              ),
+              DropdownButton<PriceAdjustmentType>(
+                value: _adjustmentType,
+                dropdownColor: AppColors.surfaceElevated,
+                items: const [
+                  DropdownMenuItem(
+                    value: PriceAdjustmentType.unknown,
+                    child: Text('Adjustment: Unknown'),
+                  ),
+                  DropdownMenuItem(
+                    value: PriceAdjustmentType.totalReturnAdj,
+                    child: Text('Total Return (Div + Split)'),
+                  ),
+                  DropdownMenuItem(
+                    value: PriceAdjustmentType.splitOnly,
+                    child: Text('Split-Adjusted Only'),
+                  ),
+                  DropdownMenuItem(
+                    value: PriceAdjustmentType.priceOnly,
+                    child: Text('Price Only (Unadjusted)'),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _adjustmentType = v);
                 },
               ),
             ],

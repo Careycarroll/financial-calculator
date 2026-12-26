@@ -1,3 +1,4 @@
+import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
 import '../factor_engine.dart';
 import '../portfolio_backtest_engine.dart';
@@ -69,22 +70,72 @@ ToolIoEnvelope runPortfolioBacktestFromEnvelope(
     if (parsed.isNotEmpty) perTickerHalfSpreadBps = parsed;
   }
 
+  final asOfRaw = envelope.asOfDate ?? (inp['asOfDate'] as String?);
+  final asOfYm = normalizeAsOfYm(asOfRaw);
+  final effHoldings = trimFactorFundsAsOf(holdings, asOfYm);
+  final effBenchmark = trimFactorFundAsOf(benchmark, asOfYm);
+  final rawEndYm = inp['endYm'] as String?;
+  final effectiveEndYm = (asOfYm != null &&
+          (rawEndYm == null ||
+              rawEndYm.isEmpty ||
+              asOfYm.compareTo(rawEndYm) < 0))
+      ? asOfYm
+      : rawEndYm;
+  final reinvestDividends = (inp['reinvestDividends'] as bool?) ?? true;
+  if (asOfYm != null) {
+    warnings.add(
+      ToolWarning(
+        code: ToolWarningCodes.asOfCutoffApplied,
+        message: 'Trimmed input observations to <= $asOfYm.',
+        field: 'asOfDate',
+      ),
+    );
+  }
+  if (!reinvestDividends) {
+    warnings.add(
+      const ToolWarning(
+        code: ToolWarningCodes.syntheticUnadjustedMode,
+        message:
+            'reinvestDividends=false subtracts synthetic estimated yield from adjusted returns rather than using true price-only series.',
+        field: 'reinvestDividends',
+      ),
+    );
+  }
+  final allEffFunds = [...effHoldings, effBenchmark];
+  if (allEffFunds.any((f) => f.provenance?.hasAdjustmentFallback == true)) {
+    warnings.add(
+      const ToolWarning(
+        code: ToolWarningCodes.adjustmentFallbackDetected,
+        message:
+            'One or more series contain rows that fell back from missing adj_close to close.',
+        field: 'provenance',
+      ),
+    );
+  }
+
   final res = runPortfolioBacktest(
-    holdings: holdings,
+    holdings: effHoldings,
     weightsPct: weightsPct,
-    benchmark: benchmark,
+    benchmark: effBenchmark,
     initialBalance: initialBalance,
     monthlyContribution: (inp['monthlyContribution'] as num?)?.toDouble() ?? 0.0,
     rebalance: rebalance,
-    reinvestDividends: (inp['reinvestDividends'] as bool?) ?? true,
+    reinvestDividends: reinvestDividends,
     expenseRatioAnnual: (inp['expenseRatioAnnual'] as num?)?.toDouble() ?? 0.0,
     rebalanceCostBps: (inp['rebalanceCostBps'] as num?)?.toDouble() ?? 0.0,
     perTickerHalfSpreadBps: perTickerHalfSpreadBps,
     annualRf: (inp['annualRf'] as num?)?.toDouble() ?? 0.03,
     startYm: inp['startYm'] as String?,
-    endYm: inp['endYm'] as String?,
+    endYm: effectiveEndYm,
     includeYtd: (inp['includeYtd'] as bool?) ?? true,
     maxMonths: (inp['maxMonths'] as num?)?.toInt(),
+  );
+
+  final provenance = buildFundsProvenanceSummary(
+    allEffFunds,
+    asOfDate: asOfYm,
+    effectiveAdjustmentOverride:
+        reinvestDividends ? null : PriceAdjustmentType.syntheticUnadjusted,
   );
 
   Map<String, dynamic> statsJson(PortfolioSummaryStats s) => {
@@ -106,12 +157,14 @@ ToolIoEnvelope runPortfolioBacktestFromEnvelope(
   return ToolIoEnvelope.now(
     tool: 'portfolio_backtest',
     dataSnapshotId: envelope.dataSnapshotId,
+    asOfDate: asOfYm,
+    provenance: provenance,
     inputs: inp,
     outputs: {
       'portfolio': statsJson(res.portfolioStats),
       'benchmark': statsJson(res.benchmarkStats),
-      'benchmarkTicker': benchmark.ticker,
-      'holdings': [for (final h in holdings) h.ticker],
+      'benchmarkTicker': effBenchmark.ticker,
+      'holdings': [for (final h in effHoldings) h.ticker],
       'months': res.months,
     },
     warnings: warnings,

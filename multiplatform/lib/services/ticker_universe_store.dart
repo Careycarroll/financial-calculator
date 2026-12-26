@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/csv_ticker_parser.dart';
 import '../engine/factor_engine.dart';
+import '../models/series_provenance.dart';
 import 'local_folder_scanner_stub.dart'
     if (dart.library.io) 'local_folder_scanner_io.dart' as scanner;
 import 'market_db_loader_stub.dart'
@@ -81,12 +82,15 @@ class TickerUniverseStore extends ChangeNotifier {
     String filename = 'custom.csv',
     String? tickerOverride,
     String? nameOverride,
+    PriceAdjustmentType? adjustmentTypeOverride,
   }) {
     final fund = parseCsvToFactorFund(
       text,
       filename: filename,
       tickerOverride: tickerOverride,
       nameOverride: nameOverride,
+      source: 'local_csv',
+      adjustmentTypeOverride: adjustmentTypeOverride,
     );
     _importedFunds[fund.ticker] = fund;
     notifyListeners();
@@ -101,6 +105,7 @@ class TickerUniverseStore extends ChangeNotifier {
     String filename = 'custom.csv',
     String? tickerOverride,
     String? nameOverride,
+    PriceAdjustmentType adjustmentType = PriceAdjustmentType.unknown,
   }) {
     final fund = parseMappedTableToFactorFund(
       text,
@@ -110,6 +115,8 @@ class TickerUniverseStore extends ChangeNotifier {
       filename: filename,
       tickerOverride: tickerOverride,
       nameOverride: nameOverride,
+      adjustmentType: adjustmentType,
+      source: 'local_csv',
     );
     _importedFunds[fund.ticker] = fund;
     notifyListeners();
@@ -154,6 +161,7 @@ class TickerUniverseStore extends ChangeNotifier {
             filename: filePath,
             tickerOverride: sym,
             nameOverride: '$sym (Local Data)',
+            source: 'local_folder',
           );
           _importedFunds[sym] = fund;
           found.add(fund);

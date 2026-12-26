@@ -124,22 +124,24 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    final asOfYm = _ws.asOfYm;
+    final effFactorSeries = trimFactorSeriesAsOf(ds.factorSeries, asOfYm);
     final mktProxy = FactorFund(
       ticker: 'MKT',
       name: 'Broad Market (FF Mkt-RF + RF)',
       returns: [
-        for (final pt in ds.factorSeries)
+        for (final pt in effFactorSeries)
           MonthlyReturnPoint(date: pt.date, ret: pt.mktRf + pt.rf),
       ],
     );
 
-    final allFunds = <FactorFund>[
+    final allFunds = trimFactorFundsAsOf(<FactorFund>[
       mktProxy,
       ...ds.preloadedFunds,
       ...TickerUniverseStore.instance.importedFunds.where(
         (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
       ),
-    ];
+    ], asOfYm);
     final fundMap = {for (final f in allFunds) f.ticker: f};
 
     // Resolve benchmark (fallback to MKT proxy if workspace benchmark isn't loaded yet)
@@ -183,7 +185,15 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
           toolId: 'capm',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'capm',
-            dataSnapshotId: MarketSnapshotService.idForFactorFunds(activeFunds),
+            dataSnapshotId: MarketSnapshotService.idForFactorFunds(
+              activeFunds,
+              asOfDate: asOfYm,
+            ),
+            asOfDate: asOfYm,
+            provenance: buildFundsProvenanceSummary(
+              activeFunds,
+              asOfDate: asOfYm,
+            ),
             inputs: {
               'benchmarkTicker': benchFund.ticker,
               'annualRf': rf,

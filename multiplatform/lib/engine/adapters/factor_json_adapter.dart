@@ -1,3 +1,4 @@
+import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
 import '../factor_engine.dart';
 
@@ -29,8 +30,24 @@ ToolIoEnvelope runFactorRegressionFromEnvelope(
   }
 
   final warnings = <ToolWarning>[];
+  final asOfYm =
+      normalizeAsOfYm(envelope.asOfDate ?? (inp['asOfDate'] as String?));
+  final effAligned = asOfYm == null
+      ? alignedData
+      : alignedData
+          .where((p) => p.date.compareTo(asOfYm) <= 0)
+          .toList(growable: false);
+  if (asOfYm != null) {
+    warnings.add(
+      ToolWarning(
+        code: ToolWarningCodes.asOfCutoffApplied,
+        message: 'Trimmed aligned factor observations to <= $asOfYm.',
+        field: 'asOfDate',
+      ),
+    );
+  }
   final res = runMultivariateRegression(
-    alignedData,
+    effAligned,
     factorKeys,
     definitions: definitions,
   );
@@ -45,9 +62,35 @@ ToolIoEnvelope runFactorRegressionFromEnvelope(
     );
   }
 
+  final provenance = <String, dynamic>{
+    'asOfDate': ?asOfYm,
+    'sources': ['aligned_factor_input'],
+    'adjustmentTypes': [PriceAdjustmentType.unknown.name],
+    'hasMixedSources': false,
+    'hasMixedAdjustments': false,
+    'hasAdjustmentFallback': false,
+    if (asOfYm != null) 'vintageStatus': DataVintageStatus.latestRevised.name,
+    'series': {
+      'ALIGNED_INPUT': {
+        'source': 'aligned_factor_input',
+        'adjustmentType': PriceAdjustmentType.unknown.name,
+        'asOfDate': ?asOfYm,
+        if (effAligned.isNotEmpty) 'firstDate': effAligned.first.date,
+        if (effAligned.isNotEmpty) 'lastDate': effAligned.last.date,
+        'observationCount': effAligned.length,
+        'vintageStatus': (asOfYm != null
+                ? DataVintageStatus.latestRevised
+                : DataVintageStatus.unknown)
+            .name,
+      },
+    },
+  };
+
   return ToolIoEnvelope.now(
     tool: 'factor_regression',
     dataSnapshotId: envelope.dataSnapshotId,
+    asOfDate: asOfYm,
+    provenance: provenance,
     inputs: inp,
     warnings: warnings,
     outputs: {

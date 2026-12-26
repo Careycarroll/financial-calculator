@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'series_provenance.dart';
 import 'tool_io_envelope.dart';
 
 /// Immutable, content-addressed snapshot of market price / macro observations
@@ -9,11 +10,13 @@ class MarketDataSnapshot {
   final String snapshotId;
   final String asOfDate;
   final Map<String, List<({String date, double value})>> series;
+  final Map<String, SeriesProvenance>? provenance;
 
   const MarketDataSnapshot({
     required this.snapshotId,
     required this.asOfDate,
     required this.series,
+    this.provenance,
   });
 
   /// Builds a frozen snapshot by trimming any observations after [asOfDate]
@@ -21,6 +24,7 @@ class MarketDataSnapshot {
   factory MarketDataSnapshot.freeze({
     required String asOfDate,
     required Map<String, List<({String date, double value})>> series,
+    Map<String, SeriesProvenance>? provenance,
   }) {
     final trimmed = <String, List<({String date, double value})>>{};
     final sortedKeys = series.keys.toList()..sort();
@@ -31,11 +35,27 @@ class MarketDataSnapshot {
         ..sort((a, b) => a.date.compareTo(b.date));
       trimmed[k] = pts;
     }
+    Map<String, SeriesProvenance>? frozenProv;
+    if (provenance != null && provenance.isNotEmpty) {
+      frozenProv = {
+        for (final k in sortedKeys)
+          if (provenance.containsKey(k))
+            k: provenance[k]!.copyWith(
+              asOfDate: asOfDate,
+              firstDate: trimmed[k]!.isNotEmpty ? trimmed[k]!.first.date : null,
+              lastDate: trimmed[k]!.isNotEmpty ? trimmed[k]!.last.date : null,
+              observationCount: trimmed[k]!.length,
+              vintageStatus: DataVintageStatus.frozenSnapshot,
+            ),
+      };
+      if (frozenProv.isEmpty) frozenProv = null;
+    }
     final id = computeSnapshotId(asOfDate: asOfDate, series: trimmed);
     return MarketDataSnapshot(
       snapshotId: id,
       asOfDate: asOfDate,
       series: trimmed,
+      provenance: frozenProv,
     );
   }
 
@@ -73,6 +93,11 @@ class MarketDataSnapshot {
                 {'date': p.date, 'value': p.value},
             ],
         },
+        if (provenance != null && provenance!.isNotEmpty)
+          'provenance': {
+            for (final entry in provenance!.entries)
+              entry.key: entry.value.toJson(),
+          },
       };
 
   factory MarketDataSnapshot.fromJson(Map<String, dynamic> json) {
@@ -96,12 +121,25 @@ class MarketDataSnapshot {
             ),
       ];
     }
+    Map<String, SeriesProvenance>? parsedProv;
+    final rawProv = json['provenance'];
+    if (rawProv is Map && rawProv.isNotEmpty) {
+      parsedProv = {
+        for (final entry in rawProv.entries)
+          if (entry.value is Map)
+            entry.key.toString(): SeriesProvenance.fromJson(
+              Map<String, dynamic>.from(entry.value as Map),
+            ),
+      };
+      if (parsedProv.isEmpty) parsedProv = null;
+    }
     final id = (json['snapshotId'] as String?) ??
         computeSnapshotId(asOfDate: asOfDate, series: parsed);
     return MarketDataSnapshot(
       snapshotId: id,
       asOfDate: asOfDate,
       series: parsed,
+      provenance: parsedProv,
     );
   }
 }

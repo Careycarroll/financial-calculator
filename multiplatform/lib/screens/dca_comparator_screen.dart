@@ -126,12 +126,13 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final allFunds = <FactorFund>[
+    final asOfYm = _ws.asOfYm;
+    final allFunds = trimFactorFundsAsOf(<FactorFund>[
       ...ds.preloadedFunds,
       ...TickerUniverseStore.instance.importedFunds.where(
         (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
       ),
-    ];
+    ], asOfYm);
     final fundMap = {for (final f in allFunds) f.ticker: f};
     final activeFunds = _ws.activeTickers
         .map((t) => fundMap[t])
@@ -142,7 +143,7 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
         '${activeFunds.map((f) => f.ticker).join(",")}|'
         '${activeFunds.map((f) => _ws.weightsPct[f.ticker] ?? "").join(",")}|'
         '${allFunds.length}|$_totalCapital|$_dcaMonths|'
-        '${_ws.riskFreeRateAnnual}|$_cashEarnsRf|${_ws.dateWindow.months}';
+        '${_ws.riskFreeRateAnnual}|$_cashEarnsRf|${_ws.dateWindow.months}|${asOfYm ?? ""}';
     DcaComparisonResult? res;
     String? err;
     if (_cachedDcaKey == dcaKey) {
@@ -177,7 +178,15 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
           toolId: 'dca',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'dca',
-            dataSnapshotId: MarketSnapshotService.idForFactorFunds(activeFunds),
+            dataSnapshotId: MarketSnapshotService.idForFactorFunds(
+              activeFunds,
+              asOfDate: asOfYm,
+            ),
+            asOfDate: asOfYm,
+            provenance: buildFundsProvenanceSummary(
+              activeFunds,
+              asOfDate: asOfYm,
+            ),
             inputs: {
               'totalCapital': _totalCapital,
               'dcaMonths': _dcaMonths,

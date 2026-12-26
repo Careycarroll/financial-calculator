@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/services.dart' show rootBundle;
+import '../models/series_provenance.dart';
 
 class FactorDefinition {
   final String id;
@@ -75,24 +76,127 @@ class FactorFund {
   final String ticker;
   final String name;
   final List<MonthlyReturnPoint> returns;
+  final SeriesProvenance? provenance;
 
   const FactorFund({
     required this.ticker,
     required this.name,
     required this.returns,
+    this.provenance,
   });
 
-  factory FactorFund.fromJson(Map<String, dynamic> json) {
+  factory FactorFund.fromJson(
+    Map<String, dynamic> json, {
+    SeriesProvenance? defaultProvenance,
+  }) {
     final rawList = (json['data'] ?? json['returns']) as List;
     final rawReturns = rawList
         .map((e) => MonthlyReturnPoint.fromJson(e as Map<String, dynamic>))
         .toList();
+    final rawProv = json['provenance'];
+    final prov = rawProv is Map
+        ? SeriesProvenance.fromJson(Map<String, dynamic>.from(rawProv))
+        : defaultProvenance?.copyWith(
+            firstDate: rawReturns.isNotEmpty ? rawReturns.first.date : null,
+            lastDate: rawReturns.isNotEmpty ? rawReturns.last.date : null,
+            observationCount: rawReturns.length,
+          );
     return FactorFund(
       ticker: (json['ticker'] as String).toUpperCase(),
       name: (json['name'] as String?) ?? (json['ticker'] as String),
       returns: rawReturns,
+      provenance: prov,
     );
   }
+}
+
+/// Returns [fund] with observations strictly trimmed to `<= asOfDate`
+/// (`YYYY-MM` or `YYYY-MM-DD`). Returns [fund] unchanged when [asOfDate] is
+/// null or empty.
+FactorFund trimFactorFundAsOf(FactorFund fund, String? asOfDate) {
+  final cutoff = normalizeAsOfYm(asOfDate);
+  if (cutoff == null) return fund;
+  final trimmed = fund.returns
+      .where((p) => p.date.compareTo(cutoff) <= 0)
+      .toList(growable: false);
+  final baseProv = fund.provenance ??
+      const SeriesProvenance(source: 'unknown');
+  return FactorFund(
+    ticker: fund.ticker,
+    name: fund.name,
+    returns: trimmed,
+    provenance: baseProv.copyWith(
+      asOfDate: cutoff,
+      firstDate: trimmed.isNotEmpty ? trimmed.first.date : null,
+      lastDate: trimmed.isNotEmpty ? trimmed.last.date : null,
+      observationCount: trimmed.length,
+    ),
+  );
+}
+
+/// Trims every fund in [funds] strictly to `<= asOfDate`.
+List<FactorFund> trimFactorFundsAsOf(List<FactorFund> funds, String? asOfDate) {
+  final cutoff = normalizeAsOfYm(asOfDate);
+  if (cutoff == null) return funds;
+  return [for (final f in funds) trimFactorFundAsOf(f, cutoff)];
+}
+
+/// Trims Fama-French factor observations strictly to `<= asOfDate`.
+List<FactorObservation> trimFactorSeriesAsOf(
+  List<FactorObservation> series,
+  String? asOfDate,
+) {
+  final cutoff = normalizeAsOfYm(asOfDate);
+  if (cutoff == null) return series;
+  return series
+      .where((o) => o.date.compareTo(cutoff) <= 0)
+      .toList(growable: false);
+}
+
+/// Builds a canonical provenance map across [funds] (and optional
+/// [factorSeries]) suitable for `ToolIoEnvelope.provenance`.
+Map<String, dynamic> buildFundsProvenanceSummary(
+  List<FactorFund> funds, {
+  List<FactorObservation>? factorSeries,
+  String? asOfDate,
+  PriceAdjustmentType? effectiveAdjustmentOverride,
+  String? note,
+}) {
+  final cutoff = normalizeAsOfYm(asOfDate);
+  final bySeries = <String, SeriesProvenance>{};
+  for (final fund in funds) {
+    final sym = fund.ticker.trim().toUpperCase();
+    if (sym.isEmpty) continue;
+    final base = fund.provenance ??
+        const SeriesProvenance(
+          source: 'unknown',
+          adjustmentType: PriceAdjustmentType.unknown,
+        );
+    bySeries[sym] = base.copyWith(
+      asOfDate: cutoff ?? base.asOfDate,
+      firstDate: fund.returns.isNotEmpty ? fund.returns.first.date : base.firstDate,
+      lastDate: fund.returns.isNotEmpty ? fund.returns.last.date : base.lastDate,
+      observationCount: fund.returns.length,
+    );
+  }
+  if (factorSeries != null && factorSeries.isNotEmpty) {
+    bySeries['__FF_FACTORS__'] = SeriesProvenance(
+      source: 'bundled_json',
+      adjustmentType: PriceAdjustmentType.macroLevel,
+      asOfDate: cutoff,
+      firstDate: factorSeries.first.date,
+      lastDate: factorSeries.last.date,
+      observationCount: factorSeries.length,
+      vintageStatus: DataVintageStatus.frozenSnapshot,
+      note: 'Bundled Fama-French factor series',
+    );
+  }
+  return SeriesProvenance.summarizeMap(
+    bySeries,
+    asOfDate: cutoff,
+    effectiveAdjustmentOverride: effectiveAdjustmentOverride,
+    note: note,
+  );
 }
 
 class FactorObservation {
@@ -314,8 +418,19 @@ class FactorDataset {
     final models = (json['FACTOR_MODELS'] as List)
         .map((e) => FactorModel.fromJson(e as Map<String, dynamic>))
         .toList();
+    const bundledProv = SeriesProvenance(
+      source: 'bundled_json',
+      adjustmentType: PriceAdjustmentType.totalReturnAdj,
+      vintageStatus: DataVintageStatus.frozenSnapshot,
+      note: 'Bundled historical asset snapshot (monthly adjClose)',
+    );
     final funds = (json['PRELOADED_FACTOR_FUNDS'] as List)
-        .map((e) => FactorFund.fromJson(e as Map<String, dynamic>))
+        .map(
+          (e) => FactorFund.fromJson(
+            e as Map<String, dynamic>,
+            defaultProvenance: bundledProv,
+          ),
+        )
         .toList();
     final series = (json['FAMA_FRENCH_FACTORS'] as List)
         .map((e) => FactorObservation.fromJson(e as Map<String, dynamic>))

@@ -139,22 +139,24 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    final asOfYm = _ws.asOfYm;
+    final effFactorSeries = trimFactorSeriesAsOf(ds.factorSeries, asOfYm);
     final mktProxy = FactorFund(
       ticker: 'MKT',
       name: 'Broad Market (FF Mkt-RF + RF)',
       returns: [
-        for (final pt in ds.factorSeries)
+        for (final pt in effFactorSeries)
           MonthlyReturnPoint(date: pt.date, ret: pt.mktRf + pt.rf),
       ],
     );
 
-    final allFunds = <FactorFund>[
+    final allFunds = trimFactorFundsAsOf(<FactorFund>[
       mktProxy,
       ...ds.preloadedFunds,
       ...TickerUniverseStore.instance.importedFunds.where(
         (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
       ),
-    ];
+    ], asOfYm);
     final fundMap = {for (final f in allFunds) f.ticker: f};
 
     final focusFund = fundMap[_ws.focusTicker] ?? ds.preloadedFunds.first;
@@ -192,7 +194,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       final smbLoadings = <double>[];
       final hmlLoadings = <double>[];
       for (final f in candidateFunds) {
-        var aligned = alignFundWithFactors(f.returns, ds.factorSeries);
+        var aligned = alignFundWithFactors(f.returns, effFactorSeries);
         final w = _ws.dateWindow.months;
         if (w != null && aligned.length > w) {
           aligned = aligned.sublist(aligned.length - w);
@@ -240,7 +242,14 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
             tool: 'manager_performance',
             dataSnapshotId: MarketSnapshotService.idForFactorFunds(
               [focusFund, benchFund],
-              factorSeries: ds.factorSeries,
+              factorSeries: effFactorSeries,
+              asOfDate: asOfYm,
+            ),
+            asOfDate: asOfYm,
+            provenance: buildFundsProvenanceSummary(
+              [focusFund, benchFund],
+              factorSeries: effFactorSeries,
+              asOfDate: asOfYm,
             ),
             inputs: {'tickers': _ws.activeTickers},
           ),
@@ -464,7 +473,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                   onPressed: () {
                     final aligned = alignFundWithFactors(
                       focusFund.returns,
-                      ds.factorSeries,
+                      trimFactorSeriesAsOf(ds.factorSeries, _ws.asOfYm),
                     );
                     if (aligned.length > 6) {
                       final reg = runMultivariateRegression(aligned, const [

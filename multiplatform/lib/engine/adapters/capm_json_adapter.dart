@@ -1,3 +1,4 @@
+import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
 import '../capm_engine.dart';
 
@@ -13,23 +14,40 @@ ToolIoEnvelope runCapmFromEnvelope(
     throw FormatException('Expected tool "capm", got "${envelope.tool}".');
   }
   final warnings = <ToolWarning>[];
-  if (pairs.length < 3) {
+  final inp = envelope.inputs;
+  final asOfYm =
+      normalizeAsOfYm(envelope.asOfDate ?? (inp['asOfDate'] as String?));
+  final effPairs = asOfYm == null
+      ? pairs
+      : pairs
+          .where((p) => p.date.compareTo(asOfYm) <= 0)
+          .toList(growable: false);
+  if (asOfYm != null) {
+    warnings.add(
+      ToolWarning(
+        code: ToolWarningCodes.asOfCutoffApplied,
+        message: 'Trimmed aligned return pairs to <= $asOfYm.',
+        field: 'asOfDate',
+      ),
+    );
+  }
+  if (effPairs.length < 3) {
     warnings.add(
       ToolWarning(
         code: 'insufficient_observations',
-        message: 'CAPM regression needs at least 3 aligned pairs (got ${pairs.length}).',
+        message: 'CAPM regression needs at least 3 aligned pairs (got ${effPairs.length}).',
         field: 'pairs',
       ),
     );
   }
 
-  final inp = envelope.inputs;
   final annualRf = (inp['annualRf'] as num?)?.toDouble() ?? 0.0;
-  final stats = runCapmRegression(pairs, annualRf: annualRf);
+  final stats = runCapmRegression(effPairs, annualRf: annualRf);
 
   return ToolIoEnvelope.now(
     tool: 'capm',
     dataSnapshotId: envelope.dataSnapshotId,
+    asOfDate: asOfYm,
     inputs: inp,
     outputs: {
       'n': stats.n,

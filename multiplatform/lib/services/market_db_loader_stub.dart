@@ -4,9 +4,16 @@ import '../models/market_hypothesis.dart';
 
 Future<List<String>> listMarketDbTickers() async => const [];
 
-Future<FactorFund?> loadMarketDbTicker(String symbol) async => null;
+Future<FactorFund?> loadMarketDbTicker(
+  String symbol, {
+  String? asOfDate,
+}) async =>
+    null;
 
-Future<List<DailyPricePoint>> loadMarketDbDailySeries(String symbol) async =>
+Future<List<DailyPricePoint>> loadMarketDbDailySeries(
+  String symbol, {
+  String? asOfDate,
+}) async =>
     const [];
 
 Future<HypothesisMacroContext?> loadMarketDbMacroSnapshot(

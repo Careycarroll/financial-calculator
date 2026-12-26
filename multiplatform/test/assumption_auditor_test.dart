@@ -66,5 +66,27 @@ void main() {
       expect(codes, contains(AuditFlagCodes.concentratedWeight));
       expect(codes, contains(AuditFlagCodes.fatTailUnderstatement));
     });
+
+    test('flags mixed provenance, fallback rows, and unbounded asOfDate', () {
+      final mixed = ToolIoEnvelope.now(
+        tool: 'portfolio_backtest',
+        dataSnapshotId: 'snap_abcd',
+        provenance: {
+          'sources': ['local_csv', 'yahoo_chart_v8'],
+          'adjustmentTypes': ['priceOnly', 'totalReturnAdj'],
+          'hasMixedSources': true,
+          'hasMixedAdjustments': true,
+          'hasAdjustmentFallback': true,
+          'hasLegacyUnverifiedSource': true,
+        },
+        inputs: {'initialBalance': 10000.0},
+      );
+      final codes = AssumptionAuditor.audit(mixed).flags.map((f) => f.code).toSet();
+      expect(codes, contains(AuditFlagCodes.unboundedAsOfDate));
+      expect(codes, contains(AuditFlagCodes.mixedDataSources));
+      expect(codes, contains(AuditFlagCodes.mixedAdjustmentTypes));
+      expect(codes, contains(AuditFlagCodes.unadjustedFallback));
+      expect(codes, contains(AuditFlagCodes.legacyUnverifiedSource));
+    });
   });
 }

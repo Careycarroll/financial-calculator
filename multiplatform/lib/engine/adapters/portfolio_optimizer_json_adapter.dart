@@ -1,3 +1,4 @@
+import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
 import '../factor_engine.dart';
 import '../portfolio_optimizer_engine.dart';
@@ -47,10 +48,35 @@ ToolIoEnvelope runPortfolioOptimizerFromEnvelope(
     orElse: () => CovarianceEstimator.ledoitWolf,
   );
 
+  final asOfYm = normalizeAsOfYm(envelope.asOfDate ?? (inp['asOfDate'] as String?));
+  final effFunds = trimFactorFundsAsOf(funds, asOfYm);
+  final effBenchmark =
+      benchmark == null ? null : trimFactorFundAsOf(benchmark, asOfYm);
+  if (asOfYm != null) {
+    warnings.add(
+      ToolWarning(
+        code: ToolWarningCodes.asOfCutoffApplied,
+        message: 'Trimmed input observations to <= $asOfYm.',
+        field: 'asOfDate',
+      ),
+    );
+  }
+  if (effFunds.any((f) => f.provenance?.hasAdjustmentFallback == true) ||
+      effBenchmark?.provenance?.hasAdjustmentFallback == true) {
+    warnings.add(
+      const ToolWarning(
+        code: ToolWarningCodes.adjustmentFallbackDetected,
+        message:
+            'One or more series contain rows that fell back from missing adj_close to close.',
+        field: 'provenance',
+      ),
+    );
+  }
+
   final res = runMultiObjectiveOptimization(
-    funds: funds,
+    funds: effFunds,
     goal: goal,
-    benchmark: benchmark,
+    benchmark: effBenchmark,
     covEstimator: covEstimator,
     robustOptimization: (inp['robustOptimization'] as bool?) ?? false,
     compareAllMandates: (inp['compareAllMandates'] as bool?) ?? false,
@@ -62,9 +88,16 @@ ToolIoEnvelope runPortfolioOptimizerFromEnvelope(
     maxMonths: (inp['maxMonths'] as num?)?.toInt(),
   );
 
+  final provenance = buildFundsProvenanceSummary(
+    [...effFunds, ?effBenchmark],
+    asOfDate: asOfYm,
+  );
+
   return ToolIoEnvelope.now(
     tool: 'portfolio_optimizer',
     dataSnapshotId: envelope.dataSnapshotId,
+    asOfDate: asOfYm,
+    provenance: provenance,
     inputs: inp,
     outputs: {
       'goal': res.goal.name,

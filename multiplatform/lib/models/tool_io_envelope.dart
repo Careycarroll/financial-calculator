@@ -9,6 +9,10 @@ abstract final class ToolWarningCodes {
   static const String shortSample = 'short_sample';
   static const String covarianceRegularized = 'covariance_regularized';
   static const String defaultWeightsApplied = 'default_weights_applied';
+  static const String asOfCutoffApplied = 'as_of_cutoff_applied';
+  static const String adjustmentFallbackDetected =
+      'adjustment_fallback_detected';
+  static const String syntheticUnadjustedMode = 'synthetic_unadjusted_mode';
 }
 
 /// Machine-readable warning emitted alongside tool outputs so automated
@@ -58,6 +62,8 @@ class ToolIoEnvelope {
   final String tool;
   final String timestamp;
   final String? dataSnapshotId;
+  final String? asOfDate;
+  final Map<String, dynamic>? provenance;
   final int? seed;
   final String? runId;
   final Map<String, dynamic> inputs;
@@ -71,6 +77,8 @@ class ToolIoEnvelope {
     required this.tool,
     required this.timestamp,
     this.dataSnapshotId,
+    this.asOfDate,
+    this.provenance,
     this.seed,
     this.runId,
     required this.inputs,
@@ -105,6 +113,7 @@ class ToolIoEnvelope {
     required String tool,
     required Map<String, dynamic> inputs,
     String? dataSnapshotId,
+    String? asOfDate,
     int? seed,
   }) {
     final payload = canonicalJsonEncode({
@@ -113,6 +122,7 @@ class ToolIoEnvelope {
       'tool': tool,
       'inputs': inputs,
       'dataSnapshotId': ?dataSnapshotId,
+      'asOfDate': ?asOfDate,
       'seed': ?seed,
     });
     // Pure-Dart 64-bit FNV-1a hash (no external crypto dependency).
@@ -133,11 +143,16 @@ class ToolIoEnvelope {
     Map<String, dynamic>? outputs,
     String engineVersion = defaultEngineVersion,
     String? dataSnapshotId,
+    String? asOfDate,
+    Map<String, dynamic>? provenance,
     int? seed,
     String? runId,
     List<ToolWarning> warnings = const [],
     List<String> errors = const [],
   }) {
+    final normalizedAsOf = (asOfDate != null && asOfDate.trim().isNotEmpty)
+        ? asOfDate.trim()
+        : null;
     final resolvedRunId = runId ??
         computeRunId(
           schemaVersion: currentSchemaVersion,
@@ -145,6 +160,7 @@ class ToolIoEnvelope {
           tool: tool,
           inputs: inputs,
           dataSnapshotId: dataSnapshotId,
+          asOfDate: normalizedAsOf,
           seed: seed,
         );
     return ToolIoEnvelope(
@@ -153,6 +169,8 @@ class ToolIoEnvelope {
       tool: tool,
       timestamp: DateTime.now().toUtc().toIso8601String(),
       dataSnapshotId: dataSnapshotId,
+      asOfDate: normalizedAsOf,
+      provenance: provenance,
       seed: seed,
       runId: resolvedRunId,
       inputs: inputs,
@@ -169,6 +187,9 @@ class ToolIoEnvelope {
         'timestamp': timestamp,
         if (runId != null) 'runId': runId,
         if (dataSnapshotId != null) 'dataSnapshotId': dataSnapshotId,
+        if (asOfDate != null) 'asOfDate': asOfDate,
+        if (provenance != null && provenance!.isNotEmpty)
+          'provenance': provenance,
         if (seed != null) 'seed': seed,
         'inputs': inputs,
         if (outputs != null) 'outputs': outputs,
@@ -215,6 +236,7 @@ class ToolIoEnvelope {
         for (final e in errorsRaw) e.toString(),
     ];
 
+    final provRaw = json['provenance'];
     return ToolIoEnvelope(
       schemaVersion: version,
       engineVersion: (json['engineVersion'] as String?) ?? defaultEngineVersion,
@@ -222,6 +244,10 @@ class ToolIoEnvelope {
       timestamp: (json['timestamp'] as String?) ??
           DateTime.now().toUtc().toIso8601String(),
       dataSnapshotId: json['dataSnapshotId'] as String?,
+      asOfDate: (json['asOfDate'] as String?)?.trim().isEmpty == true
+          ? null
+          : (json['asOfDate'] as String?)?.trim(),
+      provenance: provRaw is Map ? Map<String, dynamic>.from(provRaw) : null,
       seed: json['seed'] as int?,
       runId: json['runId'] as String?,
       inputs: Map<String, dynamic>.from(inputs),
@@ -254,6 +280,7 @@ class ToolIoEnvelope {
       'tool': tool,
       'timestamp': timestamp,
       if (dataSnapshotId != null) 'dataSnapshotId': dataSnapshotId,
+      if (asOfDate != null) 'asOfDate': asOfDate,
       if (seed != null) 'seed': seed,
       'inputs': inputs,
       if (includeOutputs && outputs != null) 'outputs': outputs,
@@ -272,6 +299,7 @@ class ToolIoEnvelope {
       tool: envelope.tool,
       inputs: envelope.inputs,
       dataSnapshotId: envelope.dataSnapshotId,
+      asOfDate: envelope.asOfDate,
       seed: envelope.seed,
     );
     return ToolIoEnvelope(
@@ -280,6 +308,8 @@ class ToolIoEnvelope {
       tool: envelope.tool,
       timestamp: envelope.timestamp,
       dataSnapshotId: envelope.dataSnapshotId,
+      asOfDate: envelope.asOfDate,
+      provenance: envelope.provenance,
       seed: envelope.seed,
       runId: resolvedRunId,
       inputs: envelope.inputs,

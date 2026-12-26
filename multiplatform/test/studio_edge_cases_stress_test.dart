@@ -12,6 +12,7 @@ import 'package:financial_calculator/services/workspace_context.dart';
 import 'package:financial_calculator/widgets/export_menu_button.dart';
 import 'package:financial_calculator/widgets/studio_templates.dart';
 import 'package:financial_calculator/widgets/tool_json_io_dialog.dart';
+import 'package:financial_calculator/widgets/workspace_assumptions_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -214,5 +215,34 @@ void main() {
         expect(find.byType(StudioScaffold), findsOneWidget);
       });
     }
+
+    testWidgets(
+        'WorkspaceAssumptionsBar renders PIT cutoff cleanly at 1.35x text scale',
+        (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final ws = WorkspaceContext.instance;
+      ws.setAsOfDate('2022-12');
+      addTearDown(() => ws.setAsOfDate(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.35)),
+            child: Scaffold(
+              body: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: WorkspaceAssumptionsBar(onOpenToolId: (_) {}),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('PIT: 2022-12'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

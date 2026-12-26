@@ -124,12 +124,13 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final allFunds = <FactorFund>[
+    final asOfYm = _ws.asOfYm;
+    final allFunds = trimFactorFundsAsOf(<FactorFund>[
       ...ds.preloadedFunds,
       ...TickerUniverseStore.instance.importedFunds.where(
         (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
       ),
-    ];
+    ], asOfYm);
     final fundMap = {for (final f in allFunds) f.ticker: f};
     final activeFunds = _ws.activeTickers
         .map((t) => fundMap[t])
@@ -160,7 +161,12 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
         toolId: 'asset_analytics',
         buildExportEnvelope: () => ToolIoEnvelope.now(
           tool: 'asset_analytics',
-          dataSnapshotId: MarketSnapshotService.idForFactorFunds(activeFunds),
+          dataSnapshotId: MarketSnapshotService.idForFactorFunds(
+            activeFunds,
+            asOfDate: asOfYm,
+          ),
+          asOfDate: asOfYm,
+          provenance: buildFundsProvenanceSummary(activeFunds, asOfDate: asOfYm),
           inputs: {'tickers': _ws.activeTickers},
         ),
         onImportEnvelope: (env) {

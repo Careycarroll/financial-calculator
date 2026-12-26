@@ -36,6 +36,28 @@ class SeriesPoint {
   const SeriesPoint({required this.date, required this.value});
 }
 
+/// Series observations plus DB provenance metadata returned by
+/// [MarketDb.getSeriesWithMeta].
+class SeriesWithMeta {
+  final List<SeriesPoint> points;
+  final String source;
+  final String? firstDate;
+  final String? lastDate;
+  final String? maxUpdatedAt;
+  final int adjFallbackCount;
+
+  const SeriesWithMeta({
+    required this.points,
+    required this.source,
+    this.firstDate,
+    this.lastDate,
+    this.maxUpdatedAt,
+    this.adjFallbackCount = 0,
+  });
+
+  bool get hasAdjFallback => adjFallbackCount > 0;
+}
+
 class OhlcvPoint {
   final String date;
   final double open;
@@ -151,7 +173,26 @@ class MarketDb {
         _db = await sqflite.openDatabase(found, readOnly: true);
       }
     }
+    await ensureProvenanceColumns();
     return true;
+  }
+
+  /// Ensures additive provenance columns exist on pre-existing `market_data.db`
+  /// files (safe no-op on read-only DBs or already-migrated schemas).
+  Future<void> ensureProvenanceColumns() async {
+    final db = _db;
+    if (db == null) return;
+    try {
+      final cols = await db.rawQuery('PRAGMA table_info(daily_prices)');
+      final names = {for (final r in cols) r['name']?.toString()};
+      if (names.isNotEmpty && !names.contains('adj_fallback')) {
+        await db.execute(
+          'ALTER TABLE daily_prices ADD COLUMN adj_fallback INTEGER NOT NULL DEFAULT 0',
+        );
+      }
+    } catch (_) {
+      // Read-only DB or older SQLite: leave schema untouched.
+    }
   }
 
   /// Creates a brand-new, app-owned market_data.db inside the app's documents directory
@@ -187,16 +228,17 @@ class MarketDb {
     ''');
     await db.execute('''
       CREATE TABLE IF NOT EXISTS daily_prices (
-        symbol      TEXT NOT NULL,
-        date        TEXT NOT NULL,
-        open        REAL,
-        high        REAL,
-        low         REAL,
-        close       REAL,
-        adj_close   REAL,
-        volume      REAL,
-        source      TEXT NOT NULL DEFAULT 'yfinance',
-        updated_at  TEXT NOT NULL,
+        symbol       TEXT NOT NULL,
+        date         TEXT NOT NULL,
+        open         REAL,
+        high         REAL,
+        low          REAL,
+        close        REAL,
+        adj_close    REAL,
+        volume       REAL,
+        source       TEXT NOT NULL DEFAULT 'yahoo_chart_v8',
+        adj_fallback INTEGER NOT NULL DEFAULT 0,
+        updated_at   TEXT NOT NULL,
         PRIMARY KEY (symbol, date)
       )
     ''');
@@ -516,25 +558,104 @@ class MarketDb {
         .toList();
   }
 
-  Future<List<SeriesPoint>> getSeries(String id, String kind) async {
+  Future<List<SeriesPoint>> getSeries(
+    String id,
+    String kind, {
+    String? asOfDate,
+  }) async {
+    final meta = await getSeriesWithMeta(id, kind, asOfDate: asOfDate);
+    return meta.points;
+  }
+
+  /// Fetches a ticker or FRED series optionally trimmed to `date <= asOfDate`
+  /// alongside source, ingest timestamp, and `adj_fallback` metadata.
+  Future<SeriesWithMeta> getSeriesWithMeta(
+    String id,
+    String kind, {
+    String? asOfDate,
+  }) async {
     final db = _db!;
-    final rows = kind == 'fred'
-        ? await db.rawQuery(
-            'SELECT date, value AS v FROM fred_observations WHERE series_id = ? ORDER BY date',
-            [id],
-          )
-        : await db.rawQuery(
-            'SELECT date, adj_close AS v FROM daily_prices WHERE symbol = ? AND adj_close IS NOT NULL ORDER BY date',
-            [id],
-          );
-    return rows
-        .map(
-          (r) => SeriesPoint(
+    final cutoff = (asOfDate != null && asOfDate.trim().isNotEmpty)
+        ? asOfDate.trim()
+        : null;
+    if (kind == 'fred') {
+      final rows = await db.rawQuery(
+        cutoff == null
+            ? 'SELECT date, value AS v, updated_at FROM fred_observations WHERE series_id = ? ORDER BY date'
+            : 'SELECT date, value AS v, updated_at FROM fred_observations WHERE series_id = ? AND date <= ? ORDER BY date',
+        cutoff == null ? [id] : [id, cutoff],
+      );
+      final pts = <SeriesPoint>[];
+      String? maxUpdated;
+      for (final r in rows) {
+        pts.add(
+          SeriesPoint(
             date: r['date'] as String,
             value: (r['v'] as num).toDouble(),
           ),
-        )
-        .toList();
+        );
+        final u = r['updated_at'] as String?;
+        if (u != null && (maxUpdated == null || u.compareTo(maxUpdated) > 0)) {
+          maxUpdated = u;
+        }
+      }
+      return SeriesWithMeta(
+        points: pts,
+        source: 'fred',
+        firstDate: pts.isNotEmpty ? pts.first.date : null,
+        lastDate: pts.isNotEmpty ? pts.last.date : null,
+        maxUpdatedAt: maxUpdated,
+      );
+    }
+
+    bool hasFallbackCol = false;
+    try {
+      final cols = await db.rawQuery('PRAGMA table_info(daily_prices)');
+      hasFallbackCol = cols.any((r) => r['name']?.toString() == 'adj_fallback');
+    } catch (_) {}
+
+    final selectFallback =
+        hasFallbackCol ? 'adj_fallback' : '0 AS adj_fallback';
+    final rows = await db.rawQuery(
+      cutoff == null
+          ? 'SELECT date, adj_close AS v, source, updated_at, $selectFallback FROM daily_prices WHERE symbol = ? AND adj_close IS NOT NULL ORDER BY date'
+          : 'SELECT date, adj_close AS v, source, updated_at, $selectFallback FROM daily_prices WHERE symbol = ? AND adj_close IS NOT NULL AND date <= ? ORDER BY date',
+      cutoff == null ? [id] : [id, cutoff],
+    );
+
+    final pts = <SeriesPoint>[];
+    final sources = <String>{};
+    String? maxUpdated;
+    int fallbackCount = 0;
+    for (final r in rows) {
+      pts.add(
+        SeriesPoint(
+          date: r['date'] as String,
+          value: (r['v'] as num).toDouble(),
+        ),
+      );
+      final s = r['source'] as String?;
+      if (s != null && s.trim().isNotEmpty) sources.add(s.trim());
+      final u = r['updated_at'] as String?;
+      if (u != null && (maxUpdated == null || u.compareTo(maxUpdated) > 0)) {
+        maxUpdated = u;
+      }
+      final fb = (r['adj_fallback'] as num?)?.toInt() ?? 0;
+      if (fb != 0) fallbackCount++;
+    }
+    final resolvedSource = sources.isEmpty
+        ? 'unknown'
+        : (sources.length == 1
+            ? sources.first
+            : (sources.toList()..sort()).join('+'));
+    return SeriesWithMeta(
+      points: pts,
+      source: resolvedSource,
+      firstDate: pts.isNotEmpty ? pts.first.date : null,
+      lastDate: pts.isNotEmpty ? pts.last.date : null,
+      maxUpdatedAt: maxUpdated,
+      adjFallbackCount: fallbackCount,
+    );
   }
 
   /// Loads OHLCV history for [symbol], scaling open/high/low by `adj_close / close`

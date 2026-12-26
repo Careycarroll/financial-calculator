@@ -295,4 +295,33 @@ void main() {
     expect(replayed.runId, direct.runId);
     expect(replayed.outputs, direct.outputs);
   });
+
+  test('asOfDate survives compact-token round-trip with identical trimmed outputs', () {
+    final input = ToolIoEnvelope.now(
+      tool: 'portfolio_backtest',
+      asOfDate: '2019-12',
+      inputs: {
+        'initialBalance': 10000.0,
+        'rebalance': 'annual',
+      },
+    );
+
+    final decoded = _roundTrip(input);
+    expect(decoded.asOfDate, '2019-12');
+    final direct = runPortfolioBacktestFromEnvelope(
+      input,
+      holdings: [eqA, bond],
+      benchmark: eqB,
+    );
+    final replayed = runPortfolioBacktestFromEnvelope(
+      decoded,
+      holdings: [eqA, bond],
+      benchmark: eqB,
+    );
+
+    expect(replayed.runId, direct.runId);
+    expect(replayed.asOfDate, '2019-12');
+    expect(replayed.outputs!['months'], 24);
+    expect(replayed.outputs, direct.outputs);
+  });
 }

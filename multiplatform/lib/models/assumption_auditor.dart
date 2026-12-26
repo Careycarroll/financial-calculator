@@ -20,6 +20,13 @@ abstract final class AuditFlagCodes {
   static const String fatTailUnderstatement = 'audit_fat_tail_understatement';
   static const String missingSeed = 'audit_missing_seed';
   static const String missingSnapshot = 'audit_missing_snapshot';
+  static const String mixedDataSources = 'audit_mixed_data_sources';
+  static const String mixedAdjustmentTypes = 'audit_mixed_adjustment_types';
+  static const String unadjustedFallback = 'audit_unadjusted_fallback';
+  static const String legacyUnverifiedSource = 'audit_legacy_unverified_source';
+  static const String revisedVintageLimitation =
+      'audit_revised_vintage_limitation';
+  static const String unboundedAsOfDate = 'audit_unbounded_as_of_date';
   static const String nonFiniteOutput = 'audit_non_finite_output';
   static const String extremeDrawdownOutput = 'audit_extreme_drawdown_output';
 }
@@ -108,6 +115,7 @@ abstract final class AssumptionAuditor {
     final inputs = envelope.inputs;
 
     _auditReproducibility(envelope, flags);
+    _auditProvenance(envelope, flags);
     _auditLookback(inputs, flags);
     _auditFees(inputs, flags);
     _auditReturnAndVol(inputs, flags);
@@ -148,6 +156,103 @@ abstract final class AssumptionAuditor {
           field: 'dataSnapshotId',
           recommendation:
               'Freeze inputs with MarketDataSnapshot.freeze() for auditability.',
+        ),
+      );
+    }
+  }
+
+  static void _auditProvenance(
+    ToolIoEnvelope envelope,
+    List<AuditFlag> flags,
+  ) {
+    final prov = envelope.provenance;
+    if (prov == null || prov.isEmpty) return;
+
+    final asOf = envelope.asOfDate ?? (prov['asOfDate'] as String?);
+    final isMarketTool = _marketDataTools.contains(envelope.tool);
+
+    if (isMarketTool && (asOf == null || asOf.trim().isEmpty)) {
+      flags.add(
+        const AuditFlag(
+          code: AuditFlagCodes.unboundedAsOfDate,
+          severity: AuditSeverity.info,
+          message:
+              'No point-in-time asOfDate cutoff set; analysis runs through latest loaded observations.',
+          field: 'asOfDate',
+          recommendation:
+              'Set an explicit asOfDate when reproducing historical analyses.',
+        ),
+      );
+    }
+
+    if (prov['hasMixedSources'] == true) {
+      final srcs = (prov['sources'] as List?)?.join(', ') ?? 'multiple';
+      flags.add(
+        AuditFlag(
+          code: AuditFlagCodes.mixedDataSources,
+          severity: AuditSeverity.warning,
+          message: 'Series mix multiple data sources ($srcs).',
+          field: 'provenance.sources',
+          recommendation:
+              'Verify calendar alignment and return conventions across sources.',
+        ),
+      );
+    }
+
+    if (prov['hasMixedAdjustments'] == true) {
+      final adjs = (prov['adjustmentTypes'] as List?)?.join(', ') ?? 'multiple';
+      flags.add(
+        AuditFlag(
+          code: AuditFlagCodes.mixedAdjustmentTypes,
+          severity: AuditSeverity.warning,
+          message:
+              'Series mix corporate-action adjustment types ($adjs); comparisons may be biased by dividends or splits.',
+          field: 'provenance.adjustmentTypes',
+          recommendation:
+              'Align all holdings and benchmark to total-return adjusted or price-only series.',
+        ),
+      );
+    }
+
+    if (prov['hasAdjustmentFallback'] == true) {
+      flags.add(
+        const AuditFlag(
+          code: AuditFlagCodes.unadjustedFallback,
+          severity: AuditSeverity.warning,
+          message:
+              'One or more rows fell back from missing adj_close to unadjusted close.',
+          field: 'provenance.hasAdjustmentFallback',
+          recommendation:
+              'Re-sync or inspect affected tickers for dividend/split gaps.',
+        ),
+      );
+    }
+
+    if (prov['hasLegacyUnverifiedSource'] == true) {
+      flags.add(
+        const AuditFlag(
+          code: AuditFlagCodes.legacyUnverifiedSource,
+          severity: AuditSeverity.info,
+          message:
+              'Includes legacy DB rows (source "yfinance") written before adj_fallback tracking.',
+          field: 'provenance.sources',
+          recommendation:
+              'Re-sync Market DB to tag rows with yahoo_chart_v8 provenance.',
+        ),
+      );
+    }
+
+    final vintage = prov['vintageStatus'] as String?;
+    if (asOf != null &&
+        asOf.trim().isNotEmpty &&
+        vintage == 'latestRevised') {
+      flags.add(
+        AuditFlag(
+          code: AuditFlagCodes.revisedVintageLimitation,
+          severity: AuditSeverity.info,
+          message:
+              'Point-in-time cutoff ($asOf) trims dates strictly, but live sources still reflect retroactively revised values and surviving tickers.',
+          field: 'asOfDate',
         ),
       );
     }

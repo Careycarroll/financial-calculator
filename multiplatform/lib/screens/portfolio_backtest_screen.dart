@@ -7,6 +7,7 @@ import '../engine/portfolio_backtest_engine.dart';
 import '../engine/trading_friction_engine.dart';
 import '../models/market_hypothesis.dart';
 import '../models/saved_portfolio.dart';
+import '../models/series_provenance.dart';
 import '../services/hypothesis_context_service.dart';
 import '../services/market_snapshot_service.dart';
 import '../services/ticker_universe_store.dart';
@@ -173,22 +174,24 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    final asOfYm = _ws.asOfYm;
+    final effFactorSeries = trimFactorSeriesAsOf(ds.factorSeries, asOfYm);
     final mktProxy = FactorFund(
       ticker: 'MKT',
       name: 'Broad Market (FF Mkt-RF + RF)',
       returns: [
-        for (final pt in ds.factorSeries)
+        for (final pt in effFactorSeries)
           MonthlyReturnPoint(date: pt.date, ret: pt.mktRf + pt.rf),
       ],
     );
 
-    final allFunds = <FactorFund>[
+    final allFunds = trimFactorFundsAsOf(<FactorFund>[
       mktProxy,
       ...ds.preloadedFunds,
       ...TickerUniverseStore.instance.importedFunds.where(
         (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
       ),
-    ];
+    ], asOfYm);
     final fundMap = {for (final f in allFunds) f.ticker: f};
 
     final benchFund = fundMap[_ws.benchmarkTicker] ?? mktProxy;
@@ -236,7 +239,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
         '${_regimeMode.name}|${_ws.riskFreeRateAnnual}|'
         '${availableYears.isNotEmpty ? startYm : ""}|'
         '${availableYears.isNotEmpty ? endYm : ""}|$_includeYtd|'
-        '$_startYear|$_endYear|${_ws.dateWindow.months}|'
+        '$_startYear|$_endYear|${_ws.dateWindow.months}|${asOfYm ?? ""}|'
         '$_styleAnalysis|$_factorRegression';
     PortfolioBacktestResult? result;
     String? btError;
@@ -285,7 +288,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       if (result != null && (_styleAnalysis || _factorRegression)) {
         final aligned = alignFundWithFactors(
           result.portfolioMonthlySeries,
-          ds.factorSeries,
+          effFactorSeries,
         );
         if (_styleAnalysis) {
           try {
@@ -333,8 +336,20 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
             dataSnapshotId: MarketSnapshotService.idForFactorFunds(
               [...activeHoldings, benchFund],
               factorSeries: (_styleAnalysis || _factorRegression)
-                  ? ds.factorSeries
+                  ? effFactorSeries
                   : null,
+              asOfDate: asOfYm,
+            ),
+            asOfDate: asOfYm,
+            provenance: buildFundsProvenanceSummary(
+              [...activeHoldings, benchFund],
+              factorSeries: (_styleAnalysis || _factorRegression)
+                  ? effFactorSeries
+                  : null,
+              asOfDate: asOfYm,
+              effectiveAdjustmentOverride: _reinvestDividends
+                  ? null
+                  : PriceAdjustmentType.syntheticUnadjusted,
             ),
             inputs: {
               'initialBalance': _initialBalance,

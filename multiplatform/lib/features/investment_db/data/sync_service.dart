@@ -198,7 +198,9 @@ class SyncService {
                 final dateStr =
                     '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
                 final closeVal = k < closes.length ? closes[k] : null;
-                final adjVal = k < adjCloses.length ? adjCloses[k] : closeVal;
+                final adjRaw = k < adjCloses.length ? adjCloses[k] : null;
+                final adjFallback = adjRaw == null && closeVal != null;
+                final adjVal = adjRaw ?? closeVal;
                 if (closeVal == null && adjVal == null) continue;
                 pendingBatch.insert(
                   'daily_prices',
@@ -211,7 +213,8 @@ class SyncService {
                     'close': closeVal,
                     'adj_close': adjVal ?? closeVal,
                     'volume': k < volumes.length ? volumes[k] : null,
-                    'source': 'yfinance',
+                    'source': 'yahoo_chart_v8',
+                    'adj_fallback': adjFallback ? 1 : 0,
                     'updated_at': nowIso,
                   },
                   conflictAlgorithm: sqflite.ConflictAlgorithm.replace,

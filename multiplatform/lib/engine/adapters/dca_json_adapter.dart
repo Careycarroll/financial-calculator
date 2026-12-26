@@ -1,3 +1,4 @@
+import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
 import '../../models/tool_validation.dart';
 import '../dca_engine.dart';
@@ -55,9 +56,20 @@ ToolIoEnvelope runDcaFromEnvelope(
     );
   }
 
+  final asOfYm = normalizeAsOfYm(envelope.asOfDate ?? (inp['asOfDate'] as String?));
+  final effFunds = trimFactorFundsAsOf(funds, asOfYm);
+  if (asOfYm != null) {
+    warnings.add(
+      ToolWarning(
+        code: ToolWarningCodes.asOfCutoffApplied,
+        message: 'Trimmed input observations to <= $asOfYm.',
+        field: 'asOfDate',
+      ),
+    );
+  }
   final requestedMaxMonths = (inp['maxMonths'] as num?)?.toInt();
   final res = runDcaComparison(
-    funds: funds,
+    funds: effFunds,
     weightsPct: weightsPct,
     totalCapital: totalCapital,
     dcaMonths: dcaMonths,
@@ -87,9 +99,12 @@ ToolIoEnvelope runDcaFromEnvelope(
     );
   }
 
+  final provenance = buildFundsProvenanceSummary(effFunds, asOfDate: asOfYm);
   return ToolIoEnvelope.now(
     tool: 'dca',
     dataSnapshotId: envelope.dataSnapshotId,
+    asOfDate: asOfYm,
+    provenance: provenance,
     inputs: inp,
     warnings: warnings,
     outputs: {

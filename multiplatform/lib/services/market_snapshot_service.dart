@@ -1,6 +1,7 @@
 import '../engine/factor_engine.dart';
 import '../engine/hypothesis_evaluation_engine.dart';
 import '../models/market_data_snapshot.dart';
+import '../models/series_provenance.dart';
 import 'market_db_loader_stub.dart'
     if (dart.library.io) 'market_db_loader_io.dart'
     as market_db;
@@ -93,12 +94,25 @@ abstract final class MarketSnapshotService {
     }
 
     if (series.isEmpty) return null;
-    final anchor = (asOfDate != null && asOfDate.trim().isNotEmpty)
-        ? asOfDate.trim()
+    final effectiveAsOf = normalizeAsOfYm(asOfDate);
+    final anchor = (effectiveAsOf != null && effectiveAsOf.isNotEmpty)
+        ? effectiveAsOf
         : latestDate;
     if (anchor.isEmpty) return null;
 
-    final snap = MarketDataSnapshot.freeze(asOfDate: anchor, series: series);
+    final prov = <String, SeriesProvenance>{};
+    for (final fund in funds) {
+      if (fund.returns.isEmpty) continue;
+      final key = fund.ticker.trim().toUpperCase();
+      if (fund.provenance != null) {
+        prov[key] = fund.provenance!;
+      }
+    }
+    final snap = MarketDataSnapshot.freeze(
+      asOfDate: anchor,
+      series: series,
+      provenance: prov.isNotEmpty ? prov : null,
+    );
     return snap.series.values.any((pts) => pts.isNotEmpty)
         ? snap.snapshotId
         : null;

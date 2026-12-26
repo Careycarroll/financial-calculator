@@ -1,3 +1,4 @@
+import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
 import '../../models/tool_validation.dart';
 import '../black_litterman_engine.dart';
@@ -59,9 +60,20 @@ ToolIoEnvelope runBlackLittermanFromEnvelope(
     unit: inp['rateUnit'] as String?,
   );
 
+  final asOfYm = normalizeAsOfYm(envelope.asOfDate ?? (inp['asOfDate'] as String?));
+  final effFunds = trimFactorFundsAsOf(funds, asOfYm);
+  if (asOfYm != null) {
+    warnings.add(
+      ToolWarning(
+        code: ToolWarningCodes.asOfCutoffApplied,
+        message: 'Trimmed input observations to <= $asOfYm.',
+        field: 'asOfDate',
+      ),
+    );
+  }
   final requestedMaxMonths = (inp['maxMonths'] as num?)?.toInt();
   final res = runBlackLitterman(
-    funds: funds,
+    funds: effFunds,
     priorWeights: priorWeights,
     views: const [],
     riskAversion: (inp['riskAversion'] as num?)?.toDouble() ?? 2.5,
@@ -94,9 +106,12 @@ ToolIoEnvelope runBlackLittermanFromEnvelope(
     );
   }
 
+  final provenance = buildFundsProvenanceSummary(effFunds, asOfDate: asOfYm);
   return ToolIoEnvelope.now(
     tool: 'black_litterman',
     dataSnapshotId: envelope.dataSnapshotId,
+    asOfDate: asOfYm,
+    provenance: provenance,
     inputs: inp,
     warnings: warnings,
     outputs: {

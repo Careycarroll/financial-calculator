@@ -43,6 +43,9 @@ abstract final class RunMemoExporter {
     buf.writeln(
       '| Data Snapshot | `${envelope.dataSnapshotId ?? 'unpinned (live)'}` |',
     );
+    buf.writeln(
+      '| As-Of Cutoff | `${envelope.asOfDate ?? 'live (latest)'}` |',
+    );
     if (envelope.seed != null) {
       buf.writeln('| Seed | `${envelope.seed}` |');
     }
@@ -50,6 +53,37 @@ abstract final class RunMemoExporter {
       '| Automation Safety | ${audit.safeForAutomation ? 'PASS (no critical flags)' : 'BLOCKED (critical flags)'} |',
     );
     buf.writeln();
+
+    // Data provenance table
+    final prov = envelope.provenance;
+    final seriesMap = prov?['series'];
+    if (prov != null && seriesMap is Map && seriesMap.isNotEmpty) {
+      buf.writeln('## Data Provenance');
+      buf.writeln();
+      final sources = (prov['sources'] as List?)?.join(', ') ?? 'unknown';
+      final adjs = (prov['adjustmentTypes'] as List?)?.join(', ') ?? 'unknown';
+      buf.writeln('- **Sources:** `$sources`');
+      buf.writeln('- **Adjustments:** `$adjs`');
+      if (prov['note'] is String && (prov['note'] as String).isNotEmpty) {
+        buf.writeln('- **Note:** ${prov['note']}');
+      }
+      buf.writeln();
+      buf.writeln('| Series | Source | Adjustment | Range | Obs | Fallback |');
+      buf.writeln('| --- | --- | --- | --- | --- | --- |');
+      final sKeys = seriesMap.keys.map((k) => k.toString()).toList()..sort();
+      for (final sk in sKeys) {
+        final raw = seriesMap[sk];
+        if (raw is! Map) continue;
+        final src = raw['source'] ?? 'unknown';
+        final adj = raw['adjustmentType'] ?? 'unknown';
+        final first = raw['firstDate'] ?? '?';
+        final last = raw['lastDate'] ?? '?';
+        final obs = raw['observationCount'] ?? '?';
+        final fb = raw['hasAdjustmentFallback'] == true ? 'YES' : 'no';
+        buf.writeln('| `$sk` | `$src` | `$adj` | `$first..$last` | $obs | $fb |');
+      }
+      buf.writeln();
+    }
 
     // Safety / Audit flags
     buf.writeln('## Safety & Assumption Audit');

@@ -1,3 +1,4 @@
+import '../models/series_provenance.dart';
 import 'factor_engine.dart';
 
 enum CsvValueKind {
@@ -40,11 +41,15 @@ class ParsedCsvResult {
   final String ticker;
   final List<DailyPriceRow> rows;
   final List<String> warnings;
+  final bool hasAdjCloseColumn;
+  final int adjFallbackCount;
 
   const ParsedCsvResult({
     required this.ticker,
     required this.rows,
     required this.warnings,
+    this.hasAdjCloseColumn = false,
+    this.adjFallbackCount = 0,
   });
 }
 
@@ -186,6 +191,8 @@ FactorFund parseMappedTableToFactorFund(
   String filename = 'custom.csv',
   String? tickerOverride,
   String? nameOverride,
+  PriceAdjustmentType adjustmentType = PriceAdjustmentType.unknown,
+  String source = 'local_csv',
 }) {
   final lines = text
       .split(RegExp(r'\r?\n'))
@@ -235,6 +242,15 @@ FactorFund parseMappedTableToFactorFund(
           ? nameOverride.trim()
           : '$sym (Imported)',
       returns: returns,
+      provenance: SeriesProvenance(
+        source: source,
+        adjustmentType: adjustmentType,
+        firstDate: returns.first.date,
+        lastDate: returns.last.date,
+        fetchedAt: DateTime.now().toUtc().toIso8601String(),
+        observationCount: returns.length,
+        vintageStatus: DataVintageStatus.unknown,
+      ),
     );
   }
 
@@ -265,12 +281,22 @@ FactorFund parseMappedTableToFactorFund(
     throw FormatException('Need at least 2 monthly return rows in "$filename".');
   }
   final keys = monthMap.keys.toList()..sort();
+  final returns = [for (final k in keys) MonthlyReturnPoint(date: k, ret: monthMap[k]!)];
   return FactorFund(
     ticker: sym,
     name: (nameOverride != null && nameOverride.trim().isNotEmpty)
         ? nameOverride.trim()
         : '$sym (Imported)',
-    returns: [for (final k in keys) MonthlyReturnPoint(date: k, ret: monthMap[k]!)],
+    returns: returns,
+    provenance: SeriesProvenance(
+      source: source,
+      adjustmentType: adjustmentType,
+      firstDate: returns.first.date,
+      lastDate: returns.last.date,
+      fetchedAt: DateTime.now().toUtc().toIso8601String(),
+      observationCount: returns.length,
+      vintageStatus: DataVintageStatus.unknown,
+    ),
   );
 }
 
@@ -313,6 +339,7 @@ ParsedCsvResult parseCsvPrices(String text, {String filename = 'data.csv'}) {
   }
 
   final rows = <DailyPriceRow>[];
+  var adjFallbackCount = 0;
   for (int i = 1; i < lines.length; i++) {
     final parts = lines[i]
         .split(inspection.delimiter)
@@ -328,6 +355,9 @@ ParsedCsvResult parseCsvPrices(String text, {String filename = 'data.csv'}) {
         ? double.tryParse(parts[closeIdx])
         : null;
 
+    if (adjIdx != -1 && adjClose == null && rawClose != null) {
+      adjFallbackCount++;
+    }
     final validAdj = adjClose ?? rawClose;
     final validClose = rawClose ?? validAdj;
 
@@ -352,6 +382,8 @@ ParsedCsvResult parseCsvPrices(String text, {String filename = 'data.csv'}) {
     ticker: extractTickerFromFilename(filename),
     rows: rows,
     warnings: warnings,
+    hasAdjCloseColumn: adjIdx != -1,
+    adjFallbackCount: adjFallbackCount,
   );
 }
 
@@ -394,6 +426,8 @@ FactorFund parseCsvToFactorFund(
   String filename = 'data.csv',
   String? tickerOverride,
   String? nameOverride,
+  String source = 'local_csv',
+  PriceAdjustmentType? adjustmentTypeOverride,
 }) {
   final parsed = parseCsvPrices(text, filename: filename);
   final monthly = resampleToMonthly(parsed.rows);
@@ -417,11 +451,32 @@ FactorFund parseCsvToFactorFund(
       ? tickerOverride.trim().toUpperCase()
       : parsed.ticker;
 
+  final inferredAdj = adjustmentTypeOverride ??
+      (parsed.hasAdjCloseColumn
+          ? PriceAdjustmentType.totalReturnAdj
+          : PriceAdjustmentType.priceOnly);
+  final note = parsed.warnings.isNotEmpty
+      ? parsed.warnings.join(' ')
+      : (parsed.adjFallbackCount > 0
+          ? '${parsed.adjFallbackCount} row(s) fell back from missing Adj Close to Close.'
+          : null);
+
   return FactorFund(
     ticker: sym,
     name: (nameOverride != null && nameOverride.trim().isNotEmpty)
         ? nameOverride.trim()
         : '$sym (Imported)',
     returns: returns,
+    provenance: SeriesProvenance(
+      source: source,
+      adjustmentType: inferredAdj,
+      firstDate: returns.first.date,
+      lastDate: returns.last.date,
+      fetchedAt: DateTime.now().toUtc().toIso8601String(),
+      observationCount: returns.length,
+      hasAdjustmentFallback: parsed.adjFallbackCount > 0,
+      vintageStatus: DataVintageStatus.unknown,
+      note: note,
+    ),
   );
 }

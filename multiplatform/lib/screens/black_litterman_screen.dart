@@ -150,12 +150,14 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final allFunds = <FactorFund>[
+    final asOfYm = _ws.asOfYm;
+    final effFactorSeries = trimFactorSeriesAsOf(ds.factorSeries, asOfYm);
+    final allFunds = trimFactorFundsAsOf(<FactorFund>[
       ...ds.preloadedFunds,
       ...TickerUniverseStore.instance.importedFunds.where(
         (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
       ),
-    ];
+    ], asOfYm);
     final fundMap = {for (final f in allFunds) f.ticker: f};
     final activeFunds = _ws.activeTickers
         .map((t) => fundMap[t])
@@ -201,6 +203,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
       _autoEmpiricalPct.toStringAsFixed(0),
       _ws.riskFreeRateAnnual.toStringAsFixed(4),
       _ws.dateWindow.name,
+      asOfYm ?? '',
       _views
           .map(
             (v) =>
@@ -230,7 +233,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
           priorWeights: priorWeights,
           views: _views,
           factorViews: _factorViews,
-          factorSeries: ds.factorSeries,
+          factorSeries: effFactorSeries,
           riskAversion: _riskAversion,
           targetBenchmarkReturn: targetRet,
           tau: _tau,
@@ -246,7 +249,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             priorWeights: priorWeights,
             views: _views,
             factorViews: _factorViews,
-            factorSeries: ds.factorSeries,
+            factorSeries: effFactorSeries,
             riskAversion: _riskAversion,
             targetBenchmarkReturn: targetRet,
             tau: _tau,
@@ -260,7 +263,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             priorWeights: priorWeights,
             views: _views,
             factorViews: _factorViews,
-            factorSeries: ds.factorSeries,
+            factorSeries: effFactorSeries,
             riskAversion: _riskAversion,
             targetBenchmarkReturn: targetRet,
             tau: _tau,
@@ -274,7 +277,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             priorWeights: priorWeights,
             views: _views,
             factorViews: _factorViews,
-            factorSeries: ds.factorSeries,
+            factorSeries: effFactorSeries,
             riskAversion: _riskAversion,
             targetBenchmarkReturn: targetRet,
             tau: _tau,
@@ -317,7 +320,15 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
           toolId: 'black_litterman',
           buildExportEnvelope: () => ToolIoEnvelope.now(
             tool: 'black_litterman',
-            dataSnapshotId: MarketSnapshotService.idForFactorFunds(activeFunds),
+            dataSnapshotId: MarketSnapshotService.idForFactorFunds(
+              activeFunds,
+              asOfDate: asOfYm,
+            ),
+            asOfDate: asOfYm,
+            provenance: buildFundsProvenanceSummary(
+              activeFunds,
+              asOfDate: asOfYm,
+            ),
             inputs: {
               'riskAversion': _riskAversion,
               'tau': _tau,

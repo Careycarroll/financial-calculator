@@ -132,21 +132,23 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    final asOfYm = _ws.asOfYm;
+    final effFactorSeries = trimFactorSeriesAsOf(ds.factorSeries, asOfYm);
     final mktProxy = FactorFund(
       ticker: 'MKT',
       name: 'Broad Market (FF Mkt-RF + RF)',
       returns: [
-        for (final pt in ds.factorSeries)
+        for (final pt in effFactorSeries)
           MonthlyReturnPoint(date: pt.date, ret: pt.mktRf + pt.rf),
       ],
     );
 
-    final allFunds = <FactorFund>[
+    final allFunds = trimFactorFundsAsOf(<FactorFund>[
       ...ds.preloadedFunds,
       ...TickerUniverseStore.instance.importedFunds.where(
         (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
       ),
-    ];
+    ], asOfYm);
     final benchPool = [mktProxy, ...allFunds];
     final benchFund =
         benchPool.where((f) => f.ticker == _ws.benchmarkTicker).firstOrNull ??
@@ -178,6 +180,12 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
             tool: 'fund_screener',
             dataSnapshotId: MarketSnapshotService.idForFactorFunds(
               [...allFunds, benchFund],
+              asOfDate: asOfYm,
+            ),
+            asOfDate: asOfYm,
+            provenance: buildFundsProvenanceSummary(
+              [...allFunds, benchFund],
+              asOfDate: asOfYm,
             ),
             inputs: {'tickers': _ws.activeTickers},
           ),

@@ -125,20 +125,22 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    final asOfYm = _ws.asOfYm;
+    final effFactorSeries = trimFactorSeriesAsOf(ds.factorSeries, asOfYm);
     final mktProxy = FactorFund(
       ticker: 'MKT',
       name: 'Broad Market (FF Mkt-RF + RF)',
       returns: [
-        for (final pt in ds.factorSeries)
+        for (final pt in effFactorSeries)
           MonthlyReturnPoint(date: pt.date, ret: pt.mktRf + pt.rf),
       ],
     );
-    final allFunds = <FactorFund>[
+    final allFunds = trimFactorFundsAsOf(<FactorFund>[
       ...ds.preloadedFunds,
       ...TickerUniverseStore.instance.importedFunds.where(
         (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
       ),
-    ];
+    ], asOfYm);
     final fundMap = {for (final f in allFunds) f.ticker: f};
     final benchFund = fundMap[_ws.benchmarkTicker] ?? mktProxy;
     final activeFunds = _ws.activeTickers
@@ -173,6 +175,12 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
           tool: 'asset_correlation',
           dataSnapshotId: MarketSnapshotService.idForFactorFunds(
             [...activeFunds, benchFund],
+            asOfDate: asOfYm,
+          ),
+          asOfDate: asOfYm,
+          provenance: buildFundsProvenanceSummary(
+            [...activeFunds, benchFund],
+            asOfDate: asOfYm,
           ),
           inputs: {'tickers': _ws.activeTickers},
         ),
