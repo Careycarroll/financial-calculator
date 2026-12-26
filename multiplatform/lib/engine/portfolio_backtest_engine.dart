@@ -433,6 +433,7 @@ PortfolioBacktestResult runPortfolioBacktest({
   double estimatedYieldAnnual = 0.02,
   double expenseRatioAnnual = 0.0,
   double rebalanceCostBps = 0.0,
+  Map<String, double>? perTickerHalfSpreadBps,
   RegimeMode regimeMode = RegimeMode.none,
   double annualRf = 0.03,
   String? startYm,
@@ -603,13 +604,22 @@ PortfolioBacktestResult runPortfolioBacktest({
       totalValue: postTotal,
     )) {
       double tradedNotional = 0.0;
+      double txCost = 0.0;
+      final defaultOneWayBps = 0.5 * rebalanceCostBps;
       for (int j = 0; j < sleeves.length; j++) {
         final targetVal = postTotal * normWeights[j];
-        tradedNotional += (sleeves[j] - targetVal).abs();
+        final deltaUsd = (sleeves[j] - targetVal).abs();
+        tradedNotional += deltaUsd;
         sleeves[j] = targetVal;
+        final tickerBps = perTickerHalfSpreadBps != null
+            ? (perTickerHalfSpreadBps[activeHoldings[j].ticker] ??
+                defaultOneWayBps)
+            : defaultOneWayBps;
+        if (tickerBps > 0 && deltaUsd > 0) {
+          txCost += deltaUsd * (tickerBps / 10000.0);
+        }
       }
-      if (rebalanceCostBps > 0 && postTotal > 0) {
-        final txCost = 0.5 * tradedNotional * (rebalanceCostBps / 10000.0);
+      if (txCost > 0 && tradedNotional > 0 && postTotal > 0) {
         final scale = math.max(0.0, (postTotal - txCost) / postTotal);
         for (int j = 0; j < sleeves.length; j++) {
           sleeves[j] *= scale;
