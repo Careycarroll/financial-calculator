@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -91,121 +92,194 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
   int? _panOriginStart;
   double? _panOriginDx;
 
-  int get _effectiveEnd =>
-      (widget.rangeEnd ?? widget.fullPoints.length)
-          .clamp(0, widget.fullPoints.length);
+  // Local high-frequency window state so macOS 120Hz trackpad gestures only
+  // repaint this chart inside its RepaintBoundary; parent/sub-panes receive
+  // leading + throttled (80ms) + gesture-end sync updates.
+  late int _localStart;
+  late int _localEnd;
+  double _scrollPanRemainder = 0.0;
+  int? _pinchStartLen;
+  int? _pinchStartWindow;
+  Timer? _parentSyncTimer;
+  (int, int)? _pendingParentWindow;
 
-  int get _effectiveStart =>
-      widget.rangeOffset.clamp(0, _effectiveEnd);
+  // Cached per-ticker derived arrays (never recomputed on hover/pan/zoom).
+  List<OhlcvPoint>? _cachedPointsRef;
+  List<double> _fullValues = const [];
+  List<int> _pointEpochDays = const [];
+  List<double?>? _fullSma50;
+  List<double?>? _fullSma200;
+  List<double?>? _fullEma20;
+  BollingerBands? _fullBb;
+  Map<int, List<ChartEventMarker>> _fullMarkers = const {};
+  bool? _cachedShowHyp;
+  bool? _cachedShowFomc;
+  List<ChartEventMarker>? _cachedHypRef;
 
-  List<OhlcvPoint> get _visiblePoints {
-    if (widget.fullPoints.isEmpty) return const [];
-    return widget.fullPoints.sublist(_effectiveStart, _effectiveEnd);
+  // Cached slice & benchmark comparison for the active window.
+  int _cachedSliceStart = -1;
+  int _cachedSliceEnd = -1;
+  List<OhlcvPoint> _visiblePointsCache = const [];
+  List<SeriesPoint>? _cachedBenchRef;
+  String? _cachedBenchTicker;
+  bool? _cachedRebasePct;
+  RebasedComparison? _cachedRebased;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncLocalFromWidget();
+    _ensureDataCache();
   }
 
   @override
-  void didUpdateWidget(covariant InstitutionalMarketChart oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.ticker != widget.ticker ||
-        oldWidget.rangeOffset != widget.rangeOffset ||
-        oldWidget.rangeEnd != widget.rangeEnd ||
-        oldWidget.fullPoints != widget.fullPoints) {
-      _rulerA = null;
-      _rulerB = null;
+  void dispose() {
+    _parentSyncTimer?.cancel();
+    super.dispose();
+  }
+
+  void _syncLocalFromWidget() {
+    final len = widget.fullPoints.length;
+    _localEnd = (widget.rangeEnd ?? len).clamp(0, len);
+    _localStart = widget.rangeOffset.clamp(0, _localEnd);
+  }
+
+  int get _effectiveEnd => _localEnd.clamp(0, widget.fullPoints.length);
+
+  int get _effectiveStart => _localStart.clamp(0, _effectiveEnd);
+
+  List<OhlcvPoint> get _visiblePoints {
+    final s = _effectiveStart;
+    final e = _effectiveEnd;
+    if (_cachedSliceStart != s || _cachedSliceEnd != e) {
+      _cachedSliceStart = s;
+      _cachedSliceEnd = e;
+      _visiblePointsCache = widget.fullPoints.isEmpty
+          ? const []
+          : widget.fullPoints.sublist(s, e);
+      _cachedRebased = null;
+    }
+    return _visiblePointsCache;
+  }
+
+  void _ensureDataCache() {
+    final pts = widget.fullPoints;
+    if (!identical(_cachedPointsRef, pts)) {
+      _cachedPointsRef = pts;
+      _fullValues = [for (final p in pts) p.value];
+      _pointEpochDays = [
+        for (final p in pts) _isoToEpochDay(p.date) ?? -1,
+      ];
+      _fullSma50 = null;
+      _fullSma200 = null;
+      _fullEma20 = null;
+      _fullBb = null;
+      _cachedSliceStart = -1;
+      _cachedSliceEnd = -1;
+      _cachedRebased = null;
+      _cachedShowHyp = null;
+      _cachedShowFomc = null;
+      _cachedHypRef = null;
+    }
+
+    if (widget.prefs.showSma50 && _fullSma50 == null) {
+      _fullSma50 = computeSma(_fullValues, 50);
+    }
+    if (widget.prefs.showSma200 && _fullSma200 == null) {
+      _fullSma200 = computeSma(_fullValues, 200);
+    }
+    if (widget.prefs.showEma20 && _fullEma20 == null) {
+      _fullEma20 = computeEma(_fullValues, 20);
+    }
+    if (widget.prefs.showBollinger && _fullBb == null) {
+      _fullBb = computeBollingerBands(_fullValues);
+    }
+
+    if (_cachedShowHyp != widget.prefs.showHypothesisMarkers ||
+        _cachedShowFomc != widget.prefs.showFomcMarkers ||
+        !identical(_cachedHypRef, widget.hypothesisMarkers)) {
+      _cachedShowHyp = widget.prefs.showHypothesisMarkers;
+      _cachedShowFomc = widget.prefs.showFomcMarkers;
+      _cachedHypRef = widget.hypothesisMarkers;
+      _fullMarkers = _buildFullMarkerMap(pts);
     }
   }
 
-  void _applyZoom({
-    required bool zoomIn,
-    required double localDx,
-    required double widgetWidth,
-    double stepFrac = 0.12,
-  }) {
-    final cb = widget.onZoomWindowChanged;
-    final totalLen = widget.fullPoints.length;
-    if (cb == null || totalLen <= 10) return;
-    final start = _effectiveStart;
-    final curLen = _effectiveEnd - start;
-    final delta = math.max(1, (curLen * stepFrac).round());
-    final newLen = (zoomIn ? curLen - delta : curLen + delta).clamp(10, totalLen);
-    if (newLen == curLen) return;
-    final chartW = math.max(1.0, widgetWidth - _leftPad - _rightPad);
-    final anchor = ((localDx - _leftPad) / chartW).clamp(0.0, 1.0);
-    final diff = curLen - newLen;
-    final newStart = (start + (diff * anchor).round()).clamp(0, totalLen - newLen);
-    if (newLen >= totalLen) {
-      widget.onResetZoom?.call();
-    } else {
-      cb(newStart, newStart + newLen);
+  RebasedComparison? _getRebased(List<OhlcvPoint> pts) {
+    final bt = widget.benchmarkTicker;
+    if (bt == null || bt.isEmpty || widget.benchmarkSeries.isEmpty) {
+      _cachedRebased = null;
+      _cachedBenchRef = null;
+      _cachedBenchTicker = null;
+      _cachedRebasePct = null;
+      return null;
     }
-  }
-
-  void _applyPanByBars(int shiftBars) {
-    final cb = widget.onZoomWindowChanged;
-    final totalLen = widget.fullPoints.length;
-    if (cb == null || shiftBars == 0) return;
-    final start = _effectiveStart;
-    final curLen = _effectiveEnd - start;
-    if (curLen >= totalLen) return;
-    final newStart = (start + shiftBars).clamp(0, totalLen - curLen);
-    if (newStart == start) return;
-    cb(newStart, newStart + curLen);
-  }
-
-  int? _indexForDx(double dx, Size size, int count) {
-    if (count <= 0) return null;
-    final chartW = math.max(10.0, size.width - _leftPad - _rightPad);
-    if (dx < _leftPad || dx > _leftPad + chartW) return null;
-    if (count == 1) return 0;
-    return (((dx - _leftPad) / chartW) * (count - 1)).round().clamp(
-      0,
-      count - 1,
+    if (_cachedRebased != null &&
+        identical(_cachedBenchRef, widget.benchmarkSeries) &&
+        _cachedBenchTicker == bt &&
+        _cachedRebasePct == widget.prefs.rebaseAsPercent) {
+      return _cachedRebased;
+    }
+    _cachedBenchRef = widget.benchmarkSeries;
+    _cachedBenchTicker = bt;
+    _cachedRebasePct = widget.prefs.rebaseAsPercent;
+    _cachedRebased = alignAndRebase(
+      pts,
+      widget.benchmarkSeries,
+      asPercent: widget.prefs.rebaseAsPercent,
     );
+    return _cachedRebased;
   }
 
-  Map<int, List<ChartEventMarker>> _mapMarkersToIndices(
-    List<OhlcvPoint> pts,
-  ) {
+  static int? _isoToEpochDay(String iso) {
+    if (iso.length < 10) return null;
+    final y = int.tryParse(iso.substring(0, 4));
+    final m = int.tryParse(iso.substring(5, 7));
+    final d = int.tryParse(iso.substring(8, 10));
+    if (y == null || m == null || d == null) return null;
+    return DateTime.utc(y, m, d).millisecondsSinceEpoch ~/ 86400000;
+  }
+
+  /// Binary-searches [_pointEpochDays] for the first bar within `[0, maxGapDays]`.
+  int? _findNearestBarIndex(int targetDay, int maxGapDays) {
+    final days = _pointEpochDays;
+    if (days.isEmpty) return null;
+    int lo = 0;
+    int hi = days.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (days[mid] < targetDay) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    final gap = days[lo] - targetDay;
+    if (gap >= 0 && gap <= maxGapDays) return lo;
+    return null;
+  }
+
+  Map<int, List<ChartEventMarker>> _buildFullMarkerMap(List<OhlcvPoint> pts) {
     final map = <int, List<ChartEventMarker>>{};
     if (pts.isEmpty) return map;
 
-    void attachNearest(String isoDate, ChartEventMarker marker, int maxGapDays) {
-      DateTime? target;
-      try {
-        target = DateTime.parse(isoDate);
-      } catch (_) {
-        return;
-      }
-      int? bestIdx;
-      int bestGap = maxGapDays + 1;
-      for (int i = 0; i < pts.length; i++) {
-        if (pts[i].date == isoDate) {
-          bestIdx = i;
-          bestGap = 0;
-          break;
-        }
-        try {
-          final dt = DateTime.parse(pts[i].date);
-          final gap = dt.difference(target).inDays;
-          if (gap >= 0 && gap < bestGap) {
-            bestGap = gap;
-            bestIdx = i;
-          }
-        } catch (_) {}
-      }
-      if (bestIdx != null && bestGap <= maxGapDays) {
-        map.putIfAbsent(bestIdx, () => []).add(marker);
+    void attach(String isoDate, ChartEventMarker marker, int maxGapDays) {
+      final day = _isoToEpochDay(isoDate);
+      if (day == null) return;
+      final idx = _findNearestBarIndex(day, maxGapDays);
+      if (idx != null) {
+        map.putIfAbsent(idx, () => []).add(marker);
       }
     }
 
     if (widget.prefs.showHypothesisMarkers) {
       for (final m in widget.hypothesisMarkers) {
-        attachNearest(m.date, m, 3);
+        attach(m.date, m, 3);
       }
     }
     if (widget.prefs.showFomcMarkers) {
       for (final e in kFomcStatementDates.entries) {
-        attachNearest(
+        attach(
           e.key,
           ChartEventMarker(
             date: e.key,
@@ -222,7 +296,153 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
   }
 
   @override
+  void didUpdateWidget(covariant InstitutionalMarketChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final dataChanged = oldWidget.ticker != widget.ticker ||
+        oldWidget.fullPoints != widget.fullPoints;
+    final rangePropChanged = oldWidget.rangeOffset != widget.rangeOffset ||
+        oldWidget.rangeEnd != widget.rangeEnd;
+
+    if (dataChanged) {
+      _parentSyncTimer?.cancel();
+      _pendingParentWindow = null;
+      _scrollPanRemainder = 0.0;
+      _pinchStartLen = null;
+      _pinchStartWindow = null;
+      _syncLocalFromWidget();
+      _rulerA = null;
+      _rulerB = null;
+    } else if (rangePropChanged &&
+        (_localStart != widget.rangeOffset ||
+            _localEnd != (widget.rangeEnd ?? widget.fullPoints.length))) {
+      // Only adopt parent range when it wasn't just echoed from our own flush.
+      final pending = _pendingParentWindow;
+      final matchesPending = pending != null &&
+          pending.$1 == widget.rangeOffset &&
+          pending.$2 == (widget.rangeEnd ?? widget.fullPoints.length);
+      if (!matchesPending && _parentSyncTimer?.isActive != true) {
+        _syncLocalFromWidget();
+        _rulerA = null;
+        _rulerB = null;
+      }
+    }
+    _ensureDataCache();
+  }
+
+  void _setLocalWindow(int newStart, int newEnd, {bool flushNow = false}) {
+    final totalLen = widget.fullPoints.length;
+    final clampedEnd = newEnd.clamp(0, totalLen);
+    final clampedStart = newStart.clamp(0, clampedEnd);
+    final changed = clampedStart != _localStart || clampedEnd != _localEnd;
+    if (!changed && !flushNow) return;
+
+    if (changed) {
+      setState(() {
+        _localStart = clampedStart;
+        _localEnd = clampedEnd;
+        _rulerA = null;
+        _rulerB = null;
+      });
+    }
+
+    final cb = widget.onZoomWindowChanged;
+    if (cb == null) return;
+    if (clampedEnd - clampedStart >= totalLen && widget.onResetZoom != null) {
+      _parentSyncTimer?.cancel();
+      _pendingParentWindow = null;
+      widget.onResetZoom!.call();
+      return;
+    }
+
+    _pendingParentWindow = (clampedStart, clampedEnd);
+    if (flushNow) {
+      _parentSyncTimer?.cancel();
+      _parentSyncTimer = null;
+      _pendingParentWindow = null;
+      cb(clampedStart, clampedEnd);
+      return;
+    }
+
+    // Leading-edge + 80ms trailing throttle for silky 120Hz trackpad gestures.
+    if (_parentSyncTimer == null || !_parentSyncTimer!.isActive) {
+      _pendingParentWindow = null;
+      cb(clampedStart, clampedEnd);
+      _parentSyncTimer = Timer(const Duration(milliseconds: 80), () {
+        final pending = _pendingParentWindow;
+        _pendingParentWindow = null;
+        if (mounted && pending != null) {
+          widget.onZoomWindowChanged?.call(pending.$1, pending.$2);
+        }
+      });
+    }
+  }
+
+  void _flushPendingWindow() {
+    final pending = _pendingParentWindow;
+    _parentSyncTimer?.cancel();
+    _parentSyncTimer = null;
+    _pendingParentWindow = null;
+    if (pending != null) {
+      widget.onZoomWindowChanged?.call(pending.$1, pending.$2);
+    }
+  }
+
+  void _applyZoomFactor({
+    required double zoomFactor,
+    required double localDx,
+    required double widgetWidth,
+    int? anchorStart,
+    int? anchorLen,
+  }) {
+    final totalLen = widget.fullPoints.length;
+    if (widget.onZoomWindowChanged == null || totalLen <= 10) return;
+    final start = anchorStart ?? _effectiveStart;
+    final curLen = anchorLen ?? (_effectiveEnd - start);
+    if (zoomFactor <= 0 || !zoomFactor.isFinite) return;
+    final newLen = (curLen / zoomFactor).round().clamp(10, totalLen);
+    if (newLen == curLen && anchorLen == null) return;
+    final chartW = math.max(1.0, widgetWidth - _leftPad - _rightPad);
+    final anchor = ((localDx - _leftPad) / chartW).clamp(0.0, 1.0);
+    final diff = curLen - newLen;
+    final newStart = (start + (diff * anchor).round()).clamp(0, totalLen - newLen);
+    _setLocalWindow(newStart, newStart + newLen);
+  }
+
+  void _applyPanByFloatBars(double deltaBars) {
+    final totalLen = widget.fullPoints.length;
+    if (widget.onZoomWindowChanged == null) return;
+    final start = _effectiveStart;
+    final curLen = _effectiveEnd - start;
+    if (curLen >= totalLen) {
+      _scrollPanRemainder = 0.0;
+      return;
+    }
+    _scrollPanRemainder += deltaBars;
+    final shift = _scrollPanRemainder.truncate();
+    if (shift == 0) return;
+    _scrollPanRemainder -= shift;
+    final newStart = (start + shift).clamp(0, totalLen - curLen);
+    if (newStart == start) {
+      _scrollPanRemainder = 0.0;
+      return;
+    }
+    _setLocalWindow(newStart, newStart + curLen);
+  }
+
+  int? _indexForDx(double dx, Size size, int count) {
+    if (count <= 0) return null;
+    final chartW = math.max(10.0, size.width - _leftPad - _rightPad);
+    if (dx < _leftPad || dx > _leftPad + chartW) return null;
+    if (count == 1) return 0;
+    return (((dx - _leftPad) / chartW) * (count - 1)).round().clamp(
+      0,
+      count - 1,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    _ensureDataCache();
     final pts = _visiblePoints;
     if (pts.length < 2) {
       return Container(
@@ -240,34 +460,25 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
       );
     }
 
-    final fullValues = [for (final p in widget.fullPoints) p.value];
     final startIdx = _effectiveStart;
     final endIdx = _effectiveEnd;
     List<double?> sliceIndicator(List<double?> full) =>
         full.sublist(startIdx, endIdx);
 
-    final rebased = (widget.benchmarkTicker != null &&
-            widget.benchmarkTicker!.isNotEmpty &&
-            widget.benchmarkSeries.isNotEmpty)
-        ? alignAndRebase(
-            pts,
-            widget.benchmarkSeries,
-            asPercent: widget.prefs.rebaseAsPercent,
-          )
-        : null;
+    final rebased = _getRebased(pts);
     final comparing = rebased != null;
 
-    final sma50 = (!comparing && widget.prefs.showSma50)
-        ? sliceIndicator(computeSma(fullValues, 50))
+    final sma50 = (!comparing && _fullSma50 != null && widget.prefs.showSma50)
+        ? sliceIndicator(_fullSma50!)
         : null;
-    final sma200 = (!comparing && widget.prefs.showSma200)
-        ? sliceIndicator(computeSma(fullValues, 200))
+    final sma200 = (!comparing && _fullSma200 != null && widget.prefs.showSma200)
+        ? sliceIndicator(_fullSma200!)
         : null;
-    final ema20 = (!comparing && widget.prefs.showEma20)
-        ? sliceIndicator(computeEma(fullValues, 20))
+    final ema20 = (!comparing && _fullEma20 != null && widget.prefs.showEma20)
+        ? sliceIndicator(_fullEma20!)
         : null;
-    final bb = (!comparing && widget.prefs.showBollinger)
-        ? computeBollingerBands(fullValues)
+    final bb = (!comparing && _fullBb != null && widget.prefs.showBollinger)
+        ? _fullBb
         : null;
     final bbUpper = bb == null ? null : sliceIndicator(bb.upper);
     final bbMid = bb == null ? null : sliceIndicator(bb.middle);
@@ -278,7 +489,12 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
         pts.any((p) => p.volume > 0);
     final allPositive = pts.every((p) => p.low > 0 && p.value > 0);
     final effectiveLog = !comparing && widget.prefs.logScale && allPositive;
-    final markerMap = _mapMarkersToIndices(pts);
+    final markerMap = <int, List<ChartEventMarker>>{
+      for (final e in _fullMarkers.entries)
+        if (e.key >= startIdx && e.key < endIdx) e.key - startIdx: e.value,
+    };
+    final localIsZoomed =
+        widget.isZoomed || (endIdx - startIdx) < widget.fullPoints.length;
 
     final ruler = (_rulerA != null && _rulerB != null)
         ? measureRulerWindow(pts, _rulerA!, _rulerB!)
@@ -312,66 +528,85 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
                   children: [
                     Listener(
                       behavior: HitTestBehavior.translucent,
-                  onPointerSignal: (event) {
-                    if (event is PointerScrollEvent &&
-                        widget.onZoomWindowChanged != null &&
-                        widget.fullPoints.length > 10) {
-                      final dx = event.scrollDelta.dx;
-                      final dy = event.scrollDelta.dy;
-                      if (dx.abs() > dy.abs() &&
-                          (_effectiveEnd - _effectiveStart) <
-                              widget.fullPoints.length) {
-                        GestureBinding.instance.pointerSignalResolver.register(
-                          event,
-                          (_) {
-                            final barsPerPx = (_effectiveEnd - _effectiveStart) /
-                                math.max(10.0, size.width - _leftPad - _rightPad);
-                            final shift = (dx * barsPerPx).round();
-                            _applyPanByBars(shift == 0 ? (dx > 0 ? 1 : -1) : shift);
-                          },
-                        );
-                      } else if (dy.abs() > 0.1) {
-                        final curLen = _effectiveEnd - _effectiveStart;
-                        final zoomIn = dy < 0;
-                        final atBoundary = (zoomIn && curLen <= 10) ||
-                            (!zoomIn && curLen >= widget.fullPoints.length);
-                        if (!atBoundary) {
-                          GestureBinding.instance.pointerSignalResolver.register(
-                            event,
-                            (_) => _applyZoom(
-                              zoomIn: zoomIn,
-                              localDx: event.localPosition.dx,
-                              widgetWidth: size.width,
-                            ),
-                          );
+                      onPointerSignal: (event) {
+                        if (event is PointerScrollEvent &&
+                            widget.onZoomWindowChanged != null &&
+                            widget.fullPoints.length > 10) {
+                          final dx = event.scrollDelta.dx;
+                          final dy = event.scrollDelta.dy;
+                          final curLen = _effectiveEnd - _effectiveStart;
+                          if (dx.abs() > dy.abs() &&
+                              curLen < widget.fullPoints.length) {
+                            GestureBinding.instance.pointerSignalResolver
+                                .register(
+                              event,
+                              (_) {
+                                final barsPerPx = curLen /
+                                    math.max(
+                                      10.0,
+                                      size.width - _leftPad - _rightPad,
+                                    );
+                                _applyPanByFloatBars(dx * barsPerPx);
+                              },
+                            );
+                          } else if (dy.abs() > 0.1) {
+                            final zoomIn = dy < 0;
+                            final atBoundary = (zoomIn && curLen <= 10) ||
+                                (!zoomIn && curLen >= widget.fullPoints.length);
+                            if (!atBoundary) {
+                              GestureBinding.instance.pointerSignalResolver
+                                  .register(
+                                event,
+                                (_) {
+                                  // Continuous proportional zoom works cleanly
+                                  // for both tiny macOS trackpad deltas and
+                                  // discrete ±120 mouse-wheel notches.
+                                  final factor = math
+                                      .exp(-dy * 0.0028)
+                                      .clamp(0.65, 1.55);
+                                  _applyZoomFactor(
+                                    zoomFactor: factor,
+                                    localDx: event.localPosition.dx,
+                                    widgetWidth: size.width,
+                                  );
+                                },
+                              );
+                            }
+                          }
                         }
-                      }
-                    }
-                  },
-                  onPointerPanZoomUpdate: (event) {
-                    if (widget.onZoomWindowChanged == null ||
-                        widget.fullPoints.length <= 10) {
-                      return;
-                    }
-                    if ((event.scale - 1.0).abs() > 0.06) {
-                      _applyZoom(
-                        zoomIn: event.scale > 1.0,
-                        localDx: event.localPosition.dx,
-                        widgetWidth: size.width,
-                        stepFrac: ((event.scale - 1.0).abs() * 0.18)
-                            .clamp(0.02, 0.15),
-                      );
-                    } else if (event.panDelta.dx.abs() > 1.0 &&
-                        (_effectiveEnd - _effectiveStart) <
-                            widget.fullPoints.length) {
-                      final barsPerPx = (_effectiveEnd - _effectiveStart) /
-                          math.max(10.0, size.width - _leftPad - _rightPad);
-                      final shift = (-event.panDelta.dx * barsPerPx).round();
-                      _applyPanByBars(
-                        shift == 0 ? (event.panDelta.dx < 0 ? 1 : -1) : shift,
-                      );
-                    }
-                  },
+                      },
+                      onPointerPanZoomStart: (event) {
+                        _pinchStartWindow = _effectiveStart;
+                        _pinchStartLen = _effectiveEnd - _effectiveStart;
+                        _scrollPanRemainder = 0.0;
+                      },
+                      onPointerPanZoomUpdate: (event) {
+                        if (widget.onZoomWindowChanged == null ||
+                            widget.fullPoints.length <= 10) {
+                          return;
+                        }
+                        if ((event.scale - 1.0).abs() > 0.015) {
+                          _applyZoomFactor(
+                            zoomFactor: event.scale,
+                            localDx: event.localPosition.dx,
+                            widgetWidth: size.width,
+                            anchorStart: _pinchStartWindow,
+                            anchorLen: _pinchStartLen,
+                          );
+                        } else if (event.panDelta.dx.abs() > 0.1 &&
+                            (_effectiveEnd - _effectiveStart) <
+                                widget.fullPoints.length) {
+                          final barsPerPx = (_effectiveEnd - _effectiveStart) /
+                              math.max(10.0, size.width - _leftPad - _rightPad);
+                          _applyPanByFloatBars(-event.panDelta.dx * barsPerPx);
+                        }
+                      },
+                      onPointerPanZoomEnd: (_) {
+                        _pinchStartWindow = null;
+                        _pinchStartLen = null;
+                        _scrollPanRemainder = 0.0;
+                        _flushPendingWindow();
+                      },
                   child: MouseRegion(
                     cursor: widget.measureMode
                         ? SystemMouseCursors.cell
@@ -448,10 +683,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
                           final newStart = (_panOriginStart! + shift)
                               .clamp(0, totalLen - curLen);
                           if (newStart != _effectiveStart) {
-                            widget.onZoomWindowChanged!(
-                              newStart,
-                              newStart + curLen,
-                            );
+                            _setLocalWindow(newStart, newStart + curLen);
                           }
                           setState(() => _hoverPos = d.localPosition);
                         } else {
@@ -461,6 +693,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
                       onPanEnd: (_) {
                         _panOriginStart = null;
                         _panOriginDx = null;
+                        _flushPendingWindow();
                         if (!widget.measureMode) {
                           setState(() => _hoverPos = null);
                         }
@@ -469,8 +702,9 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
                         clipBehavior: Clip.none,
                         children: [
                           Positioned.fill(
-                            child: CustomPaint(
-                              painter: _InstitutionalChartPainter(
+                            child: RepaintBoundary(
+                              child: CustomPaint(
+                                painter: _InstitutionalChartPainter(
                                 points: pts,
                                 priceMode: widget.prefs.priceMode,
                                 logScale: effectiveLog,
@@ -501,6 +735,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
                                 rulerB: _rulerB,
                               ),
                             ),
+                          ),
                           ),
                           if (hoverIdx != null && _hoverPos != null)
                             _buildTooltip(
@@ -550,7 +785,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart> {
                     ),
                   ),
                 ),
-                    if (widget.isZoomed && widget.onResetZoom != null)
+                    if (localIsZoomed && widget.onResetZoom != null)
                       Positioned(
                         top: 8,
                         right: _rightPad + 4,
@@ -1452,5 +1687,24 @@ class _InstitutionalChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _InstitutionalChartPainter old) => true;
+  bool shouldRepaint(covariant _InstitutionalChartPainter old) =>
+      !identical(old.points, points) ||
+      old.priceMode != priceMode ||
+      old.logScale != logScale ||
+      old.hasVolume != hasVolume ||
+      !identical(old.rebased, rebased) ||
+      old.rebaseAsPercent != rebaseAsPercent ||
+      old.low52w != low52w ||
+      old.high52w != high52w ||
+      old.costBasis != costBasis ||
+      old.invalidationPrice != invalidationPrice ||
+      old.hoverIdx != hoverIdx ||
+      old.hoverPos != hoverPos ||
+      old.rulerA != rulerA ||
+      old.rulerB != rulerB ||
+      old.sma50?.length != sma50?.length ||
+      old.sma200?.length != sma200?.length ||
+      old.ema20?.length != ema20?.length ||
+      old.bbUpper?.length != bbUpper?.length ||
+      old.markers.length != markers.length;
 }
