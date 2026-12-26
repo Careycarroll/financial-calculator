@@ -478,6 +478,73 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     _showSnack('Review appended (original thesis preserved).');
   }
 
+  Future<void> _importEnvelope(ToolIoEnvelope env) async {
+    int addedHyp = 0;
+    int skippedHyp = 0;
+    int addedRev = 0;
+    int skippedRev = 0;
+
+    try {
+      await _store.ensureLoaded();
+      final rawHyps = env.inputs['hypotheses'];
+      if (rawHyps is List) {
+        final existingIds = {for (final h in _store.hypotheses) h.id};
+        for (final entry in rawHyps) {
+          if (entry is! Map) {
+            skippedHyp++;
+            continue;
+          }
+          final hyp =
+              MarketHypothesis.fromJson(Map<String, dynamic>.from(entry));
+          if (existingIds.contains(hyp.id)) {
+            skippedHyp++;
+            continue;
+          }
+          await _store.addHypothesis(hyp);
+          existingIds.add(hyp.id);
+          addedHyp++;
+        }
+      }
+
+      final rawReviews = env.inputs['reviews'];
+      if (rawReviews is List) {
+        final existingIds = {for (final h in _store.hypotheses) h.id};
+        for (final entry in rawReviews) {
+          if (entry is! Map) {
+            skippedRev++;
+            continue;
+          }
+          final rev =
+              HypothesisReview.fromJson(Map<String, dynamic>.from(entry));
+          if (!existingIds.contains(rev.hypothesisId)) {
+            skippedRev++;
+            continue;
+          }
+          final dup = _store
+              .reviewsFor(rev.hypothesisId)
+              .any((r) => r.reviewedAt == rev.reviewedAt);
+          if (dup) {
+            skippedRev++;
+            continue;
+          }
+          await _store.appendReview(rev);
+          addedRev++;
+        }
+      }
+
+      final skipped = skippedHyp + skippedRev;
+      final skipNote = skipped > 0 ? ' ($skipped skipped)' : '';
+      _showSnack(
+        'Imported $addedHyp hypothesis(es), $addedRev review(s)$skipNote.',
+      );
+      if (mounted && addedHyp > 0) {
+        setState(() => _activeTab = 0);
+      }
+    } catch (e) {
+      _showSnack('Import failed: $e', isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return StudioScaffold(
@@ -487,9 +554,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
       jsonIoButton: ToolJsonIoButton(
         toolId: 'hypothesis_journal',
         buildExportEnvelope: _buildEnvelope,
-        onImportEnvelope: (env) {
-          _showSnack('Loaded envelope for ${env.tool}.');
-        },
+        onImportEnvelope: _importEnvelope,
       ),
       exportButton: ExportMenuButton(buildPayload: _buildExportPayload),
       sidebar: _buildNewThesisSidebar(),

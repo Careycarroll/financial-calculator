@@ -62,6 +62,29 @@ const Map<String, Map<String, dynamic>> kToolExampleInputs = {
   'fund_screener': {'tickers': ['VTI', 'VOO', 'QQQ', 'BND']},
   'manager_performance': {'tickers': ['VTI', 'SPY']},
   'efficient_frontier': {'tickers': ['VTI', 'VXUS', 'BND', 'VNQ']},
+  'hypothesis_journal': {
+    'hypotheses': [
+      {
+        'id': 'hyp_example_ai_capex',
+        'asOfDate': '2026-01-15',
+        'category': 'industry',
+        'eventSummary': 'Hyperscaler AI capex guidance raised YoY',
+        'reasoning': 'Backlog expansion supports semiconductor outperformance.',
+        'invalidationNote': 'Capex guidance cut > 10% YoY.',
+        'dataPoints': [
+          {'label': 'Cloud Capex YoY', 'value': '+32', 'unit': '%'},
+        ],
+        'affectedTickers': ['SMH', 'NVDA'],
+        'direction': 'relativeOutperform',
+        'benchmarkTicker': 'SPY',
+        'horizonDays': 63,
+        'confidence': 4,
+        'decision': 'swap',
+        'createdAt': '2026-01-15T14:00:00Z',
+      },
+    ],
+    'reviews': [],
+  },
 };
 
 /// Compact reusable button for studio `headerActions` that opens the
