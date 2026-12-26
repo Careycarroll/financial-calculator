@@ -1,0 +1,1365 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../engine/hypothesis_evaluation_engine.dart';
+import '../engine/trading_friction_engine.dart';
+import '../models/market_hypothesis.dart';
+import '../models/tool_io_envelope.dart';
+import '../services/hypothesis_store.dart';
+import '../theme/app_theme.dart';
+import '../widgets/export_menu_button.dart';
+import '../widgets/studio_templates.dart';
+import '../widgets/tool_json_io_dialog.dart';
+
+/// Studio for logging immutable [MarketHypothesis] records, appending
+/// post-mortem [HypothesisReview]s, tracking calibration hit rates, and
+/// testing swap-vs-hold trading friction (`#224` + `#225`).
+class HypothesisJournalScreen extends StatefulWidget {
+  const HypothesisJournalScreen({super.key});
+
+  @override
+  State<HypothesisJournalScreen> createState() =>
+      _HypothesisJournalScreenState();
+}
+
+class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
+  final HypothesisStore _store = HypothesisStore.instance;
+
+  int _activeTab = 0; // 0 = Queue, 1 = Calibration, 2 = Friction Lab
+  HypothesisStatus? _statusFilter; // null = All
+
+  // New Hypothesis sidebar form state
+  final _asOfCtrl = TextEditingController(text: _todayIso());
+  final _tickersCtrl = TextEditingController(text: 'SMH');
+  final _benchmarkCtrl = TextEditingController(text: 'SPY');
+  final _summaryCtrl = TextEditingController();
+  final _reasoningCtrl = TextEditingController();
+  final _invalidationCtrl = TextEditingController();
+  final _dataLabelCtrl = TextEditingController();
+  final _dataValueCtrl = TextEditingController();
+  final List<HypothesisDataPoint> _draftDataPoints = [];
+  HypothesisCategory _category = HypothesisCategory.macro;
+  HypothesisDirection _direction = HypothesisDirection.relativeOutperform;
+  HypothesisDecision _decision = HypothesisDecision.watch;
+  int _horizonDays = 63;
+  int _confidence = 3;
+
+  // Friction Lab (#225) state
+  final _notionalCtrl = TextEditingController(text: '25000');
+  final _fromTickerCtrl = TextEditingController(text: 'SPY');
+  final _toTickerCtrl = TextEditingController(text: 'SMH');
+  final _edgePctCtrl = TextEditingController(text: '1.5');
+  final _gainPctCtrl = TextEditingController(text: '10');
+  final _horizonYearsCtrl = TextEditingController(text: '1.0');
+  LiquidityTier _fromTier = LiquidityTier.ultraLiquidEtf;
+  LiquidityTier _toTier = LiquidityTier.midCap;
+  AccountTaxType _accountType = AccountTaxType.taxAdvantaged;
+  bool _isLongTermGain = true;
+  bool _includeExitRoundTrip = false;
+
+  static String _todayIso() {
+    final now = DateTime.now();
+    return '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _store.addListener(_onStoreChanged);
+    _store.ensureLoaded();
+  }
+
+  @override
+  void dispose() {
+    _store.removeListener(_onStoreChanged);
+    _asOfCtrl.dispose();
+    _tickersCtrl.dispose();
+    _benchmarkCtrl.dispose();
+    _summaryCtrl.dispose();
+    _reasoningCtrl.dispose();
+    _invalidationCtrl.dispose();
+    _dataLabelCtrl.dispose();
+    _dataValueCtrl.dispose();
+    _notionalCtrl.dispose();
+    _fromTickerCtrl.dispose();
+    _toTickerCtrl.dispose();
+    _edgePctCtrl.dispose();
+    _gainPctCtrl.dispose();
+    _horizonYearsCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onStoreChanged() {
+    if (mounted) setState(() {});
+  }
+
+  ToolIoEnvelope _buildEnvelope() {
+    final allReviews = [
+      for (final h in _store.hypotheses) ..._store.reviewsFor(h.id),
+    ];
+    return ToolIoEnvelope.now(
+      tool: 'hypothesis_journal',
+      inputs: {
+        'hypotheses': [for (final h in _store.hypotheses) h.toJson()],
+        'reviews': [for (final r in allReviews) r.toJson()],
+      },
+      outputs: {
+        'count': _store.hypotheses.length,
+        'reviewedCount': _store.reviewed().length,
+      },
+    );
+  }
+
+  ExportPayload _buildExportPayload() {
+    final rows = <List<String>>[];
+    for (final h in _store.hypotheses) {
+      final r = _store.latestReviewFor(h.id);
+      rows.add([
+        h.id,
+        h.asOfDate,
+        h.category.name,
+        h.affectedTickers.join(';'),
+        h.direction.name,
+        h.benchmarkTicker,
+        '${h.horizonDays}',
+        '${h.confidence}',
+        h.decision.name,
+        h.eventSummary,
+        _store.statusFor(h).name,
+        r != null ? (r.grossReturnDecimal * 100).toStringAsFixed(2) : '',
+        r != null ? (r.netExcessReturnDecimal * 100).toStringAsFixed(2) : '',
+        r != null ? (r.hit ? 'true' : 'false') : '',
+      ]);
+    }
+    return ExportPayload(
+      baseFileName: 'hypothesis_journal',
+      csvHeaders: const [
+        'id',
+        'asOfDate',
+        'category',
+        'tickers',
+        'direction',
+        'benchmark',
+        'horizonDays',
+        'confidence',
+        'decision',
+        'eventSummary',
+        'status',
+        'grossReturnPct',
+        'netExcessReturnPct',
+        'hit',
+      ],
+      csvRows: rows,
+      jsonPayload: _buildEnvelope().toJson(),
+    );
+  }
+
+  void _loadSampleThesis() {
+    setState(() {
+      _asOfCtrl.text = '2026-01-15';
+      _tickersCtrl.text = 'SMH, NVDA';
+      _benchmarkCtrl.text = 'SPY';
+      _summaryCtrl.text = 'Hyperscaler AI capex guidance raised YoY';
+      _reasoningCtrl.text =
+          'Multi-quarter backlog expansion should support semiconductor outperformance.';
+      _invalidationCtrl.text = 'Capex guidance cut > 10% or book-to-bill < 0.9.';
+      _category = HypothesisCategory.industry;
+      _direction = HypothesisDirection.relativeOutperform;
+      _decision = HypothesisDecision.swap;
+      _horizonDays = 63;
+      _confidence = 4;
+      _draftDataPoints
+        ..clear()
+        ..addAll(const [
+          HypothesisDataPoint(
+            label: 'Cloud Capex YoY',
+            value: '+32%',
+            source: 'Earnings release',
+          ),
+          HypothesisDataPoint(
+            label: 'SMH / SPY 3M Rel',
+            value: '+4.8%',
+          ),
+        ]);
+    });
+  }
+
+  Future<void> _saveHypothesis() async {
+    final tickers = _tickersCtrl.text
+        .split(',')
+        .map((t) => t.trim().toUpperCase())
+        .where((t) => t.isNotEmpty)
+        .toList();
+    final summary = _summaryCtrl.text.trim();
+    if (summary.isEmpty) {
+      _showSnack('Enter an event summary before saving.', isError: true);
+      return;
+    }
+    try {
+      final nowIso = DateTime.now().toIso8601String();
+      final hyp = MarketHypothesis(
+        id: 'hyp_${DateTime.now().microsecondsSinceEpoch}',
+        asOfDate: _asOfCtrl.text.trim(),
+        category: _category,
+        eventSummary: summary,
+        reasoning: _reasoningCtrl.text.trim(),
+        invalidationNote: _invalidationCtrl.text.trim(),
+        dataPoints: List.of(_draftDataPoints),
+        affectedTickers: tickers,
+        direction: _direction,
+        benchmarkTicker: _benchmarkCtrl.text.trim().isEmpty
+            ? 'SPY'
+            : _benchmarkCtrl.text.trim().toUpperCase(),
+        horizonDays: _horizonDays,
+        confidence: _confidence,
+        decision: _decision,
+        createdAt: nowIso,
+      );
+      await _store.addHypothesis(hyp);
+      if (!mounted) return;
+      setState(() {
+        _summaryCtrl.clear();
+        _reasoningCtrl.clear();
+        _invalidationCtrl.clear();
+        _draftDataPoints.clear();
+        _activeTab = 0;
+      });
+      _showSnack('Hypothesis locked & saved.');
+    } catch (e) {
+      _showSnack('$e', isError: true);
+    }
+  }
+
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Row(
+            children: [
+              Icon(
+                isError ? Icons.error_outline : Icons.check_circle_outline,
+                size: 18,
+                color: isError ? AppColors.negative : AppColors.positive,
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(message)),
+            ],
+          ),
+        ),
+      );
+  }
+
+  Future<void> _openReviewDialog(MarketHypothesis h) async {
+    final grossCtrl = TextEditingController(text: '0.0');
+    final benchCtrl = TextEditingController(text: '0.0');
+    final ddCtrl = TextEditingController(text: '0.0');
+    final frictionCtrl = TextEditingController(text: '5.0');
+    final noteCtrl = TextEditingController();
+    bool invalidationTriggered = false;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Append Post-Mortem Review'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    h.eventSummary,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: grossCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Gross Return (%)',
+                            isDense: true,
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(
+                              signed: true, decimal: true),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: benchCtrl,
+                          decoration: InputDecoration(
+                            labelText: '${h.benchmarkTicker} Return (%)',
+                            isDense: true,
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(
+                              signed: true, decimal: true),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: ddCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Max Drawdown (%)',
+                            isDense: true,
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(
+                              signed: true, decimal: true),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: frictionCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Friction (bps)',
+                            isDense: true,
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('Invalidation rule triggered'),
+                    value: invalidationTriggered,
+                    onChanged: (v) =>
+                        setLocal(() => invalidationTriggered = v ?? false),
+                  ),
+                  TextField(
+                    controller: noteCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Post-mortem note',
+                      hintText: 'What worked, what surprised you?',
+                      isDense: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save Review'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (saved != true) {
+      grossCtrl.dispose();
+      benchCtrl.dispose();
+      ddCtrl.dispose();
+      frictionCtrl.dispose();
+      noteCtrl.dispose();
+      return;
+    }
+
+    final gross = (double.tryParse(grossCtrl.text) ?? 0.0) / 100.0;
+    final bench = (double.tryParse(benchCtrl.text) ?? 0.0) / 100.0;
+    final dd = (double.tryParse(ddCtrl.text) ?? 0.0) / 100.0;
+    final frictionBps = (double.tryParse(frictionCtrl.text) ?? 0.0)
+        .clamp(0.0, 10000.0)
+        .toDouble();
+    final excess = gross - bench;
+    final frictionDec = frictionBps / 10000.0;
+    final netExcess = switch (h.direction) {
+      HypothesisDirection.bearish => -gross - frictionDec,
+      HypothesisDirection.bullish ||
+      HypothesisDirection.relativeOutperform =>
+        excess - frictionDec,
+    };
+    final hit = switch (h.direction) {
+      HypothesisDirection.bullish => gross > 0,
+      HypothesisDirection.bearish => gross < 0,
+      HypothesisDirection.relativeOutperform => excess > 0,
+    };
+
+    await _store.appendReview(
+      HypothesisReview(
+        hypothesisId: h.id,
+        reviewedAt: DateTime.now().toIso8601String(),
+        entryDate: h.asOfDate,
+        exitDate: _todayIso(),
+        tradingDaysElapsed: h.horizonDays,
+        grossReturnDecimal: gross,
+        benchmarkReturnDecimal: bench,
+        excessReturnDecimal: excess,
+        frictionBps: frictionBps,
+        netExcessReturnDecimal: netExcess,
+        maxDrawdownDecimal: dd > 0 ? -dd : dd,
+        hit: hit,
+        invalidationTriggered: invalidationTriggered,
+        postMortemNote: noteCtrl.text.trim(),
+      ),
+    );
+
+    grossCtrl.dispose();
+    benchCtrl.dispose();
+    ddCtrl.dispose();
+    frictionCtrl.dispose();
+    noteCtrl.dispose();
+    _showSnack('Review appended (original thesis preserved).');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StudioScaffold(
+      title: 'Hypothesis & Event Journal',
+      subtitle:
+          'Immutable thesis snapshots, post-mortem reviews, calibration & swap friction check',
+      jsonIoButton: ToolJsonIoButton(
+        toolId: 'hypothesis_journal',
+        buildExportEnvelope: _buildEnvelope,
+        onImportEnvelope: (env) {
+          _showSnack('Loaded envelope for ${env.tool}.');
+        },
+      ),
+      exportButton: ExportMenuButton(buildPayload: _buildExportPayload),
+      sidebar: _buildNewThesisSidebar(),
+      sections: [
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment(
+              value: 0,
+              icon: Icon(Icons.fact_check_outlined, size: 16),
+              label: Text('Queue'),
+            ),
+            ButtonSegment(
+              value: 1,
+              icon: Icon(Icons.analytics_outlined, size: 16),
+              label: Text('Calibration'),
+            ),
+            ButtonSegment(
+              value: 2,
+              icon: Icon(Icons.swap_horiz, size: 16),
+              label: Text('Friction Lab'),
+            ),
+          ],
+          selected: {_activeTab},
+          onSelectionChanged: (s) => setState(() => _activeTab = s.first),
+        ),
+        if (_activeTab == 0) _buildQueueTab(),
+        if (_activeTab == 1) _buildCalibrationTab(),
+        if (_activeTab == 2) _buildFrictionLabTab(),
+      ],
+    );
+  }
+
+  Widget _buildNewThesisSidebar() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Log New Hypothesis',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _loadSampleThesis,
+                  child: const Text('Load Sample',
+                      style: TextStyle(fontSize: 11.5)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _asOfCtrl,
+              decoration: const InputDecoration(
+                labelText: 'As-Of Date (YYYY-MM-DD)',
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _tickersCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Tickers (comma-sep)',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 84,
+                  child: TextField(
+                    controller: _benchmarkCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Bench',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<HypothesisCategory>(
+              initialValue: _category,
+              isDense: true,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Category',
+                isDense: true,
+              ),
+              items: [
+                for (final c in HypothesisCategory.values)
+                  DropdownMenuItem(
+                    value: c,
+                    child: Text(c.label, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _category = v);
+              },
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<HypothesisDirection>(
+              initialValue: _direction,
+              isDense: true,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Direction',
+                isDense: true,
+              ),
+              items: [
+                for (final d in HypothesisDirection.values)
+                  DropdownMenuItem(
+                    value: d,
+                    child: Text(d.label, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _direction = v);
+              },
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    initialValue: _horizonDays,
+                    isDense: true,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Horizon',
+                      isDense: true,
+                    ),
+                    items: [
+                      for (final h in MarketHypothesis.standardHorizons)
+                        DropdownMenuItem(value: h, child: Text('${h}d')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _horizonDays = v);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<HypothesisDecision>(
+                    initialValue: _decision,
+                    isDense: true,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Decision',
+                      isDense: true,
+                    ),
+                    items: [
+                      for (final d in HypothesisDecision.values)
+                        DropdownMenuItem(
+                          value: d,
+                          child: Text(d.label, overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _decision = v);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text(
+                  'Confidence: $_confidence / 5',
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textSecondary),
+                ),
+                Expanded(
+                  child: Slider(
+                    value: _confidence.toDouble(),
+                    min: 1,
+                    max: 5,
+                    divisions: 4,
+                    onChanged: (v) =>
+                        setState(() => _confidence = v.round()),
+                  ),
+                ),
+              ],
+            ),
+            TextField(
+              controller: _summaryCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Event Summary',
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _reasoningCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Reasoning',
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _invalidationCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Invalidation Rule',
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Snapshot Data Points',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _dataLabelCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'Metric',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 80,
+                  child: TextField(
+                    controller: _dataValueCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'Value',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Add data point',
+                  icon: const Icon(Icons.add_circle_outline, size: 18),
+                  onPressed: () {
+                    final l = _dataLabelCtrl.text.trim();
+                    final v = _dataValueCtrl.text.trim();
+                    if (l.isEmpty || v.isEmpty) return;
+                    setState(() {
+                      _draftDataPoints
+                          .add(HypothesisDataPoint(label: l, value: v));
+                      _dataLabelCtrl.clear();
+                      _dataValueCtrl.clear();
+                    });
+                  },
+                ),
+              ],
+            ),
+            if (_draftDataPoints.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (int i = 0; i < _draftDataPoints.length; i++)
+                    InputChip(
+                      label: Text(
+                        '${_draftDataPoints[i].label}: ${_draftDataPoints[i].value}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      onDeleted: () =>
+                          setState(() => _draftDataPoints.removeAt(i)),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _saveHypothesis,
+              icon: const Icon(Icons.lock_outline, size: 16),
+              label: const Text('Save Immutable Thesis'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQueueTab() {
+    final all = _store.hypotheses;
+    final pendingCount = _store.pending().length;
+    final dueCount = _store.dueForReview().length;
+    final reviewedCount = _store.reviewed().length;
+
+    final filtered = _statusFilter == null
+        ? all
+        : all.where((h) => _store.statusFor(h) == _statusFilter).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(
+              label: Text('All (${all.length})'),
+              selected: _statusFilter == null,
+              onSelected: (_) => setState(() => _statusFilter = null),
+            ),
+            ChoiceChip(
+              label: Text('Pending ($pendingCount)'),
+              selected: _statusFilter == HypothesisStatus.pending,
+              onSelected: (_) =>
+                  setState(() => _statusFilter = HypothesisStatus.pending),
+            ),
+            ChoiceChip(
+              label: Text('Due for Review ($dueCount)'),
+              selected: _statusFilter == HypothesisStatus.dueForReview,
+              onSelected: (_) =>
+                  setState(() => _statusFilter = HypothesisStatus.dueForReview),
+            ),
+            ChoiceChip(
+              label: Text('Reviewed ($reviewedCount)'),
+              selected: _statusFilter == HypothesisStatus.reviewed,
+              onSelected: (_) =>
+                  setState(() => _statusFilter = HypothesisStatus.reviewed),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (filtered.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  const Icon(Icons.edit_note,
+                      size: 36, color: AppColors.textSecondary),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'No hypotheses in this queue yet.',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Use "Load Sample" in the left panel to test logging & post-mortem reviews.',
+                    style: TextStyle(
+                        fontSize: 12, color: AppColors.textSecondary),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          for (final h in filtered) _buildHypothesisCard(h),
+      ],
+    );
+  }
+
+  Widget _buildHypothesisCard(MarketHypothesis h) {
+    final status = _store.statusFor(h);
+    final review = _store.latestReviewFor(h.id);
+    final statusColor = switch (status) {
+      HypothesisStatus.pending => AppColors.textSecondary,
+      HypothesisStatus.dueForReview => AppColors.warning,
+      HypothesisStatus.reviewed =>
+        (review?.hit ?? false) ? AppColors.positive : AppColors.negative,
+    };
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    h.eventSummary,
+                    style: const TextStyle(
+                        fontSize: 14.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Chip(
+                  label: Text(
+                    status == HypothesisStatus.reviewed
+                        ? (review!.hit ? 'Reviewed · Hit' : 'Reviewed · Miss')
+                        : status.label,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: statusColor),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(h.asOfDate,
+                    style: const TextStyle(
+                        fontSize: 11.5, color: AppColors.textSecondary)),
+                Text(h.affectedTickers.join(', '),
+                    style: const TextStyle(
+                        fontSize: 11.5, fontWeight: FontWeight.w600)),
+                Text('vs ${h.benchmarkTicker}',
+                    style: const TextStyle(
+                        fontSize: 11.5, color: AppColors.textSecondary)),
+                Text('${h.horizonDays}d',
+                    style: const TextStyle(fontSize: 11.5)),
+                Text('${h.category.label} · ${h.direction.label}',
+                    style: const TextStyle(fontSize: 11.5)),
+                Text('Decision: ${h.decision.label}',
+                    style: const TextStyle(
+                        fontSize: 11.5, color: AppColors.accent)),
+                Text('Conf: ${h.confidence}/5',
+                    style: const TextStyle(fontSize: 11.5)),
+              ],
+            ),
+            if (h.reasoning.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(h.reasoning, style: const TextStyle(fontSize: 12.5)),
+            ],
+            if (h.invalidationNote.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Invalidation: ${h.invalidationNote}',
+                style: const TextStyle(
+                    fontSize: 12, color: AppColors.textSecondary),
+              ),
+            ],
+            if (h.dataPoints.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final d in h.dataPoints)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${d.label}: ${d.value}${d.unit ?? ''}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            if (review != null) ...[
+              const Divider(height: 18),
+              Wrap(
+                spacing: 14,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    'Gross: ${(review.grossReturnDecimal * 100).toStringAsFixed(2)}%',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  Text(
+                    'Net Excess: ${(review.netExcessReturnDecimal * 100).toStringAsFixed(2)}%',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: review.netExcessReturnDecimal >= 0
+                          ? AppColors.positive
+                          : AppColors.negative,
+                    ),
+                  ),
+                  Text(
+                    'Max DD: ${(review.maxDrawdownDecimal * 100).toStringAsFixed(2)}%',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  Text(
+                    'Friction: ${review.frictionBps.toStringAsFixed(1)} bps',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+              if (review.postMortemNote.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Post-mortem: ${review.postMortemNote}',
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textSecondary),
+                ),
+              ],
+            ],
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _openReviewDialog(h),
+                  icon: const Icon(Icons.rate_review_outlined, size: 15),
+                  label: Text(
+                    review == null ? 'Add Review' : 'Append Review',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  tooltip: 'Delete hypothesis',
+                  icon: const Icon(Icons.delete_outline,
+                      size: 18, color: AppColors.textSecondary),
+                  onPressed: () => _store.deleteHypothesis(h.id),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCalibrationTab() {
+    final summary = computeCalibrationSummary(
+      hypotheses: _store.hypotheses,
+      reviews: _store.latestReviews,
+    );
+
+    if (summary.totalReviewed == 0) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Append at least one post-mortem review to see calibration metrics and hit rates.',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            _kpiTile('Reviewed', '${summary.totalReviewed}'),
+            _kpiTile(
+              'Hit Rate',
+              '${(summary.overallHitRate * 100).toStringAsFixed(1)}%',
+            ),
+            _kpiTile(
+              'Avg Gross Excess',
+              '${(summary.avgGrossExcessDecimal * 100).toStringAsFixed(2)}%',
+            ),
+            _kpiTile(
+              'Avg Net Excess',
+              '${(summary.avgNetExcessDecimal * 100).toStringAsFixed(2)}%',
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _bucketCard('By Confidence (1–5)', summary.byConfidence),
+        const SizedBox(height: 10),
+        _bucketCard('By Category', summary.byCategory),
+        const SizedBox(height: 10),
+        _bucketCard('By Horizon (Trading Days)', summary.byHorizonDays),
+        const SizedBox(height: 10),
+        _bucketCard('By Decision', summary.byDecision),
+      ],
+    );
+  }
+
+  Widget _kpiTile(String label, String value) {
+    return SizedBox(
+      width: 170,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
+                  style: const TextStyle(
+                      fontSize: 11.5, color: AppColors.textSecondary)),
+              const SizedBox(height: 4),
+              Text(value,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bucketCard(String title, List<CalibrationBucket> buckets) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title,
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Table(
+              columnWidths: const {
+                0: FlexColumnWidth(2),
+                1: FlexColumnWidth(1),
+                2: FlexColumnWidth(1.2),
+                3: FlexColumnWidth(1.4),
+                4: FlexColumnWidth(1.4),
+              },
+              children: [
+                const TableRow(
+                  children: [
+                    Text('Bucket',
+                        style: TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                    Text('Count',
+                        style: TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                    Text('Hit Rate',
+                        style: TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                    Text('Avg Gross',
+                        style: TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                    Text('Avg Net',
+                        style: TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                  ],
+                ),
+                for (final b in buckets)
+                  TableRow(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(b.key, style: const TextStyle(fontSize: 12)),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child:
+                            Text('${b.count}', style: const TextStyle(fontSize: 12)),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          '${(b.hitRate * 100).toStringAsFixed(0)}%',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          '${(b.avgGrossExcessDecimal * 100).toStringAsFixed(2)}%',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          '${(b.avgNetExcessDecimal * 100).toStringAsFixed(2)}%',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFrictionLabTab() {
+    final notional = double.tryParse(_notionalCtrl.text) ?? 25000;
+    final edgePct = double.tryParse(_edgePctCtrl.text) ?? 0.0;
+    final gainPct = double.tryParse(_gainPctCtrl.text) ?? 0.0;
+    final horizonYrs = double.tryParse(_horizonYearsCtrl.text) ?? 1.0;
+
+    SwapEvaluationResult? result;
+    String? errorMsg;
+    try {
+      result = evaluateSwapVsHold(
+        SwapEvaluationInput(
+          notionalUsd: notional,
+          fromCost: TickerExecutionCost.fromTier(
+            _fromTickerCtrl.text,
+            _fromTier,
+          ),
+          toCost: TickerExecutionCost.fromTier(
+            _toTickerCtrl.text,
+            _toTier,
+          ),
+          expectedGrossEdgeDecimal: edgePct / 100.0,
+          horizonYears: horizonYrs,
+          accountType: _accountType,
+          unrealizedGainFraction: gainPct / 100.0,
+          isLongTermGain: _isLongTermGain,
+          includeExitRoundTrip: _includeExitRoundTrip,
+        ),
+      );
+    } catch (e) {
+      errorMsg = '$e';
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Swap vs. Hold Trading Friction Check (#225)',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                SizedBox(
+                  width: 140,
+                  child: TextField(
+                    controller: _notionalCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Notional (\$)', isDense: true),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                SizedBox(
+                  width: 110,
+                  child: TextField(
+                    controller: _fromTickerCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Sell Ticker', isDense: true),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                SizedBox(
+                  width: 195,
+                  child: DropdownButtonFormField<LiquidityTier>(
+                    initialValue: _fromTier,
+                    isDense: true,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Sell Tier', isDense: true),
+                    items: [
+                      for (final t in LiquidityTier.values)
+                        if (t != LiquidityTier.custom)
+                          DropdownMenuItem(
+                            value: t,
+                            child: Text(t.label, overflow: TextOverflow.ellipsis),
+                          ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _fromTier = v);
+                    },
+                  ),
+                ),
+                SizedBox(
+                  width: 110,
+                  child: TextField(
+                    controller: _toTickerCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Buy Ticker', isDense: true),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                SizedBox(
+                  width: 195,
+                  child: DropdownButtonFormField<LiquidityTier>(
+                    initialValue: _toTier,
+                    isDense: true,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Buy Tier', isDense: true),
+                    items: [
+                      for (final t in LiquidityTier.values)
+                        if (t != LiquidityTier.custom)
+                          DropdownMenuItem(
+                            value: t,
+                            child: Text(t.label, overflow: TextOverflow.ellipsis),
+                          ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _toTier = v);
+                    },
+                  ),
+                ),
+                SizedBox(
+                  width: 130,
+                  child: TextField(
+                    controller: _edgePctCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Gross Edge (%)', isDense: true),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                SizedBox(
+                  width: 120,
+                  child: TextField(
+                    controller: _horizonYearsCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Horizon (yrs)', isDense: true),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                SizedBox(
+                  width: 170,
+                  child: DropdownButtonFormField<AccountTaxType>(
+                    initialValue: _accountType,
+                    isDense: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Account Type', isDense: true),
+                    items: [
+                      for (final a in AccountTaxType.values)
+                        DropdownMenuItem(value: a, child: Text(a.label)),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _accountType = v);
+                    },
+                  ),
+                ),
+                if (_accountType == AccountTaxType.taxable) ...[
+                  SizedBox(
+                    width: 140,
+                    child: TextField(
+                      controller: _gainPctCtrl,
+                      decoration: const InputDecoration(
+                          labelText: 'Unreal. Gain (%)', isDense: true),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  FilterChip(
+                    label: Text(_isLongTermGain ? 'Long-Term' : 'Short-Term'),
+                    selected: _isLongTermGain,
+                    onSelected: (v) => setState(() => _isLongTermGain = v),
+                  ),
+                ],
+                FilterChip(
+                  label: const Text('Include Exit Round-Trip'),
+                  selected: _includeExitRoundTrip,
+                  onSelected: (v) => setState(() => _includeExitRoundTrip = v),
+                ),
+              ],
+            ),
+            const Divider(height: 24),
+            if (errorMsg != null)
+              Text(errorMsg,
+                  style: const TextStyle(color: AppColors.negative))
+            else if (result != null) ...[
+              Row(
+                children: [
+                  Chip(
+                    label: Text(
+                      'Verdict: ${result.verdict.label}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: switch (result.verdict) {
+                          SwapVerdict.swap => AppColors.positive,
+                          SwapVerdict.marginal => AppColors.warning,
+                          SwapVerdict.hold => AppColors.negative,
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(result.reason,
+                        style: const TextStyle(fontSize: 12.5)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  _kpiTile(
+                    'Execution Cost',
+                    '${result.totalExecutionCostBps.toStringAsFixed(1)} bps',
+                  ),
+                  _kpiTile(
+                    'Tax Drag',
+                    '${result.estimatedTaxDragBps.toStringAsFixed(1)} bps',
+                  ),
+                  _kpiTile(
+                    'Total Friction',
+                    '\$${result.totalFrictionUsd.toStringAsFixed(0)}',
+                  ),
+                  _kpiTile(
+                    'Net Alpha',
+                    '${result.netAlphaBps.toStringAsFixed(1)} bps',
+                  ),
+                  _kpiTile(
+                    'Breakeven / yr',
+                    '${result.annualizedBreakevenEdgeBps.toStringAsFixed(1)} bps',
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

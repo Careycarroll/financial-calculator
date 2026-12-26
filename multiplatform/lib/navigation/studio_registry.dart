@@ -20,6 +20,7 @@ import '../screens/efficient_frontier_screen.dart';
 import '../screens/factor_regression_screen.dart';
 import '../screens/fixed_income_screen.dart';
 import '../screens/fund_screener_screen.dart';
+import '../screens/hypothesis_journal_screen.dart';
 import '../screens/manager_performance_screen.dart';
 import '../screens/monte_carlo_screen.dart';
 import '../screens/options_stress_screen.dart';
@@ -434,6 +435,17 @@ List<StudioTool> buildStudioTools() => [
         body: FredCalendarView(db: db),
       ),
     ),
+  ),
+  StudioTool(
+    id: 'hypothesis-journal',
+    title: 'Hypothesis & Event Journal',
+    shortTitle: 'Journal',
+    description:
+        'Log immutable market theses, append post-mortem reviews, track calibration hit rates & check swap friction.',
+    domain: StudioDomain.markets,
+    milestone: 'DB',
+    isReady: true,
+    builder: (_) => const HypothesisJournalScreen(),
   ),
   StudioTool(
     id: 'research-10k',
