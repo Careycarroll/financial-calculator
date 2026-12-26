@@ -77,6 +77,39 @@ class HypothesisDataPoint {
       );
 }
 
+/// Attached news headline, SEC filing, or manual article linked to a thesis.
+///
+/// Users can curate pulled headlines (removing irrelevant items or adding
+/// manual links) before locking the immutable [MarketHypothesis].
+class HypothesisArticle {
+  final String title;
+  final String? url;
+  final String? source;
+  final String? publishedAt;
+
+  const HypothesisArticle({
+    required this.title,
+    this.url,
+    this.source,
+    this.publishedAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        if (url != null) 'url': url,
+        if (source != null) 'source': source,
+        if (publishedAt != null) 'publishedAt': publishedAt,
+      };
+
+  factory HypothesisArticle.fromJson(Map<String, dynamic> json) =>
+      HypothesisArticle(
+        title: (json['title'] as String?) ?? '',
+        url: json['url'] as String?,
+        source: json['source'] as String?,
+        publishedAt: json['publishedAt'] as String?,
+      );
+}
+
 /// Optional market/regime context stamped on the hypothesis `asOfDate`.
 class HypothesisMacroContext {
   final double? vix;
@@ -135,6 +168,7 @@ class MarketHypothesis {
   final String reasoning;
   final String invalidationNote;
   final List<HypothesisDataPoint> dataPoints;
+  final List<HypothesisArticle> articles;
   final List<String> affectedTickers;
   final HypothesisDirection direction;
   final String benchmarkTicker;
@@ -162,6 +196,7 @@ class MarketHypothesis {
     required this.reasoning,
     required this.invalidationNote,
     this.dataPoints = const [],
+    this.articles = const [],
     required List<String> affectedTickers,
     required this.direction,
     this.benchmarkTicker = 'SPY',
@@ -233,6 +268,7 @@ class MarketHypothesis {
         'reasoning': reasoning,
         'invalidationNote': invalidationNote,
         'dataPoints': [for (final d in dataPoints) d.toJson()],
+        'articles': [for (final a in articles) a.toJson()],
         'affectedTickers': affectedTickers,
         'direction': direction.name,
         'benchmarkTicker': benchmarkTicker.trim().toUpperCase(),
@@ -249,6 +285,7 @@ class MarketHypothesis {
 
   factory MarketHypothesis.fromJson(Map<String, dynamic> json) {
     final rawData = (json['dataPoints'] as List<dynamic>?) ?? const [];
+    final rawArticles = (json['articles'] as List<dynamic>?) ?? const [];
     final rawTickers = (json['affectedTickers'] as List<dynamic>?) ?? const [];
     final macroJson = json['macroContext'];
     return MarketHypothesis(
@@ -265,6 +302,11 @@ class MarketHypothesis {
         for (final entry in rawData)
           if (entry is Map)
             HypothesisDataPoint.fromJson(Map<String, dynamic>.from(entry)),
+      ],
+      articles: [
+        for (final entry in rawArticles)
+          if (entry is Map)
+            HypothesisArticle.fromJson(Map<String, dynamic>.from(entry)),
       ],
       affectedTickers: [
         for (final t in rawTickers)

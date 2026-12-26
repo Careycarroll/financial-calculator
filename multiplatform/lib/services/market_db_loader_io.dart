@@ -1,6 +1,7 @@
 import '../engine/factor_engine.dart';
 import '../engine/hypothesis_evaluation_engine.dart';
 import '../features/investment_db/data/market_db.dart';
+import '../models/market_hypothesis.dart';
 
 MarketDb? _sharedDb;
 bool _attemptedOpen = false;
@@ -79,4 +80,65 @@ Future<List<DailyPricePoint>> loadMarketDbDailySeries(String symbol) async {
         DailyPricePoint(date: p.date.substring(0, 10), adjClose: p.value),
   ]..sort((a, b) => a.date.compareTo(b.date));
   return out;
+}
+
+double? _latestOnOrBefore(List<SeriesPoint> pts, String asOfDate) {
+  double? val;
+  for (final p in pts) {
+    final d = p.date.length >= 10 ? p.date.substring(0, 10) : p.date;
+    if (d.compareTo(asOfDate) <= 0) {
+      val = p.value;
+    } else {
+      break;
+    }
+  }
+  return val;
+}
+
+Future<HypothesisMacroContext?> loadMarketDbMacroSnapshot(
+  String asOfDate,
+) async {
+  final db = await _getDb();
+  if (db == null) return null;
+  final anchor = asOfDate.length >= 10 ? asOfDate.substring(0, 10) : asOfDate;
+
+  final vixPts = await db.getSeries('^VIX', 'ticker');
+  final vix = _latestOnOrBefore(vixPts, anchor) ??
+      _latestOnOrBefore(await db.getSeries('VIXCLS', 'fred'), anchor);
+
+  final dgs10 = _latestOnOrBefore(await db.getSeries('DGS10', 'fred'), anchor);
+
+  double? spy1m;
+  double? spy3m;
+  final spyPts = await db.getSeries('SPY', 'ticker');
+  if (spyPts.isNotEmpty) {
+    final filtered = [
+      for (final p in spyPts)
+        if (p.value > 0 &&
+            (p.date.length >= 10 ? p.date.substring(0, 10) : p.date)
+                    .compareTo(anchor) <=
+                0)
+          p.value,
+    ];
+    if (filtered.length > 21) {
+      final last = filtered.last;
+      final prev = filtered[filtered.length - 22];
+      if (prev > 0) spy1m = (last / prev) - 1.0;
+    }
+    if (filtered.length > 63) {
+      final last = filtered.last;
+      final prev = filtered[filtered.length - 64];
+      if (prev > 0) spy3m = (last / prev) - 1.0;
+    }
+  }
+
+  if (vix == null && dgs10 == null && spy1m == null && spy3m == null) {
+    return null;
+  }
+  return HypothesisMacroContext(
+    vix: vix,
+    spy1mPct: spy1m,
+    spy3mPct: spy3m,
+    treasury10yPct: dgs10 != null ? dgs10 / 100.0 : null,
+  );
 }

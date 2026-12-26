@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/hypothesis_evaluation_engine.dart';
 import '../engine/trading_friction_engine.dart';
+import '../features/investment_db/core/http/app_http_client.dart';
+import '../features/investment_db/data/sources/google_news_source.dart';
+import '../features/investment_db/domain/models/company.dart';
 import '../models/market_hypothesis.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/hypothesis_store.dart';
@@ -40,7 +43,12 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
   final _invalidationCtrl = TextEditingController();
   final _dataLabelCtrl = TextEditingController();
   final _dataValueCtrl = TextEditingController();
+  final _articleTitleCtrl = TextEditingController();
+  final _articleUrlCtrl = TextEditingController();
   final List<HypothesisDataPoint> _draftDataPoints = [];
+  final List<HypothesisArticle> _draftArticles = [];
+  HypothesisMacroContext? _draftMacro;
+  bool _pullingContext = false;
   HypothesisCategory _category = HypothesisCategory.macro;
   HypothesisDirection _direction = HypothesisDirection.relativeOutperform;
   HypothesisDecision _decision = HypothesisDecision.watch;
@@ -85,6 +93,8 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     _invalidationCtrl.dispose();
     _dataLabelCtrl.dispose();
     _dataValueCtrl.dispose();
+    _articleTitleCtrl.dispose();
+    _articleUrlCtrl.dispose();
     _notionalCtrl.dispose();
     _fromTickerCtrl.dispose();
     _toTickerCtrl.dispose();
@@ -209,6 +219,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
               .where((t) => t.isNotEmpty),
         };
         setState(() => _tickersCtrl.text = merged.join(', '));
+        _pullMacroAndNews();
       },
       onLoadPortfolio: (portfolio) {
         final tickers = portfolio.holdings
@@ -222,6 +233,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 portfolio.benchmarkTicker.trim().toUpperCase();
           }
         });
+        _pullMacroAndNews();
       },
     );
   }
@@ -242,6 +254,57 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     );
   }
 
+  Future<void> _pullMacroAndNews() async {
+    final tickers = _parseTickers(_tickersCtrl.text);
+    if (_pullingContext) return;
+    setState(() => _pullingContext = true);
+
+    HypothesisMacroContext? macro;
+    try {
+      macro = await market_db.loadMarketDbMacroSnapshot(_asOfCtrl.text.trim());
+    } catch (_) {}
+
+    final pulled = <HypothesisArticle>[];
+    final seenTitles = {
+      for (final a in _draftArticles) a.title.trim().toLowerCase(),
+    };
+    if (tickers.isNotEmpty) {
+      final newsSource = GoogleNewsSource(DefaultAppHttpClient());
+      for (final sym in tickers.take(4)) {
+        try {
+          final items = await newsSource.fetch(
+            Company(ticker: sym, name: sym, cik: 0),
+          );
+          for (final item in items.take(5)) {
+            final key = item.title.trim().toLowerCase();
+            if (key.isEmpty || !seenTitles.add(key)) continue;
+            pulled.add(
+              HypothesisArticle(
+                title: item.title.trim(),
+                url: item.url.trim().isEmpty ? null : item.url.trim(),
+                source: item.source.name,
+                publishedAt: item.publishedAt.toUtc().toIso8601String(),
+              ),
+            );
+            if (_draftArticles.length + pulled.length >= 12) break;
+          }
+        } catch (_) {
+          // Offline or CORS on Web — keep going without blocking.
+        }
+        if (_draftArticles.length + pulled.length >= 12) break;
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _pullingContext = false;
+      if (macro != null) _draftMacro = macro;
+      _draftArticles.addAll(pulled);
+    });
+    final macroMsg = macro != null ? 'Macro stamped' : 'No DB macro data';
+    _showSnack('$macroMsg · added ${pulled.length} headline(s).');
+  }
+
   Future<void> _saveHypothesis() async {
     final tickers = _parseTickers(_tickersCtrl.text);
     final summary = _summaryCtrl.text.trim();
@@ -259,6 +322,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         reasoning: _reasoningCtrl.text.trim(),
         invalidationNote: _invalidationCtrl.text.trim(),
         dataPoints: List.of(_draftDataPoints),
+        articles: List.of(_draftArticles),
         affectedTickers: tickers,
         direction: _direction,
         benchmarkTicker: _benchmarkCtrl.text.trim().isEmpty
@@ -267,6 +331,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         horizonDays: _horizonDays,
         confidence: _confidence,
         decision: _decision,
+        macroContext: _draftMacro,
         createdAt: nowIso,
       );
       await _store.addHypothesis(hyp);
@@ -276,6 +341,8 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         _reasoningCtrl.clear();
         _invalidationCtrl.clear();
         _draftDataPoints.clear();
+        _draftArticles.clear();
+        _draftMacro = null;
         _activeTab = 0;
       });
       _showSnack('Hypothesis locked & saved.');
@@ -934,6 +1001,144 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 ],
               ),
             ],
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _pullingContext ? null : _pullMacroAndNews,
+              icon: _pullingContext
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.auto_awesome_outlined, size: 15),
+              label: Text(
+                _pullingContext
+                    ? 'Pulling Macro & News...'
+                    : 'Auto-Pull Macro & News',
+                style: const TextStyle(fontSize: 11.5),
+              ),
+            ),
+            if (_draftMacro != null) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  if (_draftMacro!.vix != null)
+                    Chip(
+                      label: Text('VIX ${_draftMacro!.vix!.toStringAsFixed(1)}',
+                          style: const TextStyle(fontSize: 10.5)),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  if (_draftMacro!.spy1mPct != null)
+                    Chip(
+                      label: Text(
+                          'SPY 1M ${(_draftMacro!.spy1mPct! * 100).toStringAsFixed(1)}%',
+                          style: const TextStyle(fontSize: 10.5)),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  if (_draftMacro!.spy3mPct != null)
+                    Chip(
+                      label: Text(
+                          'SPY 3M ${(_draftMacro!.spy3mPct! * 100).toStringAsFixed(1)}%',
+                          style: const TextStyle(fontSize: 10.5)),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  if (_draftMacro!.treasury10yPct != null)
+                    Chip(
+                      label: Text(
+                          '10Y ${(_draftMacro!.treasury10yPct! * 100).toStringAsFixed(2)}%',
+                          style: const TextStyle(fontSize: 10.5)),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 10),
+            const Text(
+              'News & Articles (curate before saving)',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _articleTitleCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'Add headline/note',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 84,
+                  child: TextField(
+                    controller: _articleUrlCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'URL (opt)',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Add article',
+                  icon: const Icon(Icons.add_circle_outline, size: 18),
+                  onPressed: () {
+                    final t = _articleTitleCtrl.text.trim();
+                    if (t.isEmpty) return;
+                    final u = _articleUrlCtrl.text.trim();
+                    setState(() {
+                      _draftArticles.add(
+                        HypothesisArticle(
+                          title: t,
+                          url: u.isEmpty ? null : u,
+                          source: 'manual',
+                        ),
+                      );
+                      _articleTitleCtrl.clear();
+                      _articleUrlCtrl.clear();
+                    });
+                  },
+                ),
+              ],
+            ),
+            if (_draftArticles.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              for (int i = 0; i < _draftArticles.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _draftArticles[i].title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Remove irrelevant article',
+                          icon: const Icon(Icons.close, size: 14),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () =>
+                              setState(() => _draftArticles.removeAt(i)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _saveHypothesis,
@@ -1096,6 +1301,34 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                     fontSize: 12, color: AppColors.textSecondary),
               ),
             ],
+            if (h.macroContext != null) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  if (h.macroContext!.vix != null)
+                    Text('VIX ${h.macroContext!.vix!.toStringAsFixed(1)}',
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                  if (h.macroContext!.spy1mPct != null)
+                    Text(
+                        'SPY 1M ${(h.macroContext!.spy1mPct! * 100).toStringAsFixed(1)}%',
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                  if (h.macroContext!.spy3mPct != null)
+                    Text(
+                        'SPY 3M ${(h.macroContext!.spy3mPct! * 100).toStringAsFixed(1)}%',
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                  if (h.macroContext!.treasury10yPct != null)
+                    Text(
+                        '10Y ${(h.macroContext!.treasury10yPct! * 100).toStringAsFixed(2)}%',
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                ],
+              ),
+            ],
             if (h.dataPoints.isNotEmpty) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -1117,6 +1350,20 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                     ),
                 ],
               ),
+            ],
+            if (h.articles.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              for (final a in h.articles)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Text(
+                    '• ${a.title}${a.source != null ? ' (${a.source})' : ''}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 11.5, color: AppColors.textSecondary),
+                  ),
+                ),
             ],
             if (review != null) ...[
               const Divider(height: 18),
