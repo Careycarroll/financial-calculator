@@ -1,6 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/adapters/monte_carlo_json_adapter.dart';
+import '../engine/monte_carlo_engine.dart';
 import '../models/sensitivity_grid.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
@@ -174,6 +176,14 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
     }
   }
 
+  // Stage 2 memoized cache: nominal Monte Carlo results keyed strictly by the
+  // inputs that actually affect simulated paths (excludes initialBalance and
+  // fixedInflationRate so those sliders only perform O(1) scaling/deflation).
+  final Map<String, ({double medianNom, double p10Nom, double successRatePct})>
+      _nominalCache = {};
+  int? _nominalCacheSeed;
+  int _nominalCacheHistLen = -1;
+
   SensitivityGrid _buildGrid() {
     final key =
         '${_xAxis.name}|${_yAxis.name}|${_metric.name}|$_initialBalance|'
@@ -181,6 +191,13 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
         '$_committedHorizon|$_seed|$_model|${_histReturns.length}';
     if (_cachedGrid != null && _cachedGridKey == key) {
       return _cachedGrid!;
+    }
+
+    if (_nominalCacheSeed != _seed ||
+        _nominalCacheHistLen != _histReturns.length) {
+      _nominalCache.clear();
+      _nominalCacheSeed = _seed;
+      _nominalCacheHistLen = _histReturns.length;
     }
 
     final xVals = SensitivityGrid.axisRange(
@@ -202,9 +219,14 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
         ? 80.0
         : _initialBalance;
 
+    final mcModel = MonteCarloModel.values.firstWhere(
+      (m) => m.name == _model,
+      orElse: () => MonteCarloModel.parameterized,
+    );
+
     _cachedGridKey = key;
     _cachedGrid = PerfTimer.measure(
-      'SensitivityHeatmapScreen.buildGrid (5x5, 60 sims/cell)',
+      'SensitivityHeatmapScreen.buildGrid (5x5)',
       () => SensitivityGrid.compute(
         xLabel: _xAxis.label,
         yLabel: _yAxis.label,
@@ -215,29 +237,76 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
         baselineY: _centerFor(_yAxis),
         threshold: threshold,
         evaluate: (x, y) {
-          final inputs = <String, dynamic>{
-            'initialBalance': _initialBalance,
-            'horizonYears': _committedHorizon,
-            'numSimulations': 60,
-            'model': _model,
-            'expectedAnnualReturn': _committedReturn,
-            'annualVolatility': _committedVol,
-            'fixedInflationRate': _committedInflation,
-            if (_histReturns.isNotEmpty) 'historicalAnnualReturns': _histReturns,
-          };
-          inputs[_xAxis.inputKey] =
-              _xAxis == _HeatAxis.horizon ? x.round() : x;
-          inputs[_yAxis.inputKey] =
-              _yAxis == _HeatAxis.horizon ? y.round() : y;
+          var ret = _committedReturn;
+          var vol = _committedVol;
+          var infl = _committedInflation;
+          var horizon = _committedHorizon;
 
-          final res = runMonteCarloFromEnvelope(
-            ToolIoEnvelope.now(
-              tool: 'monte_carlo',
+          void applyAxis(_HeatAxis axis, double v) {
+            switch (axis) {
+              case _HeatAxis.expectedReturn:
+                ret = v;
+              case _HeatAxis.volatility:
+                vol = v;
+              case _HeatAxis.inflation:
+                infl = v;
+              case _HeatAxis.horizon:
+                horizon = v.round();
+            }
+          }
+
+          applyAxis(_xAxis, x);
+          applyAxis(_yAxis, y);
+
+          // Exact closed-form lognormal shortcut for parameterized wealth
+          // metrics (no cashflows / glide path): O(1), zero sampling noise.
+          if (mcModel == MonteCarloModel.parameterized &&
+              _metric != _HeatMetric.successRatePct) {
+            final drift = (ret - 0.5 * vol * vol) * horizon;
+            final medianNom = _initialBalance * math.exp(drift);
+            final deflator = math.pow(1.0 + infl, horizon).toDouble();
+            final medianReal = medianNom / deflator;
+            if (_metric == _HeatMetric.medianFinalReal) return medianReal;
+            // P10 = -1.2815515655 sigma from median in log space.
+            return medianReal * math.exp(-1.2815515655 * vol * math.sqrt(horizon));
+          }
+
+          // Staged/memoized path for blockBootstrap or successRatePct:
+          // call runMonteCarloSimulation directly with unit balance, zero
+          // inflation, and computeSwrTargets: false (skips SWR binary search,
+          // envelope hashing, and 16-entry LRU cache thrashing).
+          final stageKey =
+              '${mcModel.name}|$horizon|${ret.toStringAsFixed(6)}|${vol.toStringAsFixed(6)}';
+          final stage = _nominalCache.putIfAbsent(stageKey, () {
+            final sim = runMonteCarloSimulation(
+              initialBalance: 1.0,
+              horizonYears: horizon,
+              numSimulations: 60,
+              model: mcModel,
+              historicalAnnualReturns: _histReturns,
+              expectedAnnualReturn: ret,
+              annualVolatility: vol,
+              useGlidePath: false,
+              useHistoricalInflation: false,
+              fixedInflationRate: 0.0,
+              computeSwrTargets: false,
               seed: _seed,
-              inputs: inputs,
-            ),
-          );
-          return (res.outputs?[_metric.outputKey] as num?)?.toDouble() ?? 0.0;
+            );
+            return (
+              medianNom: sim.medianFinalNominal,
+              p10Nom: sim.p10FinalReal,
+              successRatePct: sim.successRatePct,
+            );
+          });
+
+          if (_metric == _HeatMetric.successRatePct) {
+            return stage.successRatePct;
+          }
+          final deflator = math.pow(1.0 + infl, horizon).toDouble();
+          final scale = _initialBalance / deflator;
+          return _metric == _HeatMetric.medianFinalReal
+              ? stage.medianNom * scale
+              : stage.p10Nom * scale;
         },
       ),
     );

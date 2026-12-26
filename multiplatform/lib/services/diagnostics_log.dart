@@ -25,7 +25,10 @@ class DiagnosticEntry {
         '${timestamp.minute.toString().padLeft(2, '0')}:'
         '${timestamp.second.toString().padLeft(2, '0')}.'
         '${timestamp.millisecond.toString().padLeft(3, '0')}';
-    return '$ts [${tag.name.toUpperCase()}] [$source] $message';
+    final tagLabel = tag.name.toUpperCase();
+    return source.toUpperCase() == tagLabel
+        ? '$ts [$tagLabel] $message'
+        : '$ts [$tagLabel] [$source] $message';
   }
 }
 
