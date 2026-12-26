@@ -222,8 +222,24 @@ void main() {
       expect(end - start, zoomedLen);
       expect(start, greaterThan(beforeStart));
 
-      // Click the Reset pill to restore the full series.
+      // Click the Reset pill to restore the full series (and verify no pending
+      // throttle timer re-applies the old zoomed window afterward).
       await tester.tap(find.textContaining('bars · Reset'));
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(zoomed, isFalse);
+      expect(start, 0);
+      expect(end, pts.length);
+      expect(tester.takeException(), isNull);
+
+      // Zoom in again and immediately tap Reset before the 100ms sync timer fires.
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
+      await tester.pump();
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
+      await tester.pump();
+      expect(find.textContaining('bars · Reset'), findsOneWidget);
+      await tester.tap(find.textContaining('bars · Reset'));
+      await tester.pump(const Duration(milliseconds: 150));
       await tester.pumpAndSettle();
       expect(zoomed, isFalse);
       expect(start, 0);
