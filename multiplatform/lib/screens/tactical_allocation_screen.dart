@@ -7,6 +7,8 @@ import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
+import '../models/saved_portfolio.dart';
+import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
@@ -219,6 +221,38 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
                   },
                 ),
         ),
+      portfoliosButton: PortfolioPickerButton(
+        currentHoldings: () => [
+          for (final t in _ws.activeTickers)
+            PortfolioHolding(
+              ticker: t,
+              weightPct: _ws.weightsPct[t] ??
+                  (_ws.activeTickers.isEmpty
+                      ? 0.0
+                      : 100.0 / _ws.activeTickers.length),
+            ),
+        ],
+        currentBenchmark: () => _ws.benchmarkTicker,
+        onLoadPortfolio: (pf) async {
+          final res = await TickerUniverseStore.instance.resolveTickers(
+            pf.holdings.map((h) => h.ticker).toList(),
+            ds.preloadedFunds,
+          );
+          if (!mounted) return;
+          final loaded = <String>[];
+          final wMap = <String, double>{};
+          for (final h in pf.holdings) {
+            final sym = h.ticker.toUpperCase();
+            if (res.found.any((f) => f.ticker == sym)) {
+              loaded.add(sym);
+              wMap[sym] = h.weightPct;
+            }
+          }
+          if (loaded.isNotEmpty) {
+            _ws.setActiveTickers(loaded, focus: loaded.first, weightsPct: wMap);
+          }
+        },
+      ),
       sidebar: _buildSidebar(allFunds),
       sections: [
         if (err != null)
