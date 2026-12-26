@@ -81,26 +81,28 @@ class HypothesisContextService {
     return diffDays <= maxDaysOld;
   }
 
+  /// Returns a conservative default [LiquidityTier] for [ticker] based on the
+  /// curated ultra-liquid ETF list.
+  static LiquidityTier defaultTierFor(String ticker) {
+    final upper = ticker.trim().toUpperCase();
+    return _ultraLiquidEtfs.contains(upper)
+        ? LiquidityTier.ultraLiquidEtf
+        : LiquidityTier.largeEtfOrStock;
+  }
+
   /// Estimates default round-trip execution friction (bps) for swapping or
   /// evaluating [tickers] against [benchmarkTicker] using [LiquidityTier].
   static double estimateDefaultFrictionBps(
     List<String> tickers, {
     String benchmarkTicker = 'SPY',
   }) {
-    LiquidityTier tierFor(String sym) {
-      final upper = sym.trim().toUpperCase();
-      return _ultraLiquidEtfs.contains(upper)
-          ? LiquidityTier.ultraLiquidEtf
-          : LiquidityTier.largeEtfOrStock;
-    }
-
     final basketOneWay = tickers.isEmpty
         ? LiquidityTier.largeEtfOrStock.defaultOneWayBps
         : tickers
-                .map((t) => tierFor(t).defaultOneWayBps)
+                .map((t) => defaultTierFor(t).defaultOneWayBps)
                 .reduce((a, b) => a + b) /
             tickers.length;
-    final benchOneWay = tierFor(benchmarkTicker).defaultOneWayBps;
+    final benchOneWay = defaultTierFor(benchmarkTicker).defaultOneWayBps;
     return basketOneWay + benchOneWay;
   }
 
@@ -135,6 +137,7 @@ class HypothesisContextService {
             'affectedTickers': ['SMH'],
             'direction': 'bullish | bearish | relativeOutperform',
             'benchmarkTicker': 'SPY',
+            'counterfactualTicker': 'SGOV',
             'horizonDays': 63,
             'confidence': 3,
             'decision': 'hold | swap | watch',
@@ -154,6 +157,7 @@ Rules:
 - horizonDays should be one of: 14, 30, 63, 126, 252.
 - confidence must be an integer 1-5.
 - expectedExcessDecimal must be a decimal (e.g. 0.03 for +3%).
+- counterfactualTicker is optional (e.g. "SGOV" cash hurdle or an incumbent holding).
 - Omit unknown optional fields or keep concise.
 
 Schema & example:

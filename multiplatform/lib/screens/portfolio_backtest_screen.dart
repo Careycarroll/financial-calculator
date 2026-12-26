@@ -4,8 +4,10 @@ import '../engine/capm_engine.dart';
 import '../engine/factor_engine.dart';
 import '../engine/manager_matching_engine.dart';
 import '../engine/portfolio_backtest_engine.dart';
+import '../engine/trading_friction_engine.dart';
 import '../models/market_hypothesis.dart';
 import '../models/saved_portfolio.dart';
+import '../services/hypothesis_context_service.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
@@ -60,6 +62,10 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
   double _estimatedYieldPct = 2.0;
   double _expenseRatioPct = 0.0;
   double _rebalanceCostBps = 0.0;
+  bool _usePerTickerSpreads = false;
+  final Map<String, LiquidityTier> _tickerTiers = {};
+  final Map<String, double> _customHalfSpreadBps = {};
+  int _spreadImportGen = 0;
   bool _displayIncome = true;
   bool _styleAnalysis = true;
   bool _factorRegression = true;
@@ -212,6 +218,11 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
         ? '$effectiveEndYear-${_endMonth.toString().padLeft(2, '0')}'
         : '$effectiveEndYear-12';
 
+    final perTickerSpreads = _effectivePerTickerHalfSpreadBps(activeHoldings);
+    final spreadsKey = perTickerSpreads == null
+        ? ''
+        : perTickerSpreads.entries.map((e) => '${e.key}:${e.value}').join(',');
+
     final btKey =
         '${activeHoldings.map((h) => h.ticker).join(",")}|'
         '${activeHoldings.map((h) => weightsMap[h.ticker] ?? "").join(",")}|'
@@ -219,7 +230,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
         '${_cashflowMode.name}|$_cashflowAmount|$_cashflowPercent|'
         '${_rebalance.name}|${_leverageType.name}|$_leverageRatio|'
         '$_fixedDebtAmount|$_borrowRatePct|$_reinvestDividends|'
-        '$_estimatedYieldPct|$_expenseRatioPct|$_rebalanceCostBps|'
+        '$_estimatedYieldPct|$_expenseRatioPct|$_rebalanceCostBps|$spreadsKey|'
         '${_regimeMode.name}|${_ws.riskFreeRateAnnual}|'
         '${availableYears.isNotEmpty ? startYm : ""}|'
         '${availableYears.isNotEmpty ? endYm : ""}|$_includeYtd|'
@@ -255,6 +266,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           estimatedYieldAnnual: _estimatedYieldPct / 100.0,
           expenseRatioAnnual: _expenseRatioPct / 100.0,
           rebalanceCostBps: _rebalanceCostBps,
+          perTickerHalfSpreadBps: perTickerSpreads,
           regimeMode: _regimeMode,
           annualRf: _ws.riskFreeRateAnnual,
           startYm: availableYears.isNotEmpty ? startYm : null,
@@ -322,6 +334,8 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
               'reinvestDividends': _reinvestDividends,
               'expenseRatioAnnual': _expenseRatioPct / 100.0,
               'rebalanceCostBps': _rebalanceCostBps,
+              if (perTickerSpreads != null && perTickerSpreads.isNotEmpty)
+                'perTickerHalfSpreadBps': perTickerSpreads,
               'includeYtd': _includeYtd,
               'benchmarkTicker': benchFund.ticker,
             },
@@ -361,6 +375,32 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
               if (inp['rebalanceCostBps'] is num) {
                 _rebalanceCostBps =
                     (inp['rebalanceCostBps'] as num).toDouble();
+              }
+              final rawSpreads = inp['perTickerHalfSpreadBps'];
+              if (rawSpreads is Map && rawSpreads.isNotEmpty) {
+                _usePerTickerSpreads = true;
+                _tickerTiers.clear();
+                _customHalfSpreadBps.clear();
+                for (final entry in rawSpreads.entries) {
+                  final val = entry.value;
+                  if (val is num && val.isFinite && val >= 0) {
+                    final sym = entry.key.toString().trim().toUpperCase();
+                    final bps = val.toDouble();
+                    final matchingTier = LiquidityTier.values.firstWhere(
+                      (t) =>
+                          t != LiquidityTier.custom &&
+                          (t.defaultHalfSpreadBps - bps).abs() < 1e-9,
+                      orElse: () => LiquidityTier.custom,
+                    );
+                    _tickerTiers[sym] = matchingTier;
+                    if (matchingTier == LiquidityTier.custom) {
+                      _customHalfSpreadBps[sym] = bps;
+                    }
+                  }
+                }
+                _spreadImportGen++;
+              } else if (inp.containsKey('perTickerHalfSpreadBps')) {
+                _usePerTickerSpreads = false;
               }
               if (inp['includeYtd'] is bool) {
                 _includeYtd = inp['includeYtd'] as bool;
@@ -739,6 +779,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
             const SizedBox(height: 14),
             if (_sidebarTab == 0)
               _buildSettingsTab(
+                activeHoldings,
                 availableYears,
                 effectiveStartYear,
                 effectiveEndYear,
@@ -836,6 +877,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
   }
 
   Widget _buildSettingsTab(
+    List<FactorFund> activeHoldings,
     List<String> availableYears,
     String effectiveStartYear,
     String effectiveEndYear,
@@ -1162,7 +1204,139 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
             if (id == 'txBps') _rebalanceCostBps = val;
           }),
         ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            'Rebalance Cost is the flat round-trip fallback; per-ticker overrides set one-way half-spread bps per leg.',
+            style: const TextStyle(
+              fontSize: 10.5,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: const Text(
+            'Use Per-Ticker Half-Spreads',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          value: _usePerTickerSpreads,
+          onChanged: (v) => setState(() => _usePerTickerSpreads = v),
+        ),
+        if (_usePerTickerSpreads)
+          _buildPerTickerSpreadOverrides(activeHoldings),
       ],
+    );
+  }
+
+  Map<String, double>? _effectivePerTickerHalfSpreadBps(
+    List<FactorFund> activeHoldings,
+  ) {
+    if (!_usePerTickerSpreads || activeHoldings.isEmpty) return null;
+    final out = <String, double>{};
+    for (final h in activeHoldings) {
+      final tier = _tickerTiers[h.ticker] ??
+          HypothesisContextService.defaultTierFor(h.ticker);
+      out[h.ticker] = tier == LiquidityTier.custom
+          ? (_customHalfSpreadBps[h.ticker] ?? 0.5 * _rebalanceCostBps)
+          : tier.defaultHalfSpreadBps;
+    }
+    return out;
+  }
+
+  Widget _buildPerTickerSpreadOverrides(List<FactorFund> activeHoldings) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        children: [
+          for (final h in activeHoldings)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 48,
+                    child: Text(
+                      h.ticker,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: DropdownButton<LiquidityTier>(
+                      isExpanded: true,
+                      isDense: true,
+                      value: _tickerTiers[h.ticker] ??
+                          HypothesisContextService.defaultTierFor(h.ticker),
+                      items: [
+                        for (final t in LiquidityTier.values)
+                          DropdownMenuItem(
+                            value: t,
+                            child: Text(
+                              t == LiquidityTier.custom
+                                  ? 'Custom bps'
+                                  : '${t.label} (${t.defaultHalfSpreadBps.toStringAsFixed(0)} bps)',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                      ],
+                      onChanged: (tier) {
+                        if (tier == null) return;
+                        setState(() {
+                          _tickerTiers[h.ticker] = tier;
+                          if (tier == LiquidityTier.custom) {
+                            _customHalfSpreadBps.putIfAbsent(
+                              h.ticker,
+                              () => 0.5 * _rebalanceCostBps,
+                            );
+                            _spreadImportGen++;
+                          }
+                        });
+                      },
+                    ),
+                  ),
+                  if ((_tickerTiers[h.ticker] ??
+                          HypothesisContextService.defaultTierFor(h.ticker)) ==
+                      LiquidityTier.custom) ...[
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      width: 62,
+                      child: TextFormField(
+                        key: ValueKey('spread_${h.ticker}_$_spreadImportGen'),
+                        initialValue: (_customHalfSpreadBps[h.ticker] ??
+                                0.5 * _rebalanceCostBps)
+                            .toStringAsFixed(1),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'bps',
+                          isDense: true,
+                        ),
+                        style: const TextStyle(fontSize: 11),
+                        onChanged: (raw) {
+                          final val = double.tryParse(raw.trim());
+                          if (val != null && val.isFinite && val >= 0) {
+                            setState(() {
+                              _customHalfSpreadBps[h.ticker] =
+                                  val.clamp(0.0, 200.0).toDouble();
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 

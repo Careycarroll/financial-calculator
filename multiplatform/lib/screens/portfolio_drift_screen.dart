@@ -1,12 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/market_hypothesis.dart';
 import '../models/portfolio_drift_monitor.dart';
 import '../models/saved_portfolio.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/portfolio_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/export_menu_button.dart';
+import '../widgets/quick_log_hypothesis_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/tool_json_io_dialog.dart';
 
@@ -103,6 +105,80 @@ class _PortfolioDriftScreenState extends State<PortfolioDriftScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Copied Drift & Rebalance Markdown memo.')),
+    );
+  }
+
+  Future<void> _openLogThesis(DriftMonitorReport report) async {
+    final breachedTickers = report.alerts
+        .map((a) => a.ticker?.trim().toUpperCase())
+        .whereType<String>()
+        .where((t) => t.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    final tickers = breachedTickers.isNotEmpty
+        ? breachedTickers
+        : _target.holdings
+            .map((h) => h.ticker.trim().toUpperCase())
+            .where((t) => t.isNotEmpty)
+            .toSet()
+            .toList(growable: false);
+    final categories = report.alerts.map((a) => a.category).toSet();
+    final hasAllocBreach = categories.contains('allocation');
+    final onlyMacroBreach = categories.isNotEmpty &&
+        categories.every((c) => c == 'correlation' || c == 'drawdown');
+    final tradeLines = [
+      for (final t in report.trades)
+        if (t.action != 'HOLD')
+          '${t.action} ${t.ticker} \$${t.dollarTrade.abs().toStringAsFixed(0)} (${t.deltaPct >= 0 ? '+' : ''}${t.deltaPct.toStringAsFixed(1)}%)',
+    ];
+    final reasoningParts = <String>[
+      if (report.alerts.isNotEmpty) ...report.alerts.map((a) => a.message),
+      if (tradeLines.isNotEmpty) 'Proposed trades: ${tradeLines.join(', ')}.',
+      if (report.totalEstimatedTaxDrag > 0)
+        'Est. taxable drag: \$${report.totalEstimatedTaxDrag.toStringAsFixed(0)}.',
+    ];
+    final dataPoints = <HypothesisDataPoint>[
+      for (final a in report.alerts)
+        HypothesisDataPoint(
+          label: a.ticker != null
+              ? '${a.ticker} Drift'
+              : switch (a.category) {
+                  'drawdown' => 'Drawdown',
+                  'correlation' => 'Eq/Bond Corr',
+                  'factor_tilt' => 'Portfolio Beta',
+                  _ => a.category,
+                },
+          value: a.category == 'allocation' || a.category == 'drawdown'
+              ? '${a.current.toStringAsFixed(1)}%'
+              : a.current.toStringAsFixed(2),
+          source: 'Portfolio Drift Monitor',
+        ),
+      if (report.totalEstimatedTaxDrag > 0)
+        HypothesisDataPoint(
+          label: 'Est. Tax Drag',
+          value: '\$${report.totalEstimatedTaxDrag.toStringAsFixed(0)}',
+          source: 'Portfolio Drift Monitor',
+        ),
+    ];
+
+    await showQuickLogHypothesisDialog(
+      context,
+      initialTickers: tickers,
+      initialBenchmark: _target.benchmarkTicker.trim().isNotEmpty
+          ? _target.benchmarkTicker.trim().toUpperCase()
+          : 'SPY',
+      initialCategory: onlyMacroBreach
+          ? HypothesisCategory.macro
+          : HypothesisCategory.positionThesis,
+      initialDirection: HypothesisDirection.relativeOutperform,
+      initialDecision: hasAllocBreach
+          ? HypothesisDecision.swap
+          : HypothesisDecision.watch,
+      initialSummary: report.isClean
+          ? 'Portfolio check on ${report.portfolioName} (in band)'
+          : 'Drift alert on ${report.portfolioName}: ${report.alerts.length} breach(es) (${categories.join(', ')})',
+      initialReasoning: reasoningParts.join('\n'),
+      initialDataPoints: dataPoints,
     );
   }
 
@@ -222,6 +298,13 @@ class _PortfolioDriftScreenState extends State<PortfolioDriftScreen> {
           },
         ),
       ),
+      headerActions: [
+        IconButton(
+          tooltip: 'Log thesis to Hypothesis Journal',
+          icon: const Icon(Icons.menu_book_outlined, size: 18),
+          onPressed: () => _openLogThesis(report),
+        ),
+      ],
       sidebar: Card(
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -440,6 +523,17 @@ class _PortfolioDriftScreenState extends State<PortfolioDriftScreen> {
                     ),
                   ),
                 ),
+                if (!report.isClean) ...[
+                  const SizedBox(width: 10),
+                  FilledButton.tonalIcon(
+                    onPressed: () => _openLogThesis(report),
+                    icon: const Icon(Icons.menu_book_outlined, size: 16),
+                    label: const Text(
+                      'Log Rebalance Check',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

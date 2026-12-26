@@ -48,6 +48,9 @@ class CalibrationSummary {
   final double brierScore;
   final double avgGrossExcessDecimal;
   final double avgNetExcessDecimal;
+  final int counterfactualCount;
+  final double? counterfactualBeatRate;
+  final double? avgVsCounterfactualDecimal;
   final List<CalibrationBucket> byConfidence;
   final List<CalibrationBucket> byCategory;
   final List<CalibrationBucket> byHorizonDays;
@@ -63,6 +66,9 @@ class CalibrationSummary {
     this.brierScore = 0.0,
     required this.avgGrossExcessDecimal,
     required this.avgNetExcessDecimal,
+    this.counterfactualCount = 0,
+    this.counterfactualBeatRate,
+    this.avgVsCounterfactualDecimal,
     required this.byConfidence,
     required this.byCategory,
     required this.byHorizonDays,
@@ -166,6 +172,25 @@ HypothesisReview? evaluateHypothesisOnDailySeries({
 
   final grossReturn = finalBasket - 1.0;
   final excessReturn = grossReturn - benchReturn;
+
+  double? cfReturn;
+  double? cfExcess;
+  final cfTicker = hypothesis.counterfactualTicker;
+  if (cfTicker != null && cfTicker.isNotEmpty) {
+    final cfSeries = priceSeriesByTicker[cfTicker];
+    if (cfSeries != null && cfSeries.isNotEmpty) {
+      final cfStart = _findStartIndexOnOrAfter(cfSeries, entryDate);
+      if (cfStart >= 0 && cfStart + hypothesis.horizonDays < cfSeries.length) {
+        final cfEntryP = cfSeries[cfStart].adjClose;
+        final cfExitP = cfSeries[cfStart + hypothesis.horizonDays].adjClose;
+        if (cfEntryP > 0) {
+          cfReturn = (cfExitP - cfEntryP) / cfEntryP;
+          cfExcess = grossReturn - cfReturn;
+        }
+      }
+    }
+  }
+
   final frictionDecimal = math.max(0.0, frictionBps) / 10000.0;
   final netExcessReturn = switch (hypothesis.direction) {
     HypothesisDirection.bearish => -grossReturn - frictionDecimal,
@@ -189,6 +214,8 @@ HypothesisReview? evaluateHypothesisOnDailySeries({
     grossReturnDecimal: grossReturn,
     benchmarkReturnDecimal: benchReturn,
     excessReturnDecimal: excessReturn,
+    counterfactualReturnDecimal: cfReturn,
+    counterfactualExcessReturnDecimal: cfExcess,
     frictionBps: math.max(0.0, frictionBps),
     netExcessReturnDecimal: netExcessReturn,
     maxDrawdownDecimal: maxDd,
@@ -292,6 +319,18 @@ CalibrationSummary computeCalibrationSummary({
     return acc + diff * diff;
   });
 
+  int cfCount = 0;
+  int cfBeats = 0;
+  double cfExcessSum = 0.0;
+  for (final (_, r) in pairs) {
+    final cfEx = r.counterfactualExcessReturnDecimal;
+    if (cfEx != null && cfEx.isFinite) {
+      cfCount++;
+      if (cfEx > 0.0) cfBeats++;
+      cfExcessSum += cfEx;
+    }
+  }
+
   return CalibrationSummary(
     totalReviewed: pairs.length,
     totalHits: totalHits,
@@ -301,6 +340,9 @@ CalibrationSummary computeCalibrationSummary({
     brierScore: brierSum / pairs.length,
     avgGrossExcessDecimal: totalGross / pairs.length,
     avgNetExcessDecimal: totalNet / pairs.length,
+    counterfactualCount: cfCount,
+    counterfactualBeatRate: cfCount > 0 ? cfBeats / cfCount : null,
+    avgVsCounterfactualDecimal: cfCount > 0 ? cfExcessSum / cfCount : null,
     byConfidence: _groupCalibration(pairs, (h) => '${h.confidence}'),
     byCategory: _groupCalibration(pairs, (h) => h.category.name),
     byHorizonDays: _groupCalibration(pairs, (h) => '${h.horizonDays}'),

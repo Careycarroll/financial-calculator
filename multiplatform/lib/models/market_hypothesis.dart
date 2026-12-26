@@ -158,6 +158,12 @@ void _requireIsoDate(String value, String field) {
   }
 }
 
+String? _normalizeOptionalTicker(String? value) {
+  if (value == null) return null;
+  final norm = value.trim().toUpperCase();
+  return norm.isEmpty ? null : norm;
+}
+
 /// Immutable thesis snapshot logged before the outcome is known.
 ///
 /// Post-mortem evaluations and notes are stored separately in
@@ -178,6 +184,10 @@ class MarketHypothesis {
   final List<String> affectedTickers;
   final HypothesisDirection direction;
   final String benchmarkTicker;
+
+  /// Optional secondary "do-nothing" counterfactual ticker (e.g. `SGOV` cash
+  /// hurdle or an incumbent holding) tracked alongside [benchmarkTicker].
+  final String? counterfactualTicker;
 
   /// Horizon length in trading days (commonly 14, 30, 63, 126, or 252).
   final int horizonDays;
@@ -208,6 +218,7 @@ class MarketHypothesis {
     required List<String> affectedTickers,
     required this.direction,
     this.benchmarkTicker = 'SPY',
+    String? counterfactualTicker,
     required this.horizonDays,
     required this.confidence,
     required this.decision,
@@ -222,6 +233,7 @@ class MarketHypothesis {
               .map((t) => t.trim().toUpperCase())
               .where((t) => t.isNotEmpty),
         ),
+        counterfactualTicker = _normalizeOptionalTicker(counterfactualTicker),
         linkedRunIds = List.unmodifiable(
           linkedRunIds
               .map((r) => r.trim())
@@ -287,6 +299,8 @@ class MarketHypothesis {
         'affectedTickers': affectedTickers,
         'direction': direction.name,
         'benchmarkTicker': benchmarkTicker.trim().toUpperCase(),
+        if (counterfactualTicker != null)
+          'counterfactualTicker': counterfactualTicker,
         'horizonDays': horizonDays,
         'confidence': confidence,
         'decision': decision.name,
@@ -334,6 +348,7 @@ class MarketHypothesis {
         orElse: () => HypothesisDirection.bullish,
       ),
       benchmarkTicker: (json['benchmarkTicker'] as String?) ?? 'SPY',
+      counterfactualTicker: json['counterfactualTicker'] as String?,
       horizonDays: (json['horizonDays'] as num?)?.toInt() ?? 63,
       confidence: (json['confidence'] as num?)?.toInt() ?? 3,
       decision: HypothesisDecision.values.firstWhere(
@@ -371,6 +386,8 @@ class HypothesisReview {
   final double grossReturnDecimal;
   final double benchmarkReturnDecimal;
   final double excessReturnDecimal;
+  final double? counterfactualReturnDecimal;
+  final double? counterfactualExcessReturnDecimal;
   final double frictionBps;
   final double netExcessReturnDecimal;
   final double maxDrawdownDecimal;
@@ -387,6 +404,8 @@ class HypothesisReview {
     required this.grossReturnDecimal,
     required this.benchmarkReturnDecimal,
     required this.excessReturnDecimal,
+    this.counterfactualReturnDecimal,
+    this.counterfactualExcessReturnDecimal,
     this.frictionBps = 0.0,
     required this.netExcessReturnDecimal,
     required this.maxDrawdownDecimal,
@@ -404,6 +423,10 @@ class HypothesisReview {
         'grossReturnDecimal': grossReturnDecimal,
         'benchmarkReturnDecimal': benchmarkReturnDecimal,
         'excessReturnDecimal': excessReturnDecimal,
+        if (counterfactualReturnDecimal != null)
+          'counterfactualReturnDecimal': counterfactualReturnDecimal,
+        if (counterfactualExcessReturnDecimal != null)
+          'counterfactualExcessReturnDecimal': counterfactualExcessReturnDecimal,
         'frictionBps': frictionBps,
         'netExcessReturnDecimal': netExcessReturnDecimal,
         'maxDrawdownDecimal': maxDrawdownDecimal,
@@ -426,6 +449,10 @@ class HypothesisReview {
             (json['benchmarkReturnDecimal'] as num?)?.toDouble() ?? 0.0,
         excessReturnDecimal:
             (json['excessReturnDecimal'] as num?)?.toDouble() ?? 0.0,
+        counterfactualReturnDecimal:
+            (json['counterfactualReturnDecimal'] as num?)?.toDouble(),
+        counterfactualExcessReturnDecimal:
+            (json['counterfactualExcessReturnDecimal'] as num?)?.toDouble(),
         frictionBps: (json['frictionBps'] as num?)?.toDouble() ?? 0.0,
         netExcessReturnDecimal:
             (json['netExcessReturnDecimal'] as num?)?.toDouble() ?? 0.0,

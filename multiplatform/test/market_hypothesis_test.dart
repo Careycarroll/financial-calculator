@@ -401,5 +401,116 @@ void main() {
       expect(legacyDecoded.linkedRunIds, isEmpty);
       expect(legacyDecoded.toJson().containsKey('linkedRunIds'), isFalse);
     });
+
+    test('dual benchmark counterfactual round-trips, omits when null, and scores cleanly', () {
+      final base = _sampleHypothesis(
+        id: 'cf_base',
+        asOfDate: '2026-01-02',
+        horizonDays: 4,
+      );
+      expect(base.counterfactualTicker, isNull);
+      expect(base.toJson().containsKey('counterfactualTicker'), isFalse);
+
+      final withCf = MarketHypothesis(
+        id: 'cf_1',
+        asOfDate: '2026-01-02',
+        category: HypothesisCategory.positionThesis,
+        eventSummary: 'Swap cash into semis',
+        reasoning: 'Growth rebound',
+        invalidationNote: 'Rates spike > 50 bps',
+        affectedTickers: const ['SMH'],
+        direction: HypothesisDirection.relativeOutperform,
+        benchmarkTicker: 'SPY',
+        counterfactualTicker: '  sgov ',
+        horizonDays: 4,
+        confidence: 4,
+        decision: HypothesisDecision.swap,
+        createdAt: '2026-01-02T14:00:00Z',
+      );
+      expect(withCf.counterfactualTicker, 'SGOV');
+      final decoded = MarketHypothesis.fromJson(withCf.toJson());
+      expect(decoded.counterfactualTicker, 'SGOV');
+
+      const dates = [
+        '2026-01-02',
+        '2026-01-05',
+        '2026-01-06',
+        '2026-01-07',
+        '2026-01-08',
+      ];
+      final eval = evaluateHypothesisOnDailySeries(
+        hypothesis: withCf,
+        priceSeriesByTicker: {
+          'SMH': _seriesFromCloses(dates, [100, 102, 105, 108, 112]),
+          'SPY': _seriesFromCloses(dates, [100, 101, 102, 103, 104]),
+          'SGOV': _seriesFromCloses(dates, [100, 100.5, 101, 101.5, 102]),
+        },
+        frictionBps: 10.0,
+      );
+      expect(eval, isNotNull);
+      expect(eval!.grossReturnDecimal, closeTo(0.12, 1e-6));
+      expect(eval.benchmarkReturnDecimal, closeTo(0.04, 1e-6));
+      expect(eval.counterfactualReturnDecimal, closeTo(0.02, 1e-6));
+      expect(eval.counterfactualExcessReturnDecimal, closeTo(0.10, 1e-6));
+      expect(eval.hit, isTrue);
+
+      final evalJson = eval.toJson();
+      final evalDecoded = HypothesisReview.fromJson(evalJson);
+      expect(evalDecoded.counterfactualReturnDecimal, closeTo(0.02, 1e-6));
+      expect(evalDecoded.counterfactualExcessReturnDecimal, closeTo(0.10, 1e-6));
+
+      // Missing counterfactual series leaves CF fields null without blocking primary review.
+      final evalNoCf = evaluateHypothesisOnDailySeries(
+        hypothesis: withCf,
+        priceSeriesByTicker: {
+          'SMH': _seriesFromCloses(dates, [100, 102, 105, 108, 112]),
+          'SPY': _seriesFromCloses(dates, [100, 101, 102, 103, 104]),
+        },
+      );
+      expect(evalNoCf, isNotNull);
+      expect(evalNoCf!.counterfactualReturnDecimal, isNull);
+      expect(evalNoCf.counterfactualExcessReturnDecimal, isNull);
+      expect(evalNoCf.toJson().containsKey('counterfactualReturnDecimal'), isFalse);
+
+      // Calibration aggregates only reviews with counterfactual excess.
+      final h2 = MarketHypothesis(
+        id: 'cf_2',
+        asOfDate: '2026-01-02',
+        category: HypothesisCategory.positionThesis,
+        eventSummary: 'Missed vs SGOV',
+        reasoning: 'Lag',
+        invalidationNote: 'Underperforms cash',
+        affectedTickers: const ['SMH'],
+        direction: HypothesisDirection.relativeOutperform,
+        benchmarkTicker: 'SPY',
+        counterfactualTicker: 'SGOV',
+        horizonDays: 4,
+        confidence: 3,
+        decision: HypothesisDecision.swap,
+        createdAt: '2026-01-02T14:00:00Z',
+      );
+      final r2 = HypothesisReview(
+        hypothesisId: 'cf_2',
+        reviewedAt: '2026-01-09T10:00:00Z',
+        entryDate: '2026-01-02',
+        exitDate: '2026-01-08',
+        tradingDaysElapsed: 4,
+        grossReturnDecimal: -0.02,
+        benchmarkReturnDecimal: 0.01,
+        excessReturnDecimal: -0.03,
+        counterfactualReturnDecimal: 0.02,
+        counterfactualExcessReturnDecimal: -0.04,
+        netExcessReturnDecimal: -0.03,
+        maxDrawdownDecimal: -0.03,
+        hit: false,
+      );
+      final summary = computeCalibrationSummary(
+        hypotheses: [withCf, h2],
+        reviews: [eval, r2],
+      );
+      expect(summary.counterfactualCount, 2);
+      expect(summary.counterfactualBeatRate, closeTo(0.5, 1e-6));
+      expect(summary.avgVsCounterfactualDecimal, closeTo(0.03, 1e-6));
+    });
   });
 }

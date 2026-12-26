@@ -47,6 +47,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
   final _asOfCtrl = TextEditingController(text: _todayIso());
   final _tickersCtrl = TextEditingController(text: 'SMH');
   final _benchmarkCtrl = TextEditingController(text: 'SPY');
+  final _counterfactualCtrl = TextEditingController();
   final _summaryCtrl = TextEditingController();
   final _reasoningCtrl = TextEditingController();
   final _invalidationCtrl = TextEditingController();
@@ -107,6 +108,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     _asOfCtrl.dispose();
     _tickersCtrl.dispose();
     _benchmarkCtrl.dispose();
+    _counterfactualCtrl.dispose();
     _summaryCtrl.dispose();
     _reasoningCtrl.dispose();
     _invalidationCtrl.dispose();
@@ -159,6 +161,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         h.affectedTickers.join(';'),
         h.direction.name,
         h.benchmarkTicker,
+        h.counterfactualTicker ?? '',
         '${h.horizonDays}',
         '${h.confidence}',
         h.decision.name,
@@ -178,6 +181,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         'tickers',
         'direction',
         'benchmark',
+        'counterfactual',
         'horizonDays',
         'confidence',
         'decision',
@@ -311,6 +315,9 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
       final uniqueSymbols = <String>{
         for (final h in dueList) ...h.affectedTickers,
         for (final h in dueList) h.benchmarkTicker.trim().toUpperCase(),
+        for (final h in dueList)
+          if (h.counterfactualTicker != null)
+            h.counterfactualTicker!.trim().toUpperCase(),
       };
       final seriesMap = <String, List<DailyPricePoint>>{};
       for (final sym in uniqueSymbols) {
@@ -382,6 +389,9 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         benchmarkTicker: _benchmarkCtrl.text.trim().isEmpty
             ? 'SPY'
             : _benchmarkCtrl.text.trim().toUpperCase(),
+        counterfactualTicker: _counterfactualCtrl.text.trim().isEmpty
+            ? null
+            : _counterfactualCtrl.text.trim().toUpperCase(),
         horizonDays: _horizonDays,
         confidence: _confidence,
         decision: _decision,
@@ -456,6 +466,15 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
           ? (cached.benchmarkReturnDecimal * 100).toStringAsFixed(2)
           : '0.0',
     );
+    final cfTicker = h.counterfactualTicker;
+    final cfCtrl = cfTicker != null
+        ? TextEditingController(
+            text: cached?.counterfactualReturnDecimal != null
+                ? (cached!.counterfactualReturnDecimal! * 100)
+                    .toStringAsFixed(2)
+                : '',
+          )
+        : null;
     final ddCtrl = TextEditingController(
       text: cached != null
           ? (cached.maxDrawdownDecimal * 100).toStringAsFixed(2)
@@ -484,6 +503,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         final symbols = <String>{
           ...h.affectedTickers,
           h.benchmarkTicker.trim().toUpperCase(),
+          if (cfTicker != null) cfTicker.trim().toUpperCase(),
         };
         for (final sym in symbols) {
           seriesMap[sym] = await market_db.loadMarketDbDailySeries(sym);
@@ -507,6 +527,10 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         grossCtrl.text = (evaluated.grossReturnDecimal * 100).toStringAsFixed(2);
         benchCtrl.text =
             (evaluated.benchmarkReturnDecimal * 100).toStringAsFixed(2);
+        if (cfCtrl != null && evaluated.counterfactualReturnDecimal != null) {
+          cfCtrl.text =
+              (evaluated.counterfactualReturnDecimal! * 100).toStringAsFixed(2);
+        }
         ddCtrl.text = (evaluated.maxDrawdownDecimal * 100).toStringAsFixed(2);
         entryDate = evaluated.entryDate;
         exitDate = evaluated.exitDate;
@@ -598,6 +622,19 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                       ),
                     ],
                   ),
+                  if (cfCtrl != null && cfTicker != null) ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: cfCtrl,
+                      decoration: InputDecoration(
+                        labelText: '$cfTicker Counterfactual Return (%)',
+                        hintText: 'Optional do-nothing hurdle',
+                        isDense: true,
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                          signed: true, decimal: true),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -665,6 +702,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     if (saved != true) {
       grossCtrl.dispose();
       benchCtrl.dispose();
+      cfCtrl?.dispose();
       ddCtrl.dispose();
       frictionCtrl.dispose();
       noteCtrl.dispose();
@@ -673,6 +711,10 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
 
     final gross = (double.tryParse(grossCtrl.text) ?? 0.0) / 100.0;
     final bench = (double.tryParse(benchCtrl.text) ?? 0.0) / 100.0;
+    final cfParsed =
+        cfCtrl != null ? double.tryParse(cfCtrl.text.trim()) : null;
+    final cfReturn = cfParsed != null ? cfParsed / 100.0 : null;
+    final cfExcess = cfReturn != null ? gross - cfReturn : null;
     final dd = (double.tryParse(ddCtrl.text) ?? 0.0) / 100.0;
     final frictionBps = (double.tryParse(frictionCtrl.text) ?? 0.0)
         .clamp(0.0, 10000.0)
@@ -701,6 +743,8 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         grossReturnDecimal: gross,
         benchmarkReturnDecimal: bench,
         excessReturnDecimal: excess,
+        counterfactualReturnDecimal: cfReturn,
+        counterfactualExcessReturnDecimal: cfExcess,
         frictionBps: frictionBps,
         netExcessReturnDecimal: netExcess,
         maxDrawdownDecimal: dd > 0 ? -dd : dd,
@@ -712,6 +756,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
 
     grossCtrl.dispose();
     benchCtrl.dispose();
+    cfCtrl?.dispose();
     ddCtrl.dispose();
     frictionCtrl.dispose();
     noteCtrl.dispose();
@@ -909,6 +954,26 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                         constraints: const BoxConstraints(),
                         onPressed: () =>
                             _openSingleTickerPicker(_benchmarkCtrl),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 108,
+                  child: TextField(
+                    controller: _counterfactualCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'CF (opt)',
+                      hintText: 'SGOV',
+                      isDense: true,
+                      suffixIcon: IconButton(
+                        tooltip: 'Pick counterfactual ticker',
+                        icon: const Icon(Icons.manage_search, size: 16),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () =>
+                            _openSingleTickerPicker(_counterfactualCtrl),
                       ),
                     ),
                   ),
@@ -1503,6 +1568,10 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 Text('vs ${h.benchmarkTicker}',
                     style: const TextStyle(
                         fontSize: 11.5, color: AppColors.textSecondary)),
+                if (h.counterfactualTicker != null)
+                  Text('CF ${h.counterfactualTicker}',
+                      style: const TextStyle(
+                          fontSize: 11.5, color: AppColors.textSecondary)),
                 Text('${h.horizonDays}d',
                     style: const TextStyle(fontSize: 11.5)),
                 Text('${h.category.label} · ${h.direction.label}',
@@ -1709,6 +1778,17 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                           : AppColors.negative,
                     ),
                   ),
+                  if (review.counterfactualExcessReturnDecimal != null)
+                    Text(
+                      'vs CF${h.counterfactualTicker != null ? ' (${h.counterfactualTicker})' : ''}: ${(review.counterfactualExcessReturnDecimal! * 100) >= 0 ? '+' : ''}${(review.counterfactualExcessReturnDecimal! * 100).toStringAsFixed(2)}%',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: review.counterfactualExcessReturnDecimal! >= 0
+                            ? AppColors.positive
+                            : AppColors.negative,
+                      ),
+                    ),
                   Text(
                     'Max DD: ${(review.maxDrawdownDecimal * 100).toStringAsFixed(2)}%',
                     style: const TextStyle(fontSize: 12),
@@ -1853,6 +1933,16 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
               'Avg Net Excess',
               '${(summary.avgNetExcessDecimal * 100).toStringAsFixed(2)}%',
             ),
+            if (summary.counterfactualCount > 0) ...[
+              _kpiTile(
+                'Beat Counterfactual',
+                '${((summary.counterfactualBeatRate ?? 0.0) * 100).toStringAsFixed(1)}%',
+              ),
+              _kpiTile(
+                'Avg vs CF (${summary.counterfactualCount})',
+                '${((summary.avgVsCounterfactualDecimal ?? 0.0) * 100) >= 0 ? '+' : ''}${((summary.avgVsCounterfactualDecimal ?? 0.0) * 100).toStringAsFixed(2)}%',
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 12),

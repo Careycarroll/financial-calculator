@@ -252,8 +252,11 @@ abstract final class RunMemoExporter {
 
     buf.writeln('# Investment Committee Memo: ${_cleanInline(hypothesis.eventSummary)}');
     buf.writeln();
+    final cfBadge = hypothesis.counterfactualTicker != null
+        ? ' (CF: **${hypothesis.counterfactualTicker}**)'
+        : '';
     buf.writeln(
-      '> **${hypothesis.affectedTickers.join(', ')}** vs **${hypothesis.benchmarkTicker}** · '
+      '> **${hypothesis.affectedTickers.join(', ')}** vs **${hypothesis.benchmarkTicker}**$cfBadge · '
       '${hypothesis.direction.label} · Decision: **${hypothesis.decision.label}** · '
       'Status: **$derivedStatus**',
     );
@@ -272,6 +275,9 @@ abstract final class RunMemoExporter {
     buf.writeln('| Category | ${hypothesis.category.label} |');
     buf.writeln('| Tickers | `${hypothesis.affectedTickers.join(', ')}` |');
     buf.writeln('| Benchmark | `${hypothesis.benchmarkTicker}` |');
+    if (hypothesis.counterfactualTicker != null) {
+      buf.writeln('| Counterfactual | `${hypothesis.counterfactualTicker}` |');
+    }
     buf.writeln('| Direction | ${hypothesis.direction.label} |');
     buf.writeln('| Portfolio Decision | ${hypothesis.decision.label} |');
     buf.writeln('| Horizon | ${hypothesis.horizonDays} trading days (due ~$dueIso) |');
@@ -462,6 +468,16 @@ abstract final class RunMemoExporter {
         buf.writeln('| Gross Return | ${(r.grossReturnDecimal * 100).toStringAsFixed(2)}% |');
         buf.writeln('| Benchmark Return | ${(r.benchmarkReturnDecimal * 100).toStringAsFixed(2)}% |');
         buf.writeln('| Excess Return | ${(r.excessReturnDecimal * 100).toStringAsFixed(2)}% |');
+        if (r.counterfactualReturnDecimal != null) {
+          buf.writeln(
+            '| Counterfactual Return${hypothesis.counterfactualTicker != null ? ' (${hypothesis.counterfactualTicker})' : ''} | ${(r.counterfactualReturnDecimal! * 100).toStringAsFixed(2)}% |',
+          );
+        }
+        if (r.counterfactualExcessReturnDecimal != null) {
+          buf.writeln(
+            '| Excess vs Counterfactual | ${(r.counterfactualExcessReturnDecimal! * 100).toStringAsFixed(2)}% |',
+          );
+        }
         buf.writeln('| Friction Applied | ${r.frictionBps.toStringAsFixed(1)} bps |');
         buf.writeln('| Net Excess Return | ${(r.netExcessReturnDecimal * 100).toStringAsFixed(2)}% |');
         buf.writeln('| Max Drawdown | ${(r.maxDrawdownDecimal * 100).toStringAsFixed(2)}% |');

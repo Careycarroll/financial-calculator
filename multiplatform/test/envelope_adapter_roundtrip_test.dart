@@ -146,6 +146,46 @@ void main() {
     expect(replayed.outputs, direct.outputs);
   });
 
+  test('portfolio_backtest adapter forwards perTickerHalfSpreadBps', () {
+    final zeroCost = runPortfolioBacktestFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'portfolio_backtest',
+        inputs: {
+          'initialBalance': 25000.0,
+          'rebalance': 'monthly',
+          'rebalanceCostBps': 0.0,
+        },
+      ),
+      holdings: [eqA, bond],
+      benchmark: eqB,
+    );
+    final withSpreadsInput = ToolIoEnvelope.now(
+      tool: 'portfolio_backtest',
+      inputs: {
+        'initialBalance': 25000.0,
+        'rebalance': 'monthly',
+        'rebalanceCostBps': 0.0,
+        'perTickerHalfSpreadBps': {eqA.ticker: 10.0, bond.ticker: 40.0},
+      },
+    );
+    final direct = runPortfolioBacktestFromEnvelope(
+      withSpreadsInput,
+      holdings: [eqA, bond],
+      benchmark: eqB,
+    );
+    final replayed = runPortfolioBacktestFromEnvelope(
+      _roundTrip(withSpreadsInput),
+      holdings: [eqA, bond],
+      benchmark: eqB,
+    );
+
+    expect(replayed.runId, direct.runId);
+    expect(replayed.outputs, direct.outputs);
+    final zeroFinal = (zeroCost.outputs!['portfolio'] as Map)['finalBalance'] as double;
+    final spreadFinal = (direct.outputs!['portfolio'] as Map)['finalBalance'] as double;
+    expect(spreadFinal, lessThan(zeroFinal));
+  });
+
   test('black_litterman adapter round-trip preserves outputs & runId', () {
     final input = ToolIoEnvelope.now(
       tool: 'black_litterman',

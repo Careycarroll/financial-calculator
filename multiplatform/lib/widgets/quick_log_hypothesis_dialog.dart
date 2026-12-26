@@ -12,6 +12,7 @@ Future<bool> showQuickLogHypothesisDialog(
   BuildContext context, {
   List<String> initialTickers = const [],
   String initialBenchmark = 'SPY',
+  String? initialCounterfactual,
   String? initialAsOfDate,
   String initialSummary = '',
   String initialReasoning = '',
@@ -27,6 +28,7 @@ Future<bool> showQuickLogHypothesisDialog(
     builder: (_) => _QuickLogHypothesisDialog(
       initialTickers: initialTickers,
       initialBenchmark: initialBenchmark,
+      initialCounterfactual: initialCounterfactual,
       initialAsOfDate: initialAsOfDate,
       initialSummary: initialSummary,
       initialReasoning: initialReasoning,
@@ -44,6 +46,7 @@ Future<bool> showQuickLogHypothesisDialog(
 class _QuickLogHypothesisDialog extends StatefulWidget {
   final List<String> initialTickers;
   final String initialBenchmark;
+  final String? initialCounterfactual;
   final String? initialAsOfDate;
   final String initialSummary;
   final String initialReasoning;
@@ -57,6 +60,7 @@ class _QuickLogHypothesisDialog extends StatefulWidget {
   const _QuickLogHypothesisDialog({
     required this.initialTickers,
     required this.initialBenchmark,
+    this.initialCounterfactual,
     this.initialAsOfDate,
     required this.initialSummary,
     required this.initialReasoning,
@@ -77,6 +81,7 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
   late final TextEditingController _asOfCtrl;
   late final TextEditingController _tickersCtrl;
   late final TextEditingController _benchCtrl;
+  late final TextEditingController _counterfactualCtrl;
   late final TextEditingController _summaryCtrl;
   late final TextEditingController _reasoningCtrl;
   final TextEditingController _invalidationCtrl = TextEditingController();
@@ -121,6 +126,9 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
           ? 'SPY'
           : widget.initialBenchmark.trim().toUpperCase(),
     );
+    _counterfactualCtrl = TextEditingController(
+      text: widget.initialCounterfactual?.trim().toUpperCase() ?? '',
+    );
     _summaryCtrl = TextEditingController(text: widget.initialSummary);
     _reasoningCtrl = TextEditingController(text: widget.initialReasoning);
     _category = widget.initialCategory;
@@ -137,6 +145,7 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
     _asOfCtrl.dispose();
     _tickersCtrl.dispose();
     _benchCtrl.dispose();
+    _counterfactualCtrl.dispose();
     _summaryCtrl.dispose();
     _reasoningCtrl.dispose();
     _invalidationCtrl.dispose();
@@ -224,6 +233,9 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
         benchmarkTicker: _benchCtrl.text.trim().isEmpty
             ? 'SPY'
             : _benchCtrl.text.trim().toUpperCase(),
+        counterfactualTicker: _counterfactualCtrl.text.trim().isEmpty
+            ? null
+            : _counterfactualCtrl.text.trim().toUpperCase(),
         horizonDays: _horizonDays,
         confidence: _confidence,
         decision: _decision,
@@ -277,11 +289,23 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
                   ),
                   const SizedBox(width: 10),
                   SizedBox(
-                    width: 100,
+                    width: 90,
                     child: TextField(
                       controller: _benchCtrl,
                       decoration: const InputDecoration(
                         labelText: 'Bench',
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 96,
+                    child: TextField(
+                      controller: _counterfactualCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'CF (opt)',
+                        hintText: 'SGOV',
                         isDense: true,
                       ),
                     ),

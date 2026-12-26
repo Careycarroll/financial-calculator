@@ -104,6 +104,7 @@ void main() {
         affectedTickers: const ['SMH', 'NVDA'],
         direction: HypothesisDirection.relativeOutperform,
         benchmarkTicker: 'SPY',
+        counterfactualTicker: 'SGOV',
         horizonDays: 63,
         confidence: 4,
         decision: HypothesisDecision.swap,
@@ -128,6 +129,8 @@ void main() {
         grossReturnDecimal: 0.14,
         benchmarkReturnDecimal: 0.05,
         excessReturnDecimal: 0.09,
+        counterfactualReturnDecimal: 0.012,
+        counterfactualExcessReturnDecimal: 0.128,
         frictionBps: 18.0,
         netExcessReturnDecimal: 0.0882,
         maxDrawdownDecimal: -0.065,
@@ -161,6 +164,9 @@ void main() {
       expect(md, contains('run_deleted_locally'));
       expect(md, contains('not found in local Run Journal'));
       expect(md, contains('## Post-Mortem Reviews'));
+      expect(md, contains('| Counterfactual | `SGOV` |'));
+      expect(md, contains('Counterfactual Return (SGOV)'));
+      expect(md, contains('12.80%'));
       expect(md, contains('8.82%'));
       expect(md, contains('Thesis played out ahead of schedule.'));
     });

@@ -55,6 +55,20 @@ ToolIoEnvelope runPortfolioBacktestFromEnvelope(
     },
   );
 
+  final rawSpreads = inp['perTickerHalfSpreadBps'];
+  Map<String, double>? perTickerHalfSpreadBps;
+  if (rawSpreads is Map && rawSpreads.isNotEmpty) {
+    final parsed = <String, double>{};
+    for (final entry in rawSpreads.entries) {
+      final rawVal = entry.value;
+      if (rawVal is num && rawVal.isFinite && rawVal >= 0) {
+        final sym = entry.key.toString().trim().toUpperCase();
+        if (sym.isNotEmpty) parsed[sym] = rawVal.toDouble();
+      }
+    }
+    if (parsed.isNotEmpty) perTickerHalfSpreadBps = parsed;
+  }
+
   final res = runPortfolioBacktest(
     holdings: holdings,
     weightsPct: weightsPct,
@@ -65,6 +79,7 @@ ToolIoEnvelope runPortfolioBacktestFromEnvelope(
     reinvestDividends: (inp['reinvestDividends'] as bool?) ?? true,
     expenseRatioAnnual: (inp['expenseRatioAnnual'] as num?)?.toDouble() ?? 0.0,
     rebalanceCostBps: (inp['rebalanceCostBps'] as num?)?.toDouble() ?? 0.0,
+    perTickerHalfSpreadBps: perTickerHalfSpreadBps,
     annualRf: (inp['annualRf'] as num?)?.toDouble() ?? 0.03,
     startYm: inp['startYm'] as String?,
     endYm: inp['endYm'] as String?,

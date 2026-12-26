@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:financial_calculator/models/portfolio_drift_monitor.dart';
 import 'package:financial_calculator/models/saved_portfolio.dart';
+import 'package:financial_calculator/screens/portfolio_drift_screen.dart';
 
 void main() {
   final target6040 = SavedPortfolio(
@@ -97,6 +100,38 @@ void main() {
       // Selling $10,000 VTI * 50% gain * 20% combined (15% fed + 5% state) = $1,000
       expect(taxable.totalEstimatedTaxDrag, closeTo(1000.0, 1e-6));
       expect(taxable.toMarkdown(), contains('Est. Tax Drag:'));
+    });
+
+    testWidgets('Log Rebalance Check opens pre-filled Hypothesis Journal dialog',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: PortfolioDriftScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      // Starter portfolio ("60/40 Classic") loads at exact target weights (in band).
+      expect(find.text('Log Rebalance Check'), findsNothing);
+
+      // Push VOO live weight past ±5% drift limit to trigger an allocation breach.
+      final sliders = find.byType(Slider);
+      expect(sliders, findsWidgets);
+      await tester.drag(sliders.last, const Offset(-300, 0));
+      await tester.pumpAndSettle();
+
+      final btn = find.text('Log Rebalance Check');
+      expect(btn, findsOneWidget);
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Log Thesis to Journal'), findsOneWidget);
+      expect(find.textContaining('Drift alert on 60/40 Classic'), findsOneWidget);
+      expect(find.textContaining('VOO'), findsWidgets);
     });
   });
 }
