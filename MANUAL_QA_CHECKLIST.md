@@ -1,6 +1,6 @@
 # Master Manual QA Checklist
 
-All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, Wave 1 `#289`, `#303`, `#305`, `#307`, `#311`, and Wave 2 `#286`, `#306`, `#312`, `#313`).
+All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, Wave 1 `#289`, `#303`, `#305`, `#307`, `#311`, Wave 2 `#286`, `#306`, `#312`, `#313`, and Wave 3 `#295`, `#296`, `#297`, `#304`).
 Check off items as you go. Every Flutter studio in `multiplatform/` is grouped by its left-rail domain so you can test top-to-bottom in one pass or pick a domain per session.
 
 > **Legend**
@@ -28,7 +28,8 @@ Check off items as you go. Every Flutter studio in `multiplatform/` is grouped b
 
 Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `#229`, `#252`, `#261`, `#271`.
 
-- [ ] **Startup screen (`#221`):** Launch the app and confirm no leftover temporary demo scaffolding (Optimizer Lab / old startup placeholders) appears.
+- [ ] **Startup screen (`#221`, `#295`, `5baf377`):** Launch the app and confirm no leftover temporary demo scaffolding appears, Home subtitle reads `"7-domain workspace — select any studio below or use the primary rail."`, and **Template Gallery** is hidden in release builds (visible only in debug or `--dart-define=DEV_TOOLS=true`).
+- [ ] **No stale top-bar chrome (`#304`, `5baf377`):** Open a `StudioScaffold` studio (e.g., **Backtest** or **Factor Lab**) so `?` and `⋮` appear on the top toolstrip, then switch directly to a non-`StudioScaffold` view (**Markets → DB Setup**, **Research & 10-K**, or **Macro Calendar**). Confirm `?` and `⋮` disappear immediately, and reappear properly when switching back to the cached studio.
 - [ ] **Domain navigation & hover pre-mount:** Click across left-rail domains (`Home`, `Markets`, `Factors`, `Portfolios`, `Simulation`, `Screener`, `Journal`). Confirm switching between recently visited studios feels instant and preserves state.
 - [ ] **Controls collapse handle (`#193`, `#229`):** On any studio with a left controls panel, hover near the panel's right edge and click `<` to collapse; verify `>` appears flush to the left rail and clicking it restores the panel. Also confirm **Hide Controls** / **Show Controls** works inside the panel and in `⋮`.
 - [ ] **Standardized 5-slot `⋮` menu (`#271`):** Open the `⋮` overflow menu on 2–3 studios (e.g., **Backtest**, **Factor Lab**, **Journal**). Confirm the exact 5-slot order:
@@ -394,6 +395,7 @@ cd multiplatform && flutter test \
   test/run_diff_test.dart \
   test/run_journal_service_test.dart \
   test/series_provenance_test.dart \
+  test/studio_chrome_switch_test.dart \
   test/studio_edge_cases_stress_test.dart \
   test/studio_guide_coverage_test.dart \
   test/studio_menu_and_export_smoke_test.dart \
@@ -414,6 +416,7 @@ cd multiplatform && flutter test \
 - [ ] **`#313`** `NumericWatchdog.scanOutputs` nested `NaN`/`Infinity` detection, all 7 JSON engine adapters wired, and zero false-positive violations (`numeric_watchdog_adapters_test.dart`).
 - [ ] **`#312`** `WorkspaceContext` `basePortfolioId` removal on `null`/`resetDefaults()`/basket mutation, `preserveBasePortfolio`, and `_weightsPct` pruning (`workspace_context_test.dart`).
 - [ ] **`#286` & `#306`** `RunJournalService` `v1 -> v2` `z1:` migration preserving `provenance`/`warnings`, fault-isolated corrupt-entry skipping, write-failure surfacing, and `DiagnosticsLog.reportRecoverable` (`run_journal_service_test.dart`).
+- [ ] **`#304`** Clearing `StudioScaffold.activeActionsTrigger` / `activeGuide` on switch from a cached `IndexedStack` studio to a plain view, then restoring on return (`studio_chrome_switch_test.dart`).
 
 ### Headless CLI & MCP Smoke Check (`#231`, `21de6a9` / `9953072`)
 
@@ -449,9 +452,9 @@ cd multiplatform && flutter analyze && flutter test
 cd .. && npm test
 ```
 
-- [ ] `flutter analyze` clean *(note: 3 pre-existing local-underscore `info` lints in `test/envelope_adapter_roundtrip_test.dart` are unrelated)*.
+- [ ] `flutter analyze` clean (strict zero errors/warnings/infos; enforced across Web, Android, and macOS CI workflows under `#296`).
 - [ ] Full `flutter test` suite passes.
-- [ ] Web `npm test` suite passes.
+- [ ] Web `npm test` suite passes *(archived under `legacy/`; no longer root-level — see `#297`)*.
 
 ---
 
@@ -467,7 +470,7 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, Wave 1 `#289`, `#303`, `#305`, `#307`, `#311`, and Wave 2 `#286`, `#306`, `#312`, `#313` are shipped on `main` and ready to close after QA):
+Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, Wave 1 `#289`, `#303`, `#305`, `#307`, `#311`, Wave 2 `#286`, `#306`, `#312`, `#313`, and Wave 3 `#295`, `#296`, `#297`, `#304` are shipped on `main` and ready to close after QA; `#288` FRED keychain migration remains open/deferred):
 
 - `#230` — Natural-language scenario compiler for tool inputs
 - `#239` — Personal balance sheet integration
