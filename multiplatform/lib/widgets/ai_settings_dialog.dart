@@ -16,16 +16,43 @@ Future<void> showAiSettingsDialog(
   );
 }
 
-class AiSettingsDialog extends StatefulWidget {
+class AiSettingsDialog extends StatelessWidget {
   final AiChatService? chatService;
 
   const AiSettingsDialog({super.key, this.chatService});
 
   @override
-  State<AiSettingsDialog> createState() => _AiSettingsDialogState();
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('AI Assistant Settings (BYOK)'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: AiSettingsPanel(chatService: chatService),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    );
+  }
 }
 
-class _AiSettingsDialogState extends State<AiSettingsDialog> {
+/// Reusable BYOK AI settings panel shared between [AiSettingsDialog] and the
+/// `AI & Keys` tab of `SettingsDialog`.
+class AiSettingsPanel extends StatefulWidget {
+  final AiChatService? chatService;
+
+  const AiSettingsPanel({super.key, this.chatService});
+
+  @override
+  State<AiSettingsPanel> createState() => _AiSettingsPanelState();
+}
+
+class _AiSettingsPanelState extends State<AiSettingsPanel> {
   late final AiChatService _chatService = widget.chatService ?? AiChatService();
   final TextEditingController _modelCtrl = TextEditingController();
   final TextEditingController _urlCtrl = TextEditingController();
@@ -186,195 +213,180 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
   Widget build(BuildContext context) {
     final webDisabled = _config.isWebDisabled;
 
-    return AlertDialog(
-      title: const Text('AI Assistant Settings (BYOK)'),
-      content: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                webDisabled
-                    ? 'API keys and direct cloud AI calls are disabled on Web builds for security (#288). Use desktop/mobile or Copy AI Prompt.'
-                    : 'Bring your own API key (stored strictly in OS Keychain / Keystore, excluded from backups) or use local Ollama with no key.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<AiProvider>(
-                initialValue: _provider,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'AI Provider',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-                items: [
-                  for (final p in AiProvider.values)
-                    DropdownMenuItem(value: p, child: Text(p.label)),
-                ],
-                onChanged: (p) {
-                  if (p != null) _loadFieldsForProvider(p);
-                },
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _modelCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Model Name',
-                  hintText: _provider.defaultModel,
-                  border: const OutlineInputBorder(),
-                  isDense: true,
-                ),
-                onChanged: (_) => setState(() {}),
-              ),
-              if ((_fetchedModelsByProvider[_provider] ?? const []).isNotEmpty) ...[
-                const SizedBox(height: 8),
-                () {
-                  final list = _fetchedModelsByProvider[_provider]!;
-                  final current = _modelCtrl.text.trim();
-                  final inList = list.contains(current);
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      DropdownButtonFormField<String>(
-                        key: ValueKey('models_${_provider.name}_${list.length}'),
-                        initialValue: inList ? current : null,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: 'Available Models (${list.length})',
-                          hintText: 'Choose a model',
-                          border: const OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        items: [
-                          for (final m in list)
-                            DropdownMenuItem(
-                              value: m,
-                              child: Text(m, overflow: TextOverflow.ellipsis),
-                            ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) {
-                            setState(() => _modelCtrl.text = v);
-                          }
-                        },
-                      ),
-                      if (current.isNotEmpty && !inList)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            'Current model not listed by provider — select one above or keep custom ID.',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.warning,
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                }(),
-              ],
-              if (_provider.supportsCustomBaseUrl) ...[
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _urlCtrl,
-                  decoration: InputDecoration(
-                    labelText: 'Base URL',
-                    hintText: _provider.defaultBaseUrl,
-                    border: const OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                ),
-              ],
-              if (_provider.requiresApiKey) ...[
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _keyCtrl,
-                  enabled: !webDisabled,
-                  obscureText: _obscureKey,
-                  decoration: InputDecoration(
-                    labelText: '${_provider.shortLabel} API Key',
-                    hintText: webDisabled
-                        ? 'Disabled on Web'
-                        : 'Stored in OS Keychain / Keystore',
-                    border: const OutlineInputBorder(),
-                    isDense: true,
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureKey
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                      onPressed: webDisabled
-                          ? null
-                          : () => setState(() => _obscureKey = !_obscureKey),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  FilledButton(onPressed: _save, child: const Text('Save')),
-                  if (_provider.requiresApiKey && !webDisabled)
-                    TextButton(
-                      onPressed: _clearKey,
-                      child: const Text('Clear Key'),
-                    ),
-                  OutlinedButton.icon(
-                    onPressed: (_fetchingModels ||
-                            (webDisabled && _provider.requiresApiKey))
-                        ? null
-                        : _fetchModels,
-                    icon: _fetchingModels
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.refresh, size: 16),
-                    label: const Text('Fetch Models'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: (_testing || (webDisabled && _provider.requiresApiKey))
-                        ? null
-                        : _testConnection,
-                    icon: _testing
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.network_check, size: 16),
-                    label: const Text('Test Connection'),
-                  ),
-                ],
-              ),
-              if (_status.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _status,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: _statusIsError
-                        ? AppColors.negative
-                        : AppColors.positive,
-                  ),
-                ),
-              ],
-            ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          webDisabled
+              ? 'API keys and direct cloud AI calls are disabled on Web builds for security (#288). Use desktop/mobile or Copy AI Prompt.'
+              : 'Bring your own API key (stored strictly in OS Keychain / Keystore, excluded from backups) or use local Ollama with no key.',
+          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<AiProvider>(
+          initialValue: _provider,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            labelText: 'AI Provider',
+            border: OutlineInputBorder(),
+            isDense: true,
           ),
+          items: [
+            for (final p in AiProvider.values)
+              DropdownMenuItem(value: p, child: Text(p.label)),
+          ],
+          onChanged: (p) {
+            if (p != null) _loadFieldsForProvider(p);
+          },
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _modelCtrl,
+          decoration: InputDecoration(
+            labelText: 'Model Name',
+            hintText: _provider.defaultModel,
+            border: const OutlineInputBorder(),
+            isDense: true,
+          ),
+          onChanged: (_) => setState(() {}),
         ),
+        if ((_fetchedModelsByProvider[_provider] ?? const []).isNotEmpty) ...[
+          const SizedBox(height: 8),
+          () {
+            final list = _fetchedModelsByProvider[_provider]!;
+            final current = _modelCtrl.text.trim();
+            final inList = list.contains(current);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DropdownButtonFormField<String>(
+                  key: ValueKey('models_${_provider.name}_${list.length}'),
+                  initialValue: inList ? current : null,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'Available Models (${list.length})',
+                    hintText: 'Choose a model',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    for (final m in list)
+                      DropdownMenuItem(
+                        value: m,
+                        child: Text(m, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() => _modelCtrl.text = v);
+                    }
+                  },
+                ),
+                if (current.isNotEmpty && !inList)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Current model not listed by provider — select one above or keep custom ID.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.warning,
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          }(),
+        ],
+        if (_provider.supportsCustomBaseUrl) ...[
+          const SizedBox(height: 10),
+          TextField(
+            controller: _urlCtrl,
+            decoration: InputDecoration(
+              labelText: 'Base URL',
+              hintText: _provider.defaultBaseUrl,
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+        ],
+        if (_provider.requiresApiKey) ...[
+          const SizedBox(height: 10),
+          TextField(
+            controller: _keyCtrl,
+            enabled: !webDisabled,
+            obscureText: _obscureKey,
+            decoration: InputDecoration(
+              labelText: '${_provider.shortLabel} API Key',
+              hintText: webDisabled
+                  ? 'Disabled on Web'
+                  : 'Stored in OS Keychain / Keystore',
+              border: const OutlineInputBorder(),
+              isDense: true,
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscureKey
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: webDisabled
+                    ? null
+                    : () => setState(() => _obscureKey = !_obscureKey),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            FilledButton(onPressed: _save, child: const Text('Save')),
+            if (_provider.requiresApiKey && !webDisabled)
+              TextButton(
+                onPressed: _clearKey,
+                child: const Text('Clear Key'),
+              ),
+            OutlinedButton.icon(
+              onPressed: (_fetchingModels ||
+                      (webDisabled && _provider.requiresApiKey))
+                  ? null
+                  : _fetchModels,
+              icon: _fetchingModels
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh, size: 16),
+              label: const Text('Fetch Models'),
+            ),
+            OutlinedButton.icon(
+              onPressed: (_testing || (webDisabled && _provider.requiresApiKey))
+                  ? null
+                  : _testConnection,
+              icon: _testing
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.network_check, size: 16),
+              label: const Text('Test Connection'),
+            ),
+          ],
+        ),
+        if (_status.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+            _status,
+            style: TextStyle(
+              fontSize: 12,
+              color:
+                  _statusIsError ? AppColors.negative : AppColors.positive,
+            ),
+          ),
+        ],
       ],
     );
   }
