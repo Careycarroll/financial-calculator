@@ -168,6 +168,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _openTool(StudioTool tool) {
+    if (_selectedDomain != tool.domain ||
+        _activeToolByDomain[tool.domain] != tool.id) {
+      StudioScaffold.clearActiveChrome();
+    }
     setState(() {
       _selectedDomain = tool.domain;
       _activeToolByDomain[tool.domain] = tool.id;
@@ -219,9 +223,11 @@ class _AppShellState extends State<AppShell> {
                     selectedIndex: domainIdx,
                     minWidth: _railMode == 1 ? 48 : 64,
                     onDestinationSelected: (idx) {
-                      setState(
-                        () => _selectedDomain = studioDomains[idx].domain,
-                      );
+                      final next = studioDomains[idx].domain;
+                      if (next != _selectedDomain) {
+                        StudioScaffold.clearActiveChrome();
+                      }
+                      setState(() => _selectedDomain = next);
                     },
                     labelType: _railMode == 1
                         ? NavigationRailLabelType.none
@@ -308,7 +314,11 @@ class _AppShellState extends State<AppShell> {
               backgroundColor: AppColors.surface,
               selectedIndex: domainIdx,
               onDestinationSelected: (idx) {
-                setState(() => _selectedDomain = studioDomains[idx].domain);
+                final next = studioDomains[idx].domain;
+                if (next != _selectedDomain) {
+                  StudioScaffold.clearActiveChrome();
+                }
+                setState(() => _selectedDomain = next);
               },
               destinations: studioDomains
                   .map(
@@ -351,6 +361,7 @@ class _AppShellState extends State<AppShell> {
       return Column(
         children: [
           _buildToolStrip(homeTabs, currentId, (id) {
+            if (id != currentId) StudioScaffold.clearActiveChrome();
             setState(() => _activeToolByDomain[StudioDomain.home] = id);
           }),
           Expanded(child: body),
@@ -373,6 +384,7 @@ class _AppShellState extends State<AppShell> {
           activeTool.id,
           (id) {
             _hoverWarmTimer?.cancel();
+            if (id != activeTool.id) StudioScaffold.clearActiveChrome();
             setState(() => _activeToolByDomain[_selectedDomain] = id);
           },
           onHoverWarm: _scheduleHoverWarm,

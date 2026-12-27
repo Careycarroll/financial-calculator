@@ -1,20 +1,42 @@
-# financial_calculator
+# financial_calculator (`multiplatform/`)
 
-A new Flutter project.
+Flutter/Dart workstation for portfolio analytics, factor modeling, retirement planning, local Market DB research, and deterministic headless execution.
 
-## Getting Started
+## Supported Platforms
 
-This project is a starting point for a Flutter application.
+- **macOS** (`macos/`) — Full local SQLite Market DB + sync pipeline, desktop layouts, native CLI/MCP bundle.
+- **Web** (`web/`) — Deployed via GitHub Pages (`.github/workflows/deploy-pages.yml`). Local SQLite setup/sync is desktop/mobile-only.
+- **Android** (`android/`) — Release APK built in CI (`.github/workflows/build-android.yml`).
+- **iOS** — *Not currently scaffolded* (`ios/` directory is absent).
 
-A few resources to get you started if this is your first Flutter project:
+## Local Development
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```bash
+cd multiplatform
+flutter pub get
+flutter run -d macos    # desktop (supports Market DB + sync)
+flutter run -d chrome   # web
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Pass `--dart-define=DEV_TOOLS=true` to show **Dev Inspector** and **Template Gallery** in profile/release builds (enabled automatically in debug mode).
+
+## Checks & Tests
+
+```bash
+cd multiplatform
+flutter analyze
+flutter test
+```
+
+CI runs `flutter analyze` and `flutter test` across Web (`deploy-pages.yml`), Android (`build-android.yml`), and macOS (`build-macos.yml`).
+
+## Android Release & Signing
+
+CI builds an unsigned/debug-signed APK artifact (`financial-calculator-android-apk`) for verification. To publish a signed release build:
+
+1. Generate a keystore (`keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`).
+2. Store credentials outside git (`android/key.properties` or GitHub Actions secrets) and configure `signingConfigs.release` in `android/app/build.gradle.kts`.
+3. Build with `flutter build apk --release` (or `flutter build appbundle --release` for Play Store).
 
 ## Headless CLI & MCP Server (`#231`)
 

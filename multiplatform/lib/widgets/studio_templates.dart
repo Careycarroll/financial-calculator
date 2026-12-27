@@ -24,6 +24,14 @@ class StudioScaffold extends StatefulWidget {
   static final ValueNotifier<StudioGuideContent?> activeGuide =
       ValueNotifier<StudioGuideContent?>(null);
 
+  /// Clears top-bar studio chrome (`⋮` actions trigger and `?` guide button).
+  /// Called on navigation switches so cached `IndexedStack` studios never leave
+  /// stale controls behind on non-[StudioScaffold] views (#304).
+  static void clearActiveChrome() {
+    activeActionsTrigger.value = null;
+    activeGuide.value = null;
+  }
+
   final String title;
   final String subtitle;
   final String? guideId;

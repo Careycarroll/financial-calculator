@@ -54,10 +54,10 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                 spacing: 12,
                 runSpacing: 12,
                 children: [
-                  const Column(
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'Financial Calculator Studios',
                         style: TextStyle(
                           fontSize: 24,
@@ -65,10 +65,10 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Text(
-                        '5-domain workspace — select any studio below or use the primary rail.',
-                        style: TextStyle(
+                        '${studioDomains.length}-domain workspace — select any studio below or use the primary rail.',
+                        style: const TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondary,
                         ),

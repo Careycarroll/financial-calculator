@@ -5,60 +5,65 @@ Rules for any AI agent working in `financial-calculator`.
 ---
 
 ## Environment & Stack
-- **OS / Shell:** macOS, `zsh`, Node.js (`npm test` runs all 30 engine & UI test suites).
-- **Architecture:** Pure vanilla ES modules, HTML5 Canvas, and CSS — zero external runtime libraries (web root), plus Flutter/Dart in `multiplatform/` (macOS & Web).
+- **OS / Shell:** macOS, `zsh`, Flutter/Dart (`multiplatform/`, Dart SDK `^3.14.0`).
+- **Active App (`multiplatform/`):** Flutter targeting `macos/`, `web/`, and `android/` (`ios/` is not currently scaffolded).
+  - **7** navigation domains (`studioDomains`), **33** always-on `StudioTool` entries + **2** debug-gated (`template-gallery`, `dev-inspector`).
+  - **27** `StudioScaffold` screens wired with `jsonIoButton`, **29** `*_engine.dart` files (+ `monthly_return_aggregator.dart`, `csv_ticker_parser.dart`), **7** JSON engine adapters, and **63** `*_test.dart` files.
+- **Legacy Archive (`legacy/`):** Archived vanilla ES-module JS / Canvas web app (read-only reference unless explicitly asked to touch it).
+- **Headless CLI / MCP:** Pure-Dart CLI & stdio MCP server at `multiplatform/bin/financial_calc_cli.dart` (native bundle via `dart build cli -t bin/financial_calc_cli.dart` under `multiplatform/build/cli/macos_arm64/`).
 - **GitHub CLI:** `gh` is installed and authenticated, but use it sparingly (see Token & Tool Efficiency).
 
 ---
 
 ## Token & Tool Efficiency
-- **Avoid high-token-consumption tasks** such as running verbose `gh` CLI commands (`gh issue list`, `gh pr view`, bulk `gh issue create` loops, or polling `gh` status) unless explicitly requested by the user.
+- **Avoid high-token-consumption tasks** such as verbose `gh` CLI calls (`gh issue list`, `gh pr view`, bulk loops, or polling) unless explicitly requested.
 - **Prefer local `git` commands** (`git status`, `git diff --stat`, `git commit`, `git push`) over `gh` API/GraphQL calls when possible.
-- **Filter noisy test output** when inspecting results (e.g., `npm test 2>&1 | grep -E 'PASS|FAIL|Error|✓|❌'`), and keep command outputs concise.
+- **Filter noisy test output** when inspecting results (e.g., `flutter test -r compact`).
 - **Offload token-heavy commands to the user's terminal** unless explicitly asked to run them:
   - Full builds & dev servers (`flutter build web`, `flutter build macos`, `flutter run ...`).
-  - Full test suites (`flutter test`, `npm test`) — write tests and run targeted `flutter analyze` or filtered checks when needed; let the user run full suites and report failures.
+  - Full test suites (`flutter test`) — run targeted `flutter analyze` and targeted test files; let the user run full suites and report failures.
   - Dependency/scaffolding commands (`flutter pub add/get`, `flutter create`, `flutter doctor`).
-  - `git` and `gh` branch/PR/issue workflows — provide ready-to-run commands for the user to execute in terminal. When providing `gh` commands to review issues, always include comments (e.g., `gh issue view <num> --comments` or `--json number,title,body,comments`).
+  - Branch/PR/issue workflows — provide ready-to-run commands. When providing `gh` commands to review issues, always include comments (`gh issue view <num> --comments` or `--json number,title,body,comments`).
 
 ---
 
 ## Read Real Shapes Before Writing Code
-- Never infer a field name, DOM ID, JSON key, function signature, or file path from memory. Read the actual module or HTML file first.
-- Check both `portfolio-optimization/index.html` and `portfolio-optimization/efficient-frontier.html` when touching Efficient Frontier UI — they must stay in sync.
+- Never infer a field name, JSON key, function signature, color token, or file path from memory. Read the actual module first.
+- If modifying `legacy/portfolio-optimization/`, keep `index.html` and `efficient-frontier.html` in sync.
 
 ---
 
 ## Reusable Studio Patterns (`multiplatform/lib/`)
-- **Studio controls toggle:** `StudioScaffold` in `widgets/studio_templates.dart` owns the hover-reveal `_EdgeCollapseHandle` (`<` on the panel's right edge inside the corner curve; `>` flush to the left rail when collapsed, with `left: 0` on both `SingleChildScrollView` and `RepaintBoundary` padding).
-- **Studio 3-dot menu (`⋮`):** `StudioScaffold` enforces 5 fixed slots in order: (1) Hide/Show Controls (disabled only when `sidebar == null`), (2) `jsonIoButton`, (3) `exportButton` (disabled only when `buildPayload == null`), (4) `marketDbButton` (defaults to always-enabled `TickerImportButton`), (5) `portfoliosButton` (defaults to always-enabled `PortfolioPickerButton`, with `onLoadPortfolio` optional so Load disables when omitted). Put studio tab `SegmentedButton`s in `sections`, not `headerActions`.
-- **Ticker picker:** All 14 studios use `TickerUniverseBar` (including Monte Carlo's **Holdings** tab). Its `Icons.manage_search` button opens the dual-panel `TickerPickerDialog` (`widgets/ticker_picker_dialog.dart`): Market DB (`listMarketDbTickers()`) + loaded/imported/indexed multi-select search on the left (stays open after adding) and `PortfolioStore` saved portfolios on the right.
-- **JSON I/O & deterministic adapters:**
-  - Envelope schema: `models/tool_io_envelope.dart` (`ToolIoEnvelope`, `ToolWarning`, `ToolWarningCodes`, `schemaVersion: 1`, `engineVersion`, `runId` via pure-Dart 64-bit FNV-1a `computeRunId`, `canonicalJsonEncode`, optional `seed` / `dataSnapshotId`).
-  - Validation & limits: `models/tool_validation.dart` (`ToolErrorCodes`, `ToolValidationException`, `ToolValidation.normalizeRate` / `validateWeightsSum` / `validateDateRange` / `requirePositive` / `requireNonNegative`), `models/engine_execution_limits.dart` (`EngineExecutionLimits`), `models/market_data_snapshot.dart` (`MarketDataSnapshot.freeze` + `snap_<hex>` hashing).
-  - Run journal & diffing: `models/run_diff.dart` (`RunDiff.compare`) and `services/run_journal_service.dart` (`RunJournalService`, deduplicated by `runId`, `pinRun` + optional auto-log capped at 200 unpinned entries).
-  - Auto-import & fast sync skip: `features/investment_db/data/auto_import_service.dart` (`AutoImportService`, non-blocking startup sync wired in `main.dart` Settings) and `features/investment_db/data/sync_service.dart` (`skipRecent` / `recentThreshold`, `skipped` count).
-  - Engine adapters (`engine/adapters/`): `monte_carlo`, `dca`, `portfolio_backtest`, `black_litterman`, `portfolio_optimizer`, `capm`, `factor_regression` (all emit structured `ToolWarning`s; `black_litterman` and `dca` use `ToolValidation`).
-  - Shared UI: `ToolJsonIoButton` / `showToolJsonIoDialog` (`widgets/tool_json_io_dialog.dart`), wired into all 14 studios' `headerActions` (`⋮` menu) with `kToolExampleInputs` and a **Load Example** button.
-  - Tests: `test/tool_io_envelope_test.dart`, `test/monte_carlo_json_adapter_test.dart`, `test/tool_io_golden_test.dart`, `test/run_diff_test.dart` (use `package:financial_calculator/...` imports).
-- **Performance & new-studio standards:**
-  - **Staged / memoized pipelines:** Split expensive calculations into cached stages keyed *only* by the inputs each stage depends on (e.g., cache unit-balance, zero-inflation simulated results so balance/inflation sliders only scale/deflate in `O(1)`).
-  - **Simpler/exact math first:** Prefer closed-form analytical equations or exact scaling identities when valid (e.g., lognormal wealth for `parameterized` sweeps with no cashflows) instead of re-running Monte Carlo loops.
-  - **No envelope overhead in hot loops:** For grids/sweeps, call core engine functions directly with unused heavy flags disabled (e.g., `computeSwrTargets: false`) instead of wrapping every cell in `ToolIoEnvelope` hashing and small LRU caches.
-  - **Auto-tested registration:** Register every new studio in `buildStudioTools()` (`navigation/studio_registry.dart`) so `test/studio_menu_and_export_smoke_test.dart` automatically checks its 5-slot menu, JSON I/O token round-trip, and `ExportPayload`.
-  - **Simulated UI & adapter test coverage:** Whenever adding a new engine adapter, add a compact-token replay parity test in `test/envelope_adapter_roundtrip_test.dart`. Whenever adding a new complex studio or shared widget, add headless edge-case checks (1.35× text scale, empty/unresolved state, partial/malformed inputs, unmount safety) in `test/studio_edge_cases_stress_test.dart`.
-  - **Debug & perf instrumentation:** Wrap heavy engine/grid/data calls in `PerfTimer.measure(...)` / `PerfTimer.measureAsync(...)` (no-ops in release) and log notable events or errors via `DiagnosticsLog.instance.log(source, message, tag: ..., isError: ...)` so they surface in `DevInspectorScreen` (enabled in debug builds or `--dart-define=DEV_TOOLS=true`). Do not duplicate the tag name in `source`.
-  - **Diagnose jank/stutter with Dev Inspector before guessing:** After one speculative fix fails to resolve lag, stutter, or snap-back, add low-noise tracing gated on `kDebugMode || bool.fromEnvironment('DEV_TOOLS', defaultValue: false)` to `DiagnosticsLog` (gesture burst starts/first few events, inter-event gaps, camera/state sync & echo transitions, slow `paint()`/`build()` timings, and `SchedulerBinding.instance.addTimingsCallback` `build`/`raster`/`total` spikes) and have the user copy lines from **Dev Inspector → Live Stream → Copy**. Keep `mirrorToConsole = false`, and keep high-frequency gestures out of parent `setState()` (use `ChangeNotifier` + `CustomPainter(repaint:)` and `ValueNotifier`s).
+- **Studio controls toggle:** `StudioScaffold` (`widgets/studio_templates.dart`) owns the hover-reveal `_EdgeCollapseHandle` (`<` on the panel's right edge; `>` flush to the left rail when collapsed).
+- **Studio 3-dot menu (`⋮`) & chrome:** `StudioScaffold` enforces 5 fixed slots: (1) Hide/Show Controls, (2) `jsonIoButton`, (3) `exportButton`, (4) `marketDbButton` (defaults to `TickerImportButton`), (5) `portfoliosButton` (defaults to `PortfolioPickerButton`). Always call `StudioScaffold.clearActiveChrome()` on navigation switches so cached `IndexedStack` studios never leave stale `⋮`/`?` chrome behind on non-`StudioScaffold` views. Put studio tab `SegmentedButton`s in `sections`, not `headerActions`.
+- **Ticker picker:** `TickerUniverseBar` opens the dual-panel `TickerPickerDialog` (`widgets/ticker_picker_dialog.dart`): Market DB (`listMarketDbTickers()`) + loaded/imported/indexed search on the left and `PortfolioStore` saved portfolios on the right.
+- **Market DB & return integrity:**
+  - `MarketDb.configurePragmas` sets `PRAGMA busy_timeout = 5000` and `PRAGMA journal_mode = WAL` (writable DBs) via `rawQuery`, and caches `_hasAdjFallbackCol` per connection (left `null` if `daily_prices` does not exist yet). Call `invalidateMarketDbCache()` after DB creation, sync, or universe changes.
+  - Both UI (`market_db_loader_io.dart`) and CLI/MCP (`cli/tool_runner.dart`) share pure-Dart `aggregateDailyToMonthlyReturns` (`engine/monthly_return_aggregator.dart`) to guard incomplete trailing months identically and preserve raw `YYYY-MM-DD` `asOfDate` cutoffs.
+  - `SyncService` (`features/investment_db/data/sync_service.dart`) stays 100% pure Dart (use callbacks like `onAutoBackfill`), retries transient `429`/`5xx`/network errors with `Retry-After`, and triggers atomic `DELETE` + `range=max` replacement on split/dividend `adj_close` restatements (`> 1e-4`).
+- **JSON I/O, adapters & watchdogs:**
+  - Envelope: `models/tool_io_envelope.dart` (`ToolIoEnvelope`, `ToolWarning`, `ToolWarningCodes`, `computeRunId`, `canonicalJsonEncode`, optional `seed`/`dataSnapshotId`/`asOfDate`/`provenance`).
+  - Validation & limits: `models/tool_validation.dart`, `models/engine_execution_limits.dart`, `models/market_data_snapshot.dart` (`snap_<hex>`).
+  - Run journal & diffing: `models/run_diff.dart` + `services/run_journal_service.dart` (`v2` storage: lossless `z1:` on IO, plain JSON on Web, `v1->v2` migration, fault-isolated decode, 4 MB soft-quota meter, explicit error surfacing).
+  - Engine adapters (`engine/adapters/`): `monte_carlo`, `dca`, `portfolio_backtest`, `black_litterman`, `portfolio_optimizer`, `capm`, `factor_regression` — **every adapter must call `NumericWatchdog.scanOutputs(...)`** (enforced by `test/numeric_watchdog_adapters_test.dart`).
+  - Shared UI: `ToolJsonIoButton` / `showToolJsonIoDialog` (`widgets/tool_json_io_dialog.dart`).
+- **Performance & testing standards:**
+  - Split expensive calculations into memoized stages keyed only by dependent inputs; prefer closed-form math when valid; avoid envelope overhead inside hot loops.
+  - Register every new studio in `buildStudioTools()` (`navigation/studio_registry.dart`) so `test/studio_menu_and_export_smoke_test.dart` auto-checks its 5-slot menu, JSON I/O round-trip, and `ExportPayload`.
+  - Add compact-token replay parity tests in `test/envelope_adapter_roundtrip_test.dart` for new engine adapters, and headless edge-case checks in `test/studio_edge_cases_stress_test.dart` for new complex studios/widgets.
+- **Diagnostics & jank tracing:**
+  - Wrap heavy calls in `PerfTimer.measure(...)` / `PerfTimer.measureAsync(...)` (no-ops in release).
+  - Route notable events and recoverable storage/decode failures through `DiagnosticsLog.instance.log(...)` / `DiagnosticsLog.reportRecoverable(...)` (do not duplicate tag name in `source`; keep pure-Dart modules decoupled from Flutter).
+  - After one speculative lag/stutter fix fails, add debug-gated traces (`kDebugMode || bool.fromEnvironment('DEV_TOOLS', defaultValue: false)`) with `mirrorToConsole = false` and collect lines from **Dev Inspector → Live Stream → Copy**. Keep high-frequency gestures out of parent `setState()`.
 
 ---
 
 ## Command & Git Workflow
-- **Chain gated commands with `&&`** so any validation failure stops the chain before committing, pushing, or merging:
+- **Chain gated commands with `&&`** so validation failures stop commits/pushes:
   ```bash
-  npm test && git add <files> && git commit -m "..."
+  flutter analyze && flutter test && git add <files> && git commit -m "..."
   ```
-- **Standard delivery flow (solo dev):** Commit and push directly to `main` (no feature branches or PRs needed). Leave unrelated pre-existing working tree changes unstaged.
-- Never leave uncommitted work across turns.
+- **Standard delivery flow (solo dev):** Commit and push directly to `main`. Leave unrelated pre-existing working tree changes unstaged. Never leave uncommitted work across turns.
 - **Commit messages:** Explain **why** and what broke or changed, not just a list of files.
 
 ---

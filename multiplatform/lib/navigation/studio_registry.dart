@@ -128,17 +128,18 @@ const studioDomains = [
 
 List<StudioTool> buildStudioTools() => [
   // Home / Dev
-  StudioTool(
-    id: 'template-gallery',
-    title: 'Template Gallery',
-    shortTitle: 'Templates',
-    description:
-        'Interactive preview of the 4 reusable M3 studio page templates.',
-    domain: StudioDomain.home,
-    milestone: 'M1',
-    isReady: true,
-    builder: (_) => const TemplateGalleryScreen(),
-  ),
+  if (kShowDevInspector)
+    StudioTool(
+      id: 'template-gallery',
+      title: 'Template Gallery',
+      shortTitle: 'Templates',
+      description:
+          'Interactive preview of the 4 reusable M3 studio page templates.',
+      domain: StudioDomain.home,
+      milestone: 'M1',
+      isReady: true,
+      builder: (_) => const TemplateGalleryScreen(),
+    ),
 
   // Factors & Regression (M2)
   StudioTool(

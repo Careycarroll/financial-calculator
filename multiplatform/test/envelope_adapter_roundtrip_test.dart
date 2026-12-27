@@ -13,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Phase 2 round-trip parity tests: every deterministic engine adapter must
 /// produce identical outputs before and after compact-token serialization.
 void main() {
-  List<String> _months(int count) {
+  List<String> buildMonths(int count) {
     final out = <String>[];
     var y = 2018;
     var m = 1;
@@ -28,9 +28,9 @@ void main() {
     return out;
   }
 
-  final dates = _months(36);
+  final dates = buildMonths(36);
 
-  FactorFund _makeFund(String ticker, List<double> pattern) {
+  FactorFund makeFund(String ticker, List<double> pattern) {
     final returns = <MonthlyReturnPoint>[
       for (var i = 0; i < dates.length; i++)
         MonthlyReturnPoint(date: dates[i], ret: pattern[i % pattern.length]),
@@ -42,11 +42,11 @@ void main() {
     );
   }
 
-  final eqA = _makeFund('VTI', const [0.02, -0.015, 0.03, 0.01, -0.005, 0.025]);
-  final eqB = _makeFund('VXUS', const [0.012, -0.02, 0.022, 0.008, -0.01, 0.018]);
-  final bond = _makeFund('BND', const [0.003, 0.005, -0.002, 0.004, 0.006, -0.001]);
+  final eqA = makeFund('VTI', const [0.02, -0.015, 0.03, 0.01, -0.005, 0.025]);
+  final eqB = makeFund('VXUS', const [0.012, -0.02, 0.022, 0.008, -0.01, 0.018]);
+  final bond = makeFund('BND', const [0.003, 0.005, -0.002, 0.004, 0.006, -0.001]);
 
-  ToolIoEnvelope _roundTrip(ToolIoEnvelope env) =>
+  ToolIoEnvelope roundTrip(ToolIoEnvelope env) =>
       ToolIoEnvelope.decodeCompactToken(env.encodeCompactToken());
 
   test('monte_carlo parameterized round-trip preserves outputs & runId', () {
@@ -67,7 +67,7 @@ void main() {
     );
 
     final direct = runMonteCarloFromEnvelope(input);
-    final replayed = runMonteCarloFromEnvelope(_roundTrip(input));
+    final replayed = runMonteCarloFromEnvelope(roundTrip(input));
 
     expect(replayed.runId, direct.runId);
     expect(replayed.outputs, direct.outputs);
@@ -88,7 +88,7 @@ void main() {
       },
     );
 
-    final decoded = _roundTrip(input);
+    final decoded = roundTrip(input);
     expect(decoded.inputs['historicalAnnualReturns'], hist);
 
     final direct = runMonteCarloFromEnvelope(input);
@@ -112,7 +112,7 @@ void main() {
     );
 
     final direct = runDcaFromEnvelope(input, funds: [eqA, bond]);
-    final replayed = runDcaFromEnvelope(_roundTrip(input), funds: [eqA, bond]);
+    final replayed = runDcaFromEnvelope(roundTrip(input), funds: [eqA, bond]);
 
     expect(replayed.runId, direct.runId);
     expect(replayed.outputs, direct.outputs);
@@ -137,7 +137,7 @@ void main() {
       benchmark: eqB,
     );
     final replayed = runPortfolioBacktestFromEnvelope(
-      _roundTrip(input),
+      roundTrip(input),
       holdings: [eqA, bond],
       benchmark: eqB,
     );
@@ -174,7 +174,7 @@ void main() {
       benchmark: eqB,
     );
     final replayed = runPortfolioBacktestFromEnvelope(
-      _roundTrip(withSpreadsInput),
+      roundTrip(withSpreadsInput),
       holdings: [eqA, bond],
       benchmark: eqB,
     );
@@ -203,7 +203,7 @@ void main() {
       funds: [eqA, eqB, bond],
     );
     final replayed = runBlackLittermanFromEnvelope(
-      _roundTrip(input),
+      roundTrip(input),
       funds: [eqA, eqB, bond],
     );
 
@@ -228,7 +228,7 @@ void main() {
       benchmark: eqA,
     );
     final replayed = runPortfolioOptimizerFromEnvelope(
-      _roundTrip(input),
+      roundTrip(input),
       funds: [eqA, eqB, bond],
       benchmark: eqA,
     );
@@ -252,7 +252,7 @@ void main() {
     );
 
     final direct = runCapmFromEnvelope(input, pairs: pairs);
-    final replayed = runCapmFromEnvelope(_roundTrip(input), pairs: pairs);
+    final replayed = runCapmFromEnvelope(roundTrip(input), pairs: pairs);
 
     expect(replayed.runId, direct.runId);
     expect(replayed.outputs, direct.outputs);
@@ -288,7 +288,7 @@ void main() {
 
     final direct = runFactorRegressionFromEnvelope(input, alignedData: aligned);
     final replayed = runFactorRegressionFromEnvelope(
-      _roundTrip(input),
+      roundTrip(input),
       alignedData: aligned,
     );
 
@@ -306,7 +306,7 @@ void main() {
       },
     );
 
-    final decoded = _roundTrip(input);
+    final decoded = roundTrip(input);
     expect(decoded.asOfDate, '2019-12');
     final direct = runPortfolioBacktestFromEnvelope(
       input,

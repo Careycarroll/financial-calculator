@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/backtest_engine.dart';
 import '../../data/market_db.dart';
-import '../widgets/concept_help_button.dart';
 
 class StressLabScreen extends StatefulWidget {
   final MarketDb db;

@@ -2,6 +2,11 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'multiplatform/**'
+      - '.github/workflows/build-android.yml'
   push:
     branches: [main, feat/android-build]
     paths:
@@ -33,6 +38,12 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Analyze Flutter app
+        run: flutter analyze
+
+      - name: Test Flutter app
+        run: flutter test
 
       - name: Build release APK
         run: flutter build apk --release
