@@ -150,28 +150,6 @@ class MarketDb {
     }
   }
 
-  Future<String> loadFredKey() async {
-    if (dbPath == null) return '';
-    try {
-      final envFile = File(p.join(p.dirname(dbPath!), '.env'));
-      if (!envFile.existsSync()) return '';
-      for (final raw in await envFile.readAsLines()) {
-        final line = raw.trim();
-        if (line.startsWith('FRED_API_KEY=')) {
-          return line.substring('FRED_API_KEY='.length).trim();
-        }
-      }
-    } catch (e) {
-      DiagnosticsLog.reportRecoverable(
-        'MarketDb',
-        'Failed to read FRED_API_KEY from .env',
-        e,
-        isError: false,
-      );
-    }
-    return '';
-  }
-
   static Future<String?> findDatabasePath() async {
     final candidates = <String>[];
     try {

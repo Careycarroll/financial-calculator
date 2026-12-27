@@ -38,10 +38,7 @@ class _FredCalendarViewState extends State<FredCalendarView> {
       _error = null;
     });
     try {
-      var key = await ApiKeys.getFredKey();
-      if (key.isEmpty) {
-        key = await widget.db.loadFredKey();
-      }
+      final key = await ApiKeys.getFredKey();
       final events = await FredCalendarService.fetchUpcoming(apiKey: key, daysAhead: 180);
       if (!mounted) return;
       setState(() {

@@ -5,6 +5,7 @@ import '../../data/api_keys.dart';
 import '../../data/market_db.dart';
 import '../../data/repositories/ticker_repository_impl.dart';
 import '../../data/sync_service.dart';
+import '../../../../services/secure_key_store.dart';
 import '../../../../theme/app_theme.dart';
 
 class SetupScreen extends StatefulWidget {
@@ -48,6 +49,10 @@ class _SetupScreenState extends State<SetupScreen> {
   bool _thresholdBusy = false;
   String _thresholdStatus = '';
   String _saveStatus = '';
+  SecretStatus _fredStatus = const SecretStatus(
+    source: SecretSource.none,
+    hasValue: false,
+  );
 
   @override
   void initState() {
@@ -56,13 +61,17 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 
   Future<void> _loadPrefs() async {
-    final fred = await ApiKeys.getFredKey();
+    final fredResult = await SecureKeyStore.instance.readWithStatus(
+      SecureKeyStore.fredApiKey,
+      legacyPrefsKey: SecureKeyStore.fredApiKey,
+    );
     final conc = await ApiKeys.getSyncConcurrency();
     final eq = await ApiKeys.getMinEquityDollarVolM();
     final etf = await ApiKeys.getMinEtfDollarVolM();
     if (!mounted) return;
-    _fredController.text = fred;
+    _fredController.text = fredResult.value;
     setState(() {
+      _fredStatus = fredResult.status;
       _concurrency = conc;
       _minEquityVolM = eq;
       _minEtfVolM = etf;
@@ -328,23 +337,52 @@ class _SetupScreenState extends State<SetupScreen> {
                     _stepCard(
                       step: 3,
                       title: 'API Keys & Concurrency',
-                      subtitle: 'Stored locally on this device. Leave FRED blank to fall back to .env.',
+                      subtitle: kIsWeb
+                          ? 'API keys are disabled on Web for security. Use desktop/mobile builds.'
+                          : 'Stored strictly in OS Keychain / Keystore (no .env or plaintext fallback).',
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           TextField(
                             controller: _fredController,
+                            enabled: !kIsWeb,
                             obscureText: _obscureFred,
                             decoration: InputDecoration(
                               labelText: 'FRED API Key',
-                              hintText: 'api.stlouisfed.org key',
+                              hintText: kIsWeb
+                                  ? 'Disabled on Web builds'
+                                  : 'api.stlouisfed.org key',
                               border: const OutlineInputBorder(),
                               suffixIcon: IconButton(
                                 icon: Icon(
                                   _obscureFred ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                                 ),
-                                onPressed: () => setState(() => _obscureFred = !_obscureFred),
+                                onPressed: kIsWeb
+                                    ? null
+                                    : () => setState(() => _obscureFred = !_obscureFred),
                               ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _fredStatus.warning ??
+                                switch (_fredStatus.source) {
+                                  SecretSource.keychain =>
+                                    'Secured in OS Keychain / Keystore.',
+                                  SecretSource.legacyPrefsFallback =>
+                                    'Temporarily reading legacy preference (keychain unavailable).',
+                                  SecretSource.webDisabled =>
+                                    'API keys are disabled on Web builds for security.',
+                                  SecretSource.none =>
+                                    'No FRED key stored yet.',
+                                },
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: _fredStatus.warning != null ||
+                                      _fredStatus.source ==
+                                          SecretSource.legacyPrefsFallback
+                                  ? AppColors.warning
+                                  : AppColors.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 14),
@@ -365,23 +403,43 @@ class _SetupScreenState extends State<SetupScreen> {
                             children: [
                               FilledButton(
                                 onPressed: () async {
-                                  await ApiKeys.setFredKey(_fredController.text);
+                                  String statusMsg = 'Saved locally';
+                                  if (!kIsWeb) {
+                                    try {
+                                      await ApiKeys.setFredKey(_fredController.text);
+                                      statusMsg = 'Saved to OS Keychain / Keystore';
+                                    } catch (e) {
+                                      statusMsg = 'Settings saved; keychain write failed: $e';
+                                    }
+                                  }
                                   await ApiKeys.setSyncConcurrency(_concurrency);
                                   await ApiKeys.setMinEquityDollarVolM(_minEquityVolM);
                                   await ApiKeys.setMinEtfDollarVolM(_minEtfVolM);
+                                  final nextStatus = await ApiKeys.getFredKeyStatus();
                                   if (!mounted) return;
-                                  setState(() => _saveStatus = 'Saved locally');
+                                  setState(() {
+                                    _fredStatus = nextStatus;
+                                    _saveStatus = statusMsg;
+                                  });
                                 },
                                 child: const Text('Save Settings'),
                               ),
                               const SizedBox(width: 12),
                               TextButton(
-                                onPressed: () async {
-                                  _fredController.clear();
-                                  await ApiKeys.setFredKey('');
-                                  if (!mounted) return;
-                                  setState(() => _saveStatus = 'FRED key cleared');
-                                },
+                                onPressed: kIsWeb
+                                    ? null
+                                    : () async {
+                                        _fredController.clear();
+                                        await ApiKeys.setFredKey('');
+                                        final nextStatus =
+                                            await ApiKeys.getFredKeyStatus();
+                                        if (!mounted) return;
+                                        setState(() {
+                                          _fredStatus = nextStatus;
+                                          _saveStatus =
+                                              'FRED key cleared from OS Keychain';
+                                        });
+                                      },
                                 child: const Text('Clear FRED Key'),
                               ),
                             ],

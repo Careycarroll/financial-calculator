@@ -1,4 +1,5 @@
 import '../core/http/app_http_client.dart';
+import 'api_keys.dart';
 import 'event_attribution_service.dart';
 import 'fred_calendar_service.dart';
 import 'market_db.dart';
@@ -111,7 +112,7 @@ class EventSyncService {
     // 2) Optional FRED macro calendar releases (only when API key exists).
     final lastMacro =
         await db.lastEventSyncAt(EventAttributionService.macroSymbol);
-    final fredKey = await db.loadFredKey();
+    final fredKey = await ApiKeys.getFredKey();
     if (fredKey.trim().isNotEmpty &&
         (force ||
             lastMacro == null ||

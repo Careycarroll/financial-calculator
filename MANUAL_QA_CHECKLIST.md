@@ -543,9 +543,12 @@ Ready to commit & QA:
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, P2 Waves 1–4 `#277`–`#285`/`#309`/`#314`–`#316`, all 10 P3 issues `#317`, `#318`, `#301`, `#287`, `#302`, `#291`–`#294`, `#310`, and all 8 P4 issues `#300`, `#239`, `#299`, `#298`, `#244`, `#290`, `#240`, `#230` are implemented and ready to close after QA; only deferred `#288` remains):
+All P1, P2, P3, and P4 issues (including **`#288`** OS keychain migration!) are now implemented locally; only **`#319`** (multi-provider BYOK AI assistant — desktop/mobile only, reusing `#288` `SecureKeyStore`) remains open.
 
-- `#288` — FRED API key OS keychain migration *(deferred)*
+### Keychain Verification (`#288`)
+- [ ] **macOS/Android:** Save a FRED key in **Markets → DB Setup → Step 3**, restart app, confirm key persists, status says *"Secured in OS Keychain / Keystore"*, and `api_key_fred` is absent from `~/Library/Preferences/...plist`. Confirm **no `.env` fallback** is used by `Macro Calendar` or `EventSyncService`.
+- [ ] **Clear Key:** Click **Clear FRED Key**, restart app, confirm field stays empty.
+- [ ] **Web:** Open **DB Setup** (or future `#319` AI Settings) on Web and confirm API key entry is disabled with the security notice.
 
 ---
 

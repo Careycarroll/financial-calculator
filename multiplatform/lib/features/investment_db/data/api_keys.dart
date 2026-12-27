@@ -1,7 +1,9 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../services/secure_key_store.dart';
+
 class ApiKeys {
-  static const _fredKeyPref = 'api_key_fred';
+  static const _fredKeyPref = SecureKeyStore.fredApiKey;
   static const _syncConcurrencyPref = 'sync_concurrency';
   static const _minEquityDollarVolMPref = 'min_equity_dollar_vol_m';
   static const _minEtfDollarVolMPref = 'min_etf_dollar_vol_m';
@@ -47,20 +49,23 @@ class ApiKeys {
     }
   }
 
-  static Future<String> getFredKey() async {
-    final prefs = await SharedPreferences.getInstance();
-    return (prefs.getString(_fredKeyPref) ?? '').trim();
-  }
+  static Future<String> getFredKey() => SecureKeyStore.instance.read(
+        SecureKeyStore.fredApiKey,
+        legacyPrefsKey: _fredKeyPref,
+      );
 
-  static Future<void> setFredKey(String value) async {
-    final prefs = await SharedPreferences.getInstance();
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      await prefs.remove(_fredKeyPref);
-    } else {
-      await prefs.setString(_fredKeyPref, trimmed);
-    }
-  }
+  static Future<SecretStatus> getFredKeyStatus() async =>
+      (await SecureKeyStore.instance.readWithStatus(
+        SecureKeyStore.fredApiKey,
+        legacyPrefsKey: _fredKeyPref,
+      ))
+          .status;
+
+  static Future<void> setFredKey(String value) => SecureKeyStore.instance.write(
+        SecureKeyStore.fredApiKey,
+        value,
+        legacyPrefsKey: _fredKeyPref,
+      );
 
   static Future<int> getSyncConcurrency() async {
     final prefs = await SharedPreferences.getInstance();
