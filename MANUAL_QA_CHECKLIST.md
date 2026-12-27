@@ -1,6 +1,6 @@
 # Master Manual QA Checklist
 
-All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, and `#241`).
+All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, and Wave 1 `#289`, `#303`, `#305`, `#307`, `#311`).
 Check off items as you go. Every Flutter studio in `multiplatform/` is grouped by its left-rail domain so you can test top-to-bottom in one pass or pick a domain per session.
 
 > **Legend**
@@ -49,6 +49,7 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
   - [ ] Click **`PIT: 2022-12` → Reset to Live** and confirm full history restores.
   - [ ] In **`⋮ → Market DB`** (CSV Mapper), verify the new **Adjustment** dropdown defaults to `Unknown`, allows selecting `Total Return (Div + Split)` / `Split-Adjusted Only` / `Price Only (Unadjusted)`, and resets back to `Unknown` after importing.
   - [ ] Confirm **Data & Auto-Import** / DB sync tags newly synced Yahoo bars as `source = 'yahoo_chart_v8'` with exact per-row `adj_fallback` (`0`/`1`), while legacy `'yfinance'` rows remain honestly flagged until re-synced.
+  - [ ] **Partial-month return guard (`#305`, `86519b4`):** Set `As-Of` to a mid-month date (e.g., `2025-05-15` or today mid-month), run **Backtest** / **Factor Lab** via headless CLI (`dart run bin/financial_calc_cli.dart run factor_regression --db <path> --as-of 2025-05-15`), and confirm incomplete trailing months are dropped by default with `partial_month_dropped` warning & provenance note (and match UI loader `loadMarketDbTickerFromDb` identically).
 - [ ] **Educational Studio Guides & hover explainers (`#223`):**
   - [ ] Open 3–4 studios across domains (e.g., **Optimizer**, **Backtest**, **Options & Stress Lab**, **Valuation**, **What-If Sandbox**, **Journal**) and click the compact **`?`** icon left of `⋮` in the top toolstrip.
   - [ ] Confirm the guide dialog opens cleanly (including at `1.35×` text scale) with **How to Read It**, **Key Metrics & Terms** (with formulas), **Common Pitfalls**, and **Copy Markdown**, while the 5-slot `⋮` menu stays unchanged.
@@ -88,7 +89,11 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
 
 ### 2. Markets (`#215`, `#226`, `#252`)
 
-- [ ] **Markets → DB Setup (`#215`):** Verify the current market data source (post-Stooq replacement), DB path, and sync status. Trigger a small sync (or confirm recent-skip count) and verify no crashes.
+- [ ] **Markets → DB Setup (`#215`, `#289`, `#303`, `#311`, `86519b4`):**
+  - [ ] Verify the current market data source (post-Stooq replacement), DB path, and sync status. Trigger a small sync (or confirm recent-skip count) and verify no crashes.
+  - [ ] **WAL & live cache refresh (`#311`):** On a fresh DB (or after importing Nasdaq symbols / finishing a sync), open `manage_search` in any ticker studio without restarting the app and confirm newly created DBs / synced symbols appear immediately. Confirm no `database is locked` errors occur when opening Markets/Charts while a sync is running.
+  - [ ] **Retry Failed & rate-limit resilience (`#289`):** Confirm transient `429`/`5xx`/network errors retry with backoff + `Retry-After` rather than failing immediately. If any symbols fail (e.g., offline or invalid ticker), confirm the compact failure summary list appears with per-symbol reasons and **Retry Failed** re-runs only failed Yahoo/FRED items.
+  - [ ] **Split/dividend restatement detection (`#303`):** When a ticker splits or pays a dividend causing historical `adj_close` to shift (`> 1e-4`), confirm Step 4 displays `"N restated"`, `fetch_log.notes` records `restated_backfills=...`, and **Dev Inspector** logs a `WARN` entry from `SyncService` after the atomic `range=max` replacement completes.
 - [ ] **Markets → Markets:** Confirm sortable ticker table loads with daily close, `% gain`, 52W range, matrix/P/E stats, and RSI. Sort by multiple columns and search/filter a ticker.
 - [ ] **Markets → Expanded Institutional Chart (`#226`, `3a49ba7`–`a9aa9c1`):** Select a ticker and click **Expand** (`open_in_full`); confirm split-pane stays clean when collapsed and the expanded view unlocks:
   - [ ] **Price modes & scale:** Switch `Line` / `Candles` / `OHLC`, toggle `Log` scale and bottom up/down `Vol` histogram; hover to verify OHLCV + range % tooltip.
@@ -381,13 +386,16 @@ cd multiplatform && flutter test \
   test/headless_tool_runner_test.dart \
   test/institutional_chart_math_test.dart \
   test/institutional_market_chart_test.dart \
+  test/market_db_pipeline_e2e_test.dart \
   test/market_snapshot_service_test.dart \
   test/mcp_server_test.dart \
+  test/monthly_return_aggregator_test.dart \
   test/run_diff_test.dart \
   test/series_provenance_test.dart \
   test/studio_edge_cases_stress_test.dart \
   test/studio_guide_coverage_test.dart \
   test/studio_menu_and_export_smoke_test.dart \
+  test/sync_service_test.dart \
   test/tool_io_envelope_test.dart \
   test/tool_io_golden_test.dart \
   -r compact
@@ -397,6 +405,9 @@ cd multiplatform && flutter test \
 - [ ] **`#243`** Data provenance, CSV fallback detection, `trimFactorFundsAsOf`, `asOfDate` token/adapter parity, `AssumptionAuditor` provenance flags, and `RunMemoExporter` provenance table (`series_provenance_test.dart`, `assumption_auditor_test.dart`, `envelope_adapter_roundtrip_test.dart`, `studio_edge_cases_stress_test.dart`).
 - [ ] **`#231`** Pure-Dart `HeadlessToolRunner` (all 7 adapters + `inlineSeries` + `asOfDate` + missing-DB fallback) and zero-dependency JSON-RPC 2.0 `McpStdioServer` (`headless_tool_runner_test.dart`, `mcp_server_test.dart`).
 - [ ] **`#241`** SEC `8-K` Item `2.02` classification, spike detection + `±2` trading-day catalyst matching, P75 hysteresis vol-burst coalescing, drawdown troughs, and `InstitutionalChartPrefs` event toggle defaults/round-trip (`event_attribution_service_test.dart`).
+- [ ] **`#305`** Pure-Dart `aggregateDailyToMonthlyReturns` partial trailing-month guard across explicit mid-month `YYYY-MM-DD` cutoffs, month-end weekends, Good Friday 3-day gap, live/stale trailing months, and opt-in retention (`monthly_return_aggregator_test.dart`).
+- [ ] **`#289` & `#303`** `SyncService` `Retry-After` parsing, bounded retries (`429`/`5xx`/`SocketException`), no-retry `404`, `isCancelled` stop, `onlySymbols` targeted retry, 2-for-1 split & ex-dividend `range=max` auto-backfill, and unchanged-overlap fast path (`sync_service_test.dart`).
+- [ ] **`#311` & `#307`** SQLite `WAL` + `busy_timeout=5000` concurrent read/write safety, `invalidateMarketDbCache()`, synthetic restatement sync -> identical UI/CLI loaders -> ground-truth `portfolio_backtest` & OLS `factor_regression` outputs (`market_db_pipeline_e2e_test.dart`).
 
 ### Headless CLI & MCP Smoke Check (`#231`, `21de6a9` / `9953072`)
 
@@ -450,7 +461,7 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, and `#223` are shipped on `main` and ready to close after QA):
+Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, and Wave 1 `#289`, `#303`, `#305`, `#307`, `#311` are shipped on `main` and ready to close after QA):
 
 - `#230` — Natural-language scenario compiler for tool inputs
 - `#239` — Personal balance sheet integration
