@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../engine/adapters/balance_sheet_json_adapter.dart';
 import '../engine/adapters/black_litterman_json_adapter.dart';
 import '../engine/adapters/capm_json_adapter.dart';
 import '../engine/adapters/dca_json_adapter.dart';
@@ -527,6 +528,7 @@ class HeadlessToolRunner {
         outputEnv = runMonteCarloFromEnvelope(env);
         break;
 
+      case 'balance_sheet':
       case 'dynamic_withdrawal':
       case 'fixed_income':
       case 'options_stress':
@@ -893,6 +895,7 @@ class HeadlessToolRunner {
 
   ToolIoEnvelope _runScalarAdapter(String toolId, ToolIoEnvelope env) =>
       switch (toolId) {
+        'balance_sheet' => runBalanceSheetFromEnvelope(env),
         'dynamic_withdrawal' => runDynamicWithdrawalFromEnvelope(env),
         'fixed_income' => runFixedIncomeFromEnvelope(env),
         'options_stress' => runOptionsStressFromEnvelope(env),

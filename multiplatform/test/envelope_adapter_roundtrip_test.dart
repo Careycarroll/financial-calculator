@@ -1,3 +1,4 @@
+import 'package:financial_calculator/engine/adapters/balance_sheet_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/black_litterman_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/capm_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/dca_json_adapter.dart';
@@ -354,6 +355,7 @@ void main() {
       ('tax_phase2', {'mode': 'both', 'startingTraditional': 500000.0, 'gapYears': 5, 'horizonYears': 10}, runTaxPhase2FromEnvelope),
       ('social_security', {'mode': 'married', 'primaryCurrentAge': 60, 'primaryMonthlyPia': 3200.0, 'spouseCurrentAge': 58, 'spouseMonthlyPia': 1800.0}, runSocialSecurityFromEnvelope),
       ('tips_ladder', {'targetAnnualRealSpend': 60000.0, 'ladderYears': 12, 'flatRealYieldPct': 2.0, 'couponRatePct': 1.25}, runTipsLadderFromEnvelope),
+      ('balance_sheet', {'liquidAccounts': [{'name': 'Cash', 'balance': 50000.0}]}, runBalanceSheetFromEnvelope),
       ('tvm_loan', {'mode': 'all', 'cashFlows': [-100000.0, 30000.0, 40000.0, 50000.0], 'principal': 350000.0}, runTvmLoanFromEnvelope),
       ('valuation', {'mode': 'both', 'sharePrice': 150.0, 'fcfPerShare': 7.5, 'revenue': 1000.0}, runValuationFromEnvelope),
     ];

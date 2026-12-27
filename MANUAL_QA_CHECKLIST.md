@@ -496,7 +496,7 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 ---
 
-## Part E2 — P3 Shipped Features (`#317`, `#318`, `#301`, `#287`, `#302`, `#291`, `#292`, `#293`, `#294`)
+## Part E2 — P3 Shipped Features (`#317`, `#318`, `#301`, `#287`, `#302`, `#291`, `#292`, `#293`, `#294`, `#310`)
 
 Shipped on `main` and ready to close after manual QA:
 
@@ -509,19 +509,35 @@ Shipped on `main` and ready to close after manual QA:
 - [ ] **URL routing & `fincalc://` deep links (`#292`):** On Web, verify switching studios syncs `#/<studio-id>` and reloading opens that studio; run `dart run bin/financial_calc_cli.dart run tvm_loan` and verify `openUrl` starts with `fincalc://open?tool=tvm-loans&run=`; on macOS (after rebuilding the app bundle), verify opening the `fincalc://` link opens the target studio and shows the **Apply to Studio / Copy JSON / Pin Run** banner.
 - [ ] **Chart & Control Semantics (`#293`):** Enable VoiceOver/TalkBack and spot-check `InstitutionalMarketChart`, `SensitivityHeatmapCard`, `AllocationDonutChart`, `ScreePlotChart`, `PercentileFanChart`, and studio `_EdgeCollapseHandle` announce concise metric/range/action summaries.
 - [ ] **Light Theme & `ThemeMode` (`#294`):** Open **Settings → Appearance Mode**, toggle **System / Dark / Light** and select **Crisp Daylight**, then spot-check core studios, `Investment DB` screens (`Markets`, `Spike Attribution`, `Setup`, `10-K Analyzer`, `Stress Lab`, `Econ Reports`, `FRED Calendar`), and charts for legible ink, borders, and gridlines. Confirm dark-mode presets remain crisp and `ThemeMode` persists across reloads and backups.
+- [ ] **Monolith Decomposition (`#310`):** Spot-check the 8 decomposed modules behave identically (`Factor X-Ray`, `Factor Regression`/overlay/radar charts, `Monte Carlo`, `Black-Litterman`, `Portfolio Optimizer`, `Portfolio Backtest`, `Institutional Market Chart` pan/zoom/ruler/overlays, and `Hypothesis Journal` across all 5 tabs and post-mortem review dialog).
+
+---
+
+## Part E3 — P4 Shipped Features (`#300`, `#239`)
+
+Ready to commit & QA:
+
+- [ ] **Social Security & TIPS Ladder (`#300`):** Open **Simulation → SS & TIPS** (`retirement-income`).
+  - Toggle **Single** (9 claiming ages 62–70) vs **Married** (81 pairs, top 12 shown ranked by mortality-weighted PV); verify spousal top-up, survivor step-up, break-even vs 62, cumulative chart, and JSON I/O / CSV export.
+  - Switch to **TIPS Ladder**, toggle **Offset floor with selected SS**, adjust flat real yield / coupon / fee / portfolio balance, and verify backward-induction coupons lower earlier-rung par, funding ratio updates, and remaining portfolio balances accurately.
+  - Click **Apply to Retirement Plan**, then open **Retirement Guided Flow → Step 3** to confirm the TIPS floor subtitle appears and **Monte Carlo → Goals & ALM → Import SS & TIPS Floor** imports both goals cleanly.
+  - CLI check: `cd multiplatform && dart run bin/financial_calc_cli.dart run social_security` and `dart run bin/financial_calc_cli.dart run tips_ladder`.
+- [ ] **Personal Balance Sheet (`#239`):** Open **Portfolios → Balance Sheet** (`personal-balance-sheet`).
+  - Verify Comprehensive vs Tangible vs Liquid Net Worth scorecards, composition chart, and warning flags (LTV > 80%, ISO AMT exposure, SS claiming upside).
+  - Add/delete a liquid account, ISO grant, and other debt; reload to confirm `fc_balance_sheet_v1` persistence and confirm it exports/restores via **Settings → Export / Restore Backup** (`#287`) while preserving `api_key_fred`.
+  - Toggle **Single** / **Married** Social Security mode and confirm PV matches the shared `social_security_engine.dart` output.
+  - CLI check: `cd multiplatform && dart run bin/financial_calc_cli.dart run balance_sheet`.
 
 ---
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, P2 Waves 1–4 `#277`–`#285`/`#309`/`#314`–`#316`, and P3 Waves 1–4 `#317`, `#318`, `#301`, `#287`, `#302`, `#291`–`#294` are shipped on `main` and ready to close after QA; `#288` FRED keychain migration remains deferred):
+Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, P2 Waves 1–4 `#277`–`#285`/`#309`/`#314`–`#316`, all 10 P3 issues `#317`, `#318`, `#301`, `#287`, `#302`, `#291`–`#294`, `#310`, and P4 Wave 1 `#300`, `#239` are implemented and ready to close after QA; `#288` FRED keychain migration remains deferred):
 
-- `#310` — Decompose monolithic studio screens and engine files (P3 Wave 5)
 - `#230` — Natural-language scenario compiler for tool inputs (P4)
-- `#239` — Personal balance sheet integration (P4)
 - `#240` — Natural-language 10-K and SEC filing diff (P4)
 - `#244` — Composable node/pipeline canvas for chaining tools (P4)
-- `#290`, `#298`–`#300` — Remaining P4 backlog items
+- `#290`, `#298`, `#299` — Remaining P4 backlog items
 - `#288` — FRED API key OS keychain migration *(deferred)*
 
 ---

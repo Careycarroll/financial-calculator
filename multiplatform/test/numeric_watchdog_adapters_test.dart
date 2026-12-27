@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:financial_calculator/engine/adapters/balance_sheet_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/black_litterman_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/capm_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/dca_json_adapter.dart';
@@ -186,6 +187,7 @@ void main() {
     runTaxPhase2FromEnvelope(ToolIoEnvelope.now(tool: 'tax_phase2', inputs: const {}));
     runSocialSecurityFromEnvelope(ToolIoEnvelope.now(tool: 'social_security', inputs: const {}));
     runTipsLadderFromEnvelope(ToolIoEnvelope.now(tool: 'tips_ladder', inputs: const {}));
+    runBalanceSheetFromEnvelope(ToolIoEnvelope.now(tool: 'balance_sheet', inputs: const {}));
     runTvmLoanFromEnvelope(ToolIoEnvelope.now(tool: 'tvm_loan', inputs: const {}));
     runValuationFromEnvelope(ToolIoEnvelope.now(tool: 'valuation', inputs: const {}));
     runPcaFromEnvelope(

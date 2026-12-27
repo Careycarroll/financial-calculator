@@ -1000,4 +1000,34 @@ const Map<String, StudioGuideContent> kStudioGuides = {
       'Real-yield taxation of phantom CPI inflation adjustments applies inside taxable accounts.',
     ],
   ),
+  'balance_sheet': StudioGuideContent(
+    toolId: 'balance_sheet',
+    title: 'Personal Balance Sheet',
+    summary:
+        'Aggregates liquid investments, real estate/mortgages, unvested RSUs, ISOs (simplified AMT exposure), pensions, Social Security PV (via the shared claiming engine), and discounted human capital.',
+    howToRead: [
+      'Distinguish Liquid Net Worth (spendable near term) from Tangible Net Worth (includes home equity) and Comprehensive Net Worth (adds equity comp, pension/SS PV, and human capital).',
+      'Watch real estate LTV (>80%), illiquidity share (>70%), and simplified ISO AMT warnings.',
+      'Compare Selected vs. Optimal Social Security PV to see claiming-age upside without duplicating calculations.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Human Capital PV',
+        meaning: 'Present value of remaining after-tax working earnings discounted at realEarningsGrowth vs realDiscountRate.',
+      ),
+      GuideMetricEntry(
+        term: 'ISO Bargain Element',
+        formula: 'shares · max(0, FMV − strike)',
+        meaning: 'Spread subject to AMT preference adjustment when exercising ISOs and holding past year-end.',
+      ),
+      GuideMetricEntry(
+        term: 'Monthly Debt Service',
+        meaning: 'Sum of amortizing mortgage P&I payments plus monthly non-mortgage debt obligations.',
+      ),
+    ],
+    pitfalls: [
+      'Simplified AMT assumes a single flat exemption and 28% rate; verify tax projections with a CPA before exercising ISOs.',
+      'Human capital depends on job stability and career growth correlation with equity markets.',
+    ],
+  ),
 };

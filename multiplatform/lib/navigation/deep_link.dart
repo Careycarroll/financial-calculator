@@ -32,6 +32,7 @@ const Map<String, String> kEnvelopeToolToStudioId = {
   'factor_xray': 'factor-xray',
   'social_security': 'retirement-income',
   'tips_ladder': 'retirement-income',
+  'balance_sheet': 'personal-balance-sheet',
   'portfolio_drift': 'portfolio-drift-alerts',
 };
 

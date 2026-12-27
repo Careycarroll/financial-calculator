@@ -280,6 +280,43 @@ const Map<String, Map<String, dynamic>> kToolExampleInputs = {
     'expenseRatioBps': 0.0,
     'portfolioBalance': 900000.0,
   },
+  'balance_sheet': {
+    'liquidAccounts': [
+      {'name': 'Taxable Brokerage', 'accountType': 'taxable', 'balance': 180000.0},
+      {'name': '401(k)', 'accountType': 'traditional', 'balance': 240000.0},
+    ],
+    'realEstate': [
+      {'name': 'Primary Residence', 'marketValue': 550000.0, 'annualNetRent': 0.0},
+    ],
+    'mortgages': [
+      {'name': 'Primary Mortgage', 'principalBalance': 380000.0, 'annualRatePct': 4.75, 'remainingMonths': 312},
+    ],
+    'rsuGrants': [
+      {'label': 'RSUs', 'unvestedShares': 400.0, 'sharePrice': 120.0, 'yearsRemaining': 3, 'ordinaryTaxPct': 32.0},
+    ],
+    'isoGrants': [],
+    'pensions': [],
+    'humanCapital': {
+      'currentAge': 40,
+      'retirementAge': 65,
+      'annualAfterTaxIncome': 140000.0,
+      'realEarningsGrowthPct': 1.0,
+      'realDiscountRatePct': 4.0,
+      'savingsRatePct': 20.0,
+    },
+    'socialSecurity': {
+      'mode': 'married',
+      'primaryAge': 40,
+      'primaryMonthlyPia': 3200.0,
+      'primaryClaimAge': 67,
+      'primaryMortality': 'male',
+      'spouseAge': 38,
+      'spouseMonthlyPia': 1800.0,
+      'spouseClaimAge': 67,
+      'spouseMortality': 'female',
+      'realDiscountRatePct': 2.0,
+    },
+  },
   'efficient_frontier': {
     'tickers': ['VTI', 'VXUS', 'BND', 'VNQ'],
   },
@@ -1321,10 +1358,31 @@ const List<HeadlessToolSpec> kHeadlessToolSpecs = [
       },
     },
   ),
+  HeadlessToolSpec(
+    toolId: 'balance_sheet',
+    mcpName: 'calc_balance_sheet',
+    description:
+        'Evaluate holistic household balance sheet combining liquid assets, real estate/mortgages, RSUs, ISOs (simplified AMT), pensions, shared Social Security claiming PV, and discounted human capital.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'liquidAccounts': {'type': 'array', 'items': {'type': 'object'}},
+        'realEstate': {'type': 'array', 'items': {'type': 'object'}},
+        'mortgages': {'type': 'array', 'items': {'type': 'object'}},
+        'otherDebts': {'type': 'array', 'items': {'type': 'object'}},
+        'rsuGrants': {'type': 'array', 'items': {'type': 'object'}},
+        'isoGrants': {'type': 'array', 'items': {'type': 'object'}},
+        'pensions': {'type': 'array', 'items': {'type': 'object'}},
+        'humanCapital': {'type': 'object'},
+        'socialSecurity': {'type': 'object'},
+      },
+    },
+  ),
 ];
 
 /// Internal / library-only `*_engine.dart` modules intentionally without a
-/// standalone MCP adapter (`26` adapters + `5` internal = `31` engines):
+/// standalone MCP adapter (`27` adapters + `5` internal = `32` engines):
 /// - `econ_cost_engine.dart`: classroom microeconomics (`econ_cost_screen.dart`).
 /// - `hypothesis_evaluation_engine.dart`: internal daily-series evaluator
 ///   (due-review access already exposed via `get_due_hypotheses`).

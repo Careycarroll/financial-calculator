@@ -12,6 +12,7 @@ import '../screens/portfolio_drift_screen.dart';
 import '../screens/sensitivity_heatmap_screen.dart';
 import '../screens/what_if_sandbox_screen.dart';
 import '../screens/asset_correlation_screen.dart';
+import '../screens/balance_sheet_screen.dart';
 import '../screens/black_litterman_screen.dart';
 import '../screens/capm_regression_screen.dart';
 import '../screens/dca_comparator_screen.dart';
@@ -517,6 +518,17 @@ List<StudioTool> buildStudioTools() => [
     milestone: 'IC',
     isReady: true,
     builder: (_) => const PortfolioDriftScreen(),
+  ),
+  StudioTool(
+    id: 'personal-balance-sheet',
+    title: 'Personal Balance Sheet',
+    shortTitle: 'Balance Sheet',
+    description:
+        'Holistic household net worth: liquid accounts, real estate/mortgages, RSUs/ISOs (AMT), pensions, SS PV & human capital.',
+    domain: StudioDomain.portfolios,
+    milestone: 'P4',
+    isReady: true,
+    builder: (_) => const BalanceSheetScreen(),
   ),
   StudioTool(
     id: 'sensitivity-heatmaps',

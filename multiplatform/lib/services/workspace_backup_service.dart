@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/market_hypothesis.dart';
 import '../models/saved_portfolio.dart';
+import 'balance_sheet_store.dart';
 import 'diagnostics_log.dart';
 import 'display_settings.dart';
 import 'hypothesis_store.dart';
@@ -29,6 +30,7 @@ class WorkspaceBackupPreview {
   final int draftCount;
   final int syntheticBenchmarkCount;
   final bool hasRetirement;
+  final bool hasBalanceSheet;
   final int displaySettingCount;
   final bool hasInstitutionalChartPrefs;
   final bool hasTickerFolder;
@@ -50,6 +52,7 @@ class WorkspaceBackupPreview {
     this.draftCount = 0,
     this.syntheticBenchmarkCount = 0,
     this.hasRetirement = false,
+    this.hasBalanceSheet = false,
     this.displaySettingCount = 0,
     this.hasInstitutionalChartPrefs = false,
     this.hasTickerFolder = false,
@@ -69,6 +72,7 @@ class WorkspaceBackupPreview {
       draftCount == 0 &&
       syntheticBenchmarkCount == 0 &&
       !hasRetirement &&
+      !hasBalanceSheet &&
       displaySettingCount == 0 &&
       !hasInstitutionalChartPrefs &&
       !hasTickerFolder &&
@@ -88,6 +92,7 @@ class WorkspaceBackupPreview {
         if (syntheticBenchmarkCount > 0)
           '$syntheticBenchmarkCount synthetic benchmark(s)',
         if (hasRetirement) 'Retirement guided plan inputs',
+        if (hasBalanceSheet) 'Personal balance sheet snapshot',
         if (displaySettingCount > 0) '$displaySettingCount display setting(s)',
         if (hasInstitutionalChartPrefs) 'Institutional chart preferences',
         if (hasTickerFolder) 'Local ticker folder path',
@@ -129,6 +134,7 @@ class WorkspaceBackupService {
   static const String _journalAutoLogKey = 'fc_run_journal_auto_log_v1';
   static const String _hypothesesKey = 'fc_market_hypotheses_v1';
   static const String _retirementKey = 'fc_retirement_guided_v1';
+  static const String _balanceSheetKey = 'fc_balance_sheet_v1';
   static const String _syntheticBenchmarksKey = 'fc_synthetic_benchmarks_v1';
   static const String _displayPrefix = 'fc_display_';
   static const String _instChartPrefsKey = 'fc_markets_inst_chart_prefs_v1';
@@ -178,6 +184,7 @@ class WorkspaceBackupService {
     'runJournal',
     'hypotheses',
     'retirement',
+    'balanceSheet',
     'syntheticBenchmarks',
     'displaySettings',
     'institutionalChartPrefs',
@@ -201,6 +208,7 @@ class WorkspaceBackupService {
         key == _journalAutoLogKey ||
         key == _hypothesesKey ||
         key == _retirementKey ||
+        key == _balanceSheetKey ||
         key == _syntheticBenchmarksKey ||
         key == _instChartPrefsKey ||
         key == _tickerFolderKey) {
@@ -290,6 +298,12 @@ class WorkspaceBackupService {
     final rawRet = sp.getString(_retirementKey);
     if (rawRet != null && rawRet.trim().isNotEmpty) {
       stores['retirement'] = jsonDecode(rawRet);
+    }
+
+    // Personal balance sheet (#239)
+    final rawBs = sp.getString(_balanceSheetKey);
+    if (rawBs != null && rawBs.trim().isNotEmpty) {
+      stores['balanceSheet'] = jsonDecode(rawBs);
     }
 
     // Synthetic benchmarks
@@ -479,6 +493,7 @@ class WorkspaceBackupService {
       draftCount: draftCount,
       syntheticBenchmarkCount: synthCount,
       hasRetirement: sanitized['retirement'] is Map,
+      hasBalanceSheet: sanitized['balanceSheet'] is Map,
       displaySettingCount: displayMap is Map ? displayMap.length : 0,
       hasInstitutionalChartPrefs: sanitized['institutionalChartPrefs'] is Map,
       hasTickerFolder: sanitized['tickerUniverseFolder'] is String &&
@@ -558,6 +573,22 @@ class WorkspaceBackupService {
       }
       base.addAll(Map<String, dynamic>.from(ret));
       await sp.setString(_retirementKey, jsonEncode(base));
+    }
+
+    // 5b. Personal balance sheet (#239)
+    final bs = stores['balanceSheet'];
+    if (bs is Map) {
+      final base = <String, dynamic>{};
+      if (mode == BackupRestoreMode.merge) {
+        final existing = sp.getString(_balanceSheetKey);
+        if (existing != null && existing.isNotEmpty) {
+          try {
+            base.addAll(Map<String, dynamic>.from(jsonDecode(existing) as Map));
+          } catch (_) {}
+        }
+      }
+      base.addAll(Map<String, dynamic>.from(bs));
+      await sp.setString(_balanceSheetKey, jsonEncode(base));
     }
 
     // 6. Synthetic benchmarks
@@ -640,6 +671,7 @@ class WorkspaceBackupService {
         RunJournalService.instance.reload(),
         HypothesisStore.instance.reload(),
         RetirementPlanStore.instance.reload(),
+        BalanceSheetStore.instance.reload(),
         SyntheticBenchmarkStore.instance.reload(),
         DisplaySettings.instance.reload(),
         TickerUniverseStore.instance.reloadFolderPreference(),

@@ -9,6 +9,7 @@ import 'navigation/studio_registry.dart';
 import 'features/investment_db/data/auto_import_service.dart';
 import 'models/tool_io_envelope.dart';
 import 'screens/home_studios_screen.dart';
+import 'services/balance_sheet_store.dart';
 import 'services/deep_link_bridge.dart';
 import 'services/diagnostics_log.dart';
 import 'services/display_settings.dart';
@@ -154,6 +155,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     WorkspaceContext.instance.ensureLoaded();
     DisplaySettings.instance.load();
     RetirementPlanStore.instance.ensureLoaded();
+    BalanceSheetStore.instance.ensureLoaded();
     AutoImportService.instance.loadAndMaybeRun();
     McpInboxService.instance.drainIfPresent();
     WorkspaceContext.instance.addListener(_onWorkspaceNav);
