@@ -384,6 +384,145 @@ const List<HeadlessToolSpec> kMcpUtilityToolSpecs = [
       },
     },
   ),
+  HeadlessToolSpec(
+    toolId: 'render_memo',
+    mcpName: 'render_memo',
+    description:
+        'Render a Markdown IC memo with AssumptionAuditor flags and data provenance for a ToolIoEnvelope JSON object or compact token.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'envelope': {'type': 'object'},
+        'token': {'type': 'string'},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'encode_token',
+    mcpName: 'encode_token',
+    description:
+        'Encode a ToolIoEnvelope JSON object into a compact z1:/j1: replay token.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'required': ['envelope'],
+      'properties': {
+        'envelope': {'type': 'object'},
+        'includeOutputs': {'type': 'boolean', 'default': false},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'decode_token',
+    mcpName: 'decode_token',
+    description:
+        'Decode a compact z1:/j1: replay token back into a ToolIoEnvelope JSON object.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'required': ['token'],
+      'properties': {
+        'token': {'type': 'string'},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'list_tickers',
+    mcpName: 'list_tickers',
+    description:
+        'List available tickers across the read-only Market DB (with date spans), bundled factor dataset, and CSV folder.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'query': {'type': 'string'},
+        'limit': {'type': 'integer', 'default': 100},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'get_series_provenance',
+    mcpName: 'get_series_provenance',
+    description:
+        'Return Market DB source, adj_fallback count, date range, observation count, and updated_at metadata for a symbol.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'required': ['symbol'],
+      'properties': {
+        'symbol': {'type': 'string'},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'get_fred_series',
+    mcpName: 'get_fred_series',
+    description:
+        'List downloaded FRED macro series or return observations for a specific seriesId (read-only).',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'seriesId': {'type': 'string'},
+        'asOfDate': {'type': 'string'},
+        'limit': {'type': 'integer', 'default': 120},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'get_events',
+    mcpName: 'get_events',
+    description:
+        'Read cached earnings 8-K, SEC filing, and macro/FOMC attribution events from Market DB for a symbol.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'required': ['symbol'],
+      'properties': {
+        'symbol': {'type': 'string'},
+        'startDate': {'type': 'string'},
+        'endDate': {'type': 'string'},
+        'includeMacro': {'type': 'boolean', 'default': true},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'list_saved_portfolios',
+    mcpName: 'list_saved_portfolios',
+    description:
+        'Read-only listing of saved portfolios from local workspace prefs (FC_PREFS_JSON or macOS plist).',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {},
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'get_due_hypotheses',
+    mcpName: 'get_due_hypotheses',
+    description:
+        'Read-only listing of unreviewed market hypotheses currently due for post-mortem review.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {},
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'get_run_journal',
+    mcpName: 'get_run_journal',
+    description:
+        'Read-only listing of recent saved/pinned Run Journal entries (transparently decoding z1: tokens).',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'limit': {'type': 'integer', 'default': 20},
+        'tool': {'type': 'string'},
+      },
+    },
+  ),
 ];
 
 /// Builds a self-contained AI prompt bundling a tool's live envelope state,

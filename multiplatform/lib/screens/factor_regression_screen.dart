@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/factor_engine.dart';
 import '../services/factor_dataset_loader.dart';
+import '../models/formula_trace.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
@@ -731,6 +732,15 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
           value: '${(reg.rSquared * 100).toStringAsFixed(1)}%',
           subtitle: 'Adj R²: ${(reg.adjRSquared * 100).toStringAsFixed(1)}%',
           valueColor: AppColors.accent,
+          traceBuilder: () => FormulaCatalog.fromCatalog(
+            metric: 'rSquared',
+            value: '${(reg.rSquared * 100).toStringAsFixed(1)}%',
+            terms: {
+              'Adj R^2': '${(reg.adjRSquared * 100).toStringAsFixed(1)}%',
+              'F-stat': reg.fStat.toStringAsFixed(2),
+              'n': '${reg.sampleSize}M',
+            },
+          )!,
         ),
         ScorecardMetric(
           title: 'Annualized Alpha',
@@ -738,6 +748,15 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
           subtitle:
               't = ${reg.alpha.tStat.toStringAsFixed(2)} (p = ${reg.alpha.pVal.toStringAsFixed(3)})',
           valueColor: alphaColor,
+          traceBuilder: () => FormulaCatalog.fromCatalog(
+            metric: 'alpha',
+            value: '$alphaSign$alphaPct%',
+            terms: {
+              'alpha_mo': '${(reg.alpha.monthly * 100).toStringAsFixed(3)}%',
+              't-stat': reg.alpha.tStat.toStringAsFixed(2),
+              'p-value': reg.alpha.pVal.toStringAsFixed(4),
+            },
+          )!,
         ),
         ScorecardMetric(
           title: 'Tracking Residual',

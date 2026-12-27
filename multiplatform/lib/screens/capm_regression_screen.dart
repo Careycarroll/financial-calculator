@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/capm_engine.dart';
 import '../engine/factor_engine.dart';
 import '../services/factor_dataset_loader.dart';
+import '../models/formula_trace.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
@@ -421,12 +422,30 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
           subtitle:
               'Market Beta: ${a.capm.beta.toStringAsFixed(2)} (R²: ${(a.capm.rSquared * 100).toStringAsFixed(1)}%)',
           valueColor: alphaColor,
+          traceBuilder: () => FormulaCatalog.fromCatalog(
+            metric: 'alpha',
+            value: '$alphaSign$alphaPct%',
+            terms: {
+              'beta': a.capm.beta.toStringAsFixed(3),
+              'R^2': '${(a.capm.rSquared * 100).toStringAsFixed(1)}%',
+              'alpha_mo': '${(a.capm.monthlyAlpha * 100).toStringAsFixed(3)}%',
+            },
+          )!,
         ),
         ScorecardMetric(
           title: 'Sharpe / Sortino',
           value: a.risk.sharpeRatio.toStringAsFixed(2),
           subtitle:
               'Sortino: ${a.risk.sortinoRatio.toStringAsFixed(2)} · Treynor: ${a.risk.treynorRatio.toStringAsFixed(2)}',
+          traceBuilder: () => FormulaCatalog.fromCatalog(
+            metric: 'sharpe',
+            value: a.risk.sharpeRatio.toStringAsFixed(2),
+            terms: {
+              'R_p': '${(a.risk.cagr * 100).toStringAsFixed(2)}%',
+              'sigma_p': '${(a.risk.annualVolatility * 100).toStringAsFixed(2)}%',
+              'Treynor': a.risk.treynorRatio.toStringAsFixed(2),
+            },
+          )!,
         ),
         ScorecardMetric(
           title: 'Up / Down Capture',

@@ -6,6 +6,7 @@ import '../services/factor_dataset_loader.dart';
 import '../engine/manager_matching_engine.dart';
 import '../engine/portfolio_backtest_engine.dart';
 import '../engine/trading_friction_engine.dart';
+import '../models/formula_trace.dart';
 import '../models/market_hypothesis.dart';
 import '../models/saved_portfolio.dart';
 import '../models/series_provenance.dart';
@@ -1760,11 +1761,29 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
               value: '${(p.cagr * 100).toStringAsFixed(2)}%',
               subtitle: '$benchTicker: ${(b.cagr * 100).toStringAsFixed(2)}%',
               valueColor: outperformed ? AppColors.positive : AppColors.warning,
+              traceBuilder: () => FormulaCatalog.fromCatalog(
+                metric: 'cagr',
+                value: '${(p.cagr * 100).toStringAsFixed(2)}%',
+                terms: {
+                  'V_start': '\$${p.initialBalance.toStringAsFixed(0)}',
+                  'V_end': '\$${p.finalBalance.toStringAsFixed(0)}',
+                  'years': (res.months / 12.0).toStringAsFixed(2),
+                },
+              )!,
             ),
             ScorecardMetric(
               title: 'Sharpe / Sortino',
               value: p.sharpeRatio.toStringAsFixed(2),
               subtitle: 'Sortino: ${p.sortinoRatio.toStringAsFixed(2)}',
+              traceBuilder: () => FormulaCatalog.fromCatalog(
+                metric: 'sharpe',
+                value: p.sharpeRatio.toStringAsFixed(2),
+                terms: {
+                  'R_p': '${(p.cagr * 100).toStringAsFixed(2)}%',
+                  'sigma_p': '${(p.annualVolatility * 100).toStringAsFixed(2)}%',
+                  'Sortino': p.sortinoRatio.toStringAsFixed(2),
+                },
+              )!,
             ),
             ScorecardMetric(
               title: 'Max Drawdown',
@@ -1772,6 +1791,14 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
               subtitle:
                   '$benchTicker: ${(b.maxDrawdown * 100).toStringAsFixed(1)}%',
               valueColor: AppColors.negative,
+              traceBuilder: () => FormulaCatalog.fromCatalog(
+                metric: 'maxDrawdown',
+                value: '${(p.maxDrawdown * 100).toStringAsFixed(1)}%',
+                terms: {
+                  'VaR_95_mo': '${(p.var95Monthly * 100).toStringAsFixed(2)}%',
+                  'CVaR_95_mo': '${(p.cvar95Monthly * 100).toStringAsFixed(2)}%',
+                },
+              )!,
             ),
           ],
         ),

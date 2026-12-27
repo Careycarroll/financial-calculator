@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/formula_trace.dart';
 import '../models/studio_guide_registry.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
+import 'formula_inspector_dialog.dart';
 import 'portfolio_saver_dialog.dart';
 import 'ticker_import_dialog.dart';
 import 'ticker_picker_dialog.dart';
@@ -428,6 +430,9 @@ class ScorecardMetric {
   final String subtitle;
   final Color valueColor;
   final String? infoText;
+  /// Optional lazy "Show Your Work" builder (#283). Invoked only when the user
+  /// taps the formula icon so rebuilds and hot loops incur zero allocation.
+  final FormulaTrace Function()? traceBuilder;
 
   const ScorecardMetric({
     required this.title,
@@ -435,6 +440,7 @@ class ScorecardMetric {
     required this.subtitle,
     this.valueColor = AppColors.textPrimary,
     this.infoText,
+    this.traceBuilder,
   });
 }
 
@@ -481,6 +487,25 @@ class ScorecardGrid extends StatelessWidget {
                               ),
                             ),
                           ),
+                          if (m.traceBuilder != null)
+                            IconButton(
+                              tooltip: 'Show your work',
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 20,
+                                minHeight: 20,
+                              ),
+                              icon: const Icon(
+                                Icons.functions,
+                                size: 13,
+                                color: AppColors.accent,
+                              ),
+                              onPressed: () => showFormulaInspectorDialog(
+                                context,
+                                m.traceBuilder!(),
+                              ),
+                            ),
                           if (m.infoText != null)
                             InfoBubbleIcon(
                               title: m.title,

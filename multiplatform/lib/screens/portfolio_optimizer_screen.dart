@@ -6,6 +6,7 @@ import '../engine/factor_engine.dart';
 import '../services/factor_dataset_loader.dart';
 import '../engine/portfolio_backtest_engine.dart';
 import '../engine/portfolio_optimizer_engine.dart';
+import '../models/formula_trace.dart';
 import '../models/market_hypothesis.dart';
 import '../models/saved_portfolio.dart';
 import '../services/ticker_universe_store.dart';
@@ -1244,6 +1245,14 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           valueColor: opt.volatility <= base.volatility
               ? AppColors.positive
               : AppColors.warning,
+          traceBuilder: () => FormulaCatalog.fromCatalog(
+            metric: 'volatility',
+            value: '${(opt.volatility * 100).toStringAsFixed(2)}%',
+            terms: {
+              'kappa(Sigma)': res.usedConditionNumber.toStringAsFixed(1),
+              'shrinkage': '${(res.shrinkageIntensity * 100).toStringAsFixed(0)}%',
+            },
+          )!,
         ),
         ScorecardMetric(
           title: 'Sharpe / Sortino',
@@ -1252,6 +1261,15 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           subtitle:
               'Δ Sharpe vs. base: ${dSharpe >= 0 ? '+' : ''}${dSharpe.toStringAsFixed(2)}',
           valueColor: dSharpe >= 0 ? AppColors.positive : AppColors.accent,
+          traceBuilder: () => FormulaCatalog.fromCatalog(
+            metric: 'sharpe',
+            value: opt.sharpe.toStringAsFixed(2),
+            terms: {
+              'R_p': '${(opt.expectedReturn * 100).toStringAsFixed(2)}%',
+              'sigma_p': '${(opt.volatility * 100).toStringAsFixed(2)}%',
+              'Sortino': opt.sortino.toStringAsFixed(2),
+            },
+          )!,
         ),
         ScorecardMetric(
           title: 'CVaR 95% · κ(Σ)',

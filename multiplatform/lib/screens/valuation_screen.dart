@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/valuation_engine.dart';
+import '../models/formula_trace.dart';
 import '../models/sensitivity_grid.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
@@ -151,6 +152,15 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 valueColor: dcf.upsidePct >= 0
                     ? AppColors.positive
                     : AppColors.negative,
+                traceBuilder: () => FormulaCatalog.fromCatalog(
+                  metric: 'dcf',
+                  value: '\$${dcf.intrinsicValuePerShare.toStringAsFixed(2)}',
+                  terms: {
+                    'PV_stage1': '\$${dcf.pvStage1.toStringAsFixed(2)}',
+                    'PV_terminal': '\$${dcf.pvTerminal.toStringAsFixed(2)}',
+                    'WACC': '${_wacc.toStringAsFixed(2)}%',
+                  },
+                )!,
               ),
               ScorecardMetric(
                 title: 'Upside / (Downside)',
@@ -167,6 +177,14 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 value: '\$${dcf.grahamNumber.toStringAsFixed(2)}',
                 subtitle: '√(22.5 × EPS × BVPS)',
                 valueColor: AppColors.accent,
+                traceBuilder: () => FormulaCatalog.fromCatalog(
+                  metric: 'grahamNumber',
+                  value: '\$${dcf.grahamNumber.toStringAsFixed(2)}',
+                  terms: {
+                    'EPS': '\$${_eps.toStringAsFixed(2)}',
+                    'BVPS': '\$${_bvps.toStringAsFixed(2)}',
+                  },
+                )!,
               ),
               ScorecardMetric(
                 title: 'Value Breakdown',

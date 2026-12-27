@@ -134,6 +134,31 @@ abstract final class FormulaCatalog {
       formula: '-quantile(returns, 0.05)',
       note: 'Loss threshold exceeded in the worst 5% of periods.',
     ),
+    'rSquared': (
+      label: 'Coefficient of Determination (R²)',
+      formula: '1 - SS_res / SS_tot',
+      note: 'Fraction of return variance explained by the regression model.',
+    ),
+    'modifiedDuration': (
+      label: 'Modified Duration',
+      formula: 'D_mac / (1 + y / k)',
+      note: 'Approximate percentage price change per 100 bps parallel yield shift.',
+    ),
+    'convexity': (
+      label: 'Convexity',
+      formula: '(1 / (P * (1 + y/k)^2)) * sum(t*(t+1)*CF_t / (1 + y/k)^t)',
+      note: 'Second-order price curvature adjustment for larger yield moves.',
+    ),
+    'dcf': (
+      label: 'DCF Intrinsic Value',
+      formula: 'sum(FCF_t / (1 + WACC)^t) + TV / (1 + WACC)^n',
+      note: 'Present value of projected free cash flows plus discounted terminal value.',
+    ),
+    'grahamNumber': (
+      label: 'Graham Number',
+      formula: 'sqrt(22.5 * EPS * BVPS)',
+      note: 'Defensive fair-value ceiling assuming P/E <= 15 and P/B <= 1.5.',
+    ),
   };
 
   /// Builds a [FormulaTrace] from the catalog definition and runtime [terms].

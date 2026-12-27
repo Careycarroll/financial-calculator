@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/fixed_income_engine.dart';
+import '../models/formula_trace.dart';
 import '../models/tool_io_envelope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/customizable_dashboard_grid.dart';
@@ -566,6 +567,15 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
           subtitle: 'Macaulay: ${res.macaulayDuration.toStringAsFixed(2)} yrs',
           valueColor: AppColors.accent,
           infoText: 'Approximate % price change for a 100 bps (1%) parallel shift in yields.',
+          traceBuilder: () => FormulaCatalog.fromCatalog(
+            metric: 'modifiedDuration',
+            value: '${res.modifiedDuration.toStringAsFixed(2)} yrs',
+            terms: {
+              'D_mac': '${res.macaulayDuration.toStringAsFixed(3)} yrs',
+              'y': '${_ytmPct.toStringAsFixed(2)}%',
+              'k': '${_frequency.periodsPerYear}',
+            },
+          )!,
         ),
         ScorecardMetric(
           title: 'DV01 (Dollar Duration)',
@@ -578,6 +588,15 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
           value: res.convexity.toStringAsFixed(2),
           subtitle: 'Positive curvature cushions rate hikes',
           infoText: 'Second-order price sensitivity: higher positive convexity means bond price rises faster when yields fall than it drops when yields rise.',
+          traceBuilder: () => FormulaCatalog.fromCatalog(
+            metric: 'convexity',
+            value: res.convexity.toStringAsFixed(2),
+            terms: {
+              'P': '\$${res.price.toStringAsFixed(2)}',
+              'y': '${_ytmPct.toStringAsFixed(2)}%',
+              'k': '${_frequency.periodsPerYear}',
+            },
+          )!,
         ),
       ],
     );

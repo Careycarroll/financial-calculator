@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/factor_engine.dart';
 import '../services/factor_dataset_loader.dart';
 import '../engine/monte_carlo_engine.dart';
+import '../models/formula_trace.dart';
 import '../models/saved_portfolio.dart';
 import '../models/sensitivity_grid.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/compute_runner.dart';
+import '../services/diagnostics_log.dart';
 import '../services/market_snapshot_service.dart';
 import '../services/perf_timer.dart';
 import '../services/ticker_universe_store.dart';
@@ -44,7 +47,9 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
   MonteCarloModel _model = MonteCarloModel.blockBootstrap;
 
   String? _cachedKey;
+  String? _inFlightKey;
   MonteCarloResult? _cachedRes;
+  final LatestRequestToken _mcToken = LatestRequestToken();
   double _paramReturnPct = 9.0;
   double _paramVolPct = 15.0;
 
@@ -86,6 +91,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
 
   @override
   void dispose() {
+    _mcToken.invalidate();
     _ws.removeListener(_onWorkspaceChanged);
     super.dispose();
   }
@@ -183,6 +189,85 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
     late final MonteCarloResult res;
     if (_cachedKey == cacheKey && _cachedRes != null) {
       res = _cachedRes!;
+    } else if (_cachedRes != null && _numSims >= 2000) {
+      // Keep the last rendered result visible while offloading heavy runs off
+      // the UI isolate; stale tickets are discarded automatically (#285).
+      res = _cachedRes!;
+      if (_inFlightKey != cacheKey) {
+        _inFlightKey = cacheKey;
+        final ticket = _mcToken.next();
+        final initBal = _initialBalance;
+        final horizon = _horizonYears;
+        final sims = _numSims;
+        final model = _model;
+        final histCopy = List<double>.of(histAnnuals);
+        final expRet = _paramReturnPct / 100.0;
+        final expVol = _paramVolPct / 100.0;
+        final useGlide = _useGlidePath;
+        final yrsRetire = _yearsToRetire;
+        final glideYrs = _glidePathYears;
+        final endRet = _endReturnPct / 100.0;
+        final endVol = _endVolPct / 100.0;
+        final seqStress = _sequenceStress;
+        final wRule = _withdrawalRule;
+        final gkUp = _gkUpperTriggerPct;
+        final gkLow = _gkLowerTriggerPct;
+        final gkAdj = _gkAdjustPct;
+        final useHistInf = _useHistInflation;
+        final infl = _inflationPct / 100.0;
+        final taxRate = _taxDragPct / 100.0;
+        final goalsCopy = List<FinancialGoal>.of(_goals);
+        final liabCopy = List<AlmLiability>.of(_liabilities);
+
+        Future<void>.microtask(() async {
+          try {
+            final computed = await PerfTimer.measureAsync(
+              'MonteCarlo.isolate ($sims sims)',
+              () => runOffMainThread(
+                () => runMonteCarloSimulation(
+                  initialBalance: initBal,
+                  horizonYears: horizon,
+                  numSimulations: sims,
+                  model: model,
+                  historicalAnnualReturns: histCopy,
+                  expectedAnnualReturn: expRet,
+                  annualVolatility: expVol,
+                  useGlidePath: useGlide,
+                  yearsToRetire: yrsRetire,
+                  glidePathYears: glideYrs,
+                  endStageReturn: endRet,
+                  endStageVol: endVol,
+                  sequenceStress: seqStress,
+                  withdrawalRule: wRule,
+                  gkUpperTriggerPct: gkUp,
+                  gkLowerTriggerPct: gkLow,
+                  gkAdjustPct: gkAdj,
+                  useHistoricalInflation: useHistInf,
+                  fixedInflationRate: infl,
+                  taxDragRate: taxRate,
+                  goals: goalsCopy,
+                  liabilities: liabCopy,
+                ),
+              ),
+            );
+            if (!mounted || !_mcToken.isLatest(ticket)) return;
+            setState(() {
+              _cachedKey = cacheKey;
+              _cachedRes = computed;
+              _inFlightKey = null;
+            });
+          } catch (e) {
+            DiagnosticsLog.reportRecoverable(
+              'MonteCarlo',
+              'Background isolate simulation failed',
+              e,
+            );
+            if (mounted && _mcToken.isLatest(ticket)) {
+              _inFlightKey = null;
+            }
+          }
+        });
+      }
     } else {
       res = runMonteCarloSimulation(
         initialBalance: _initialBalance,
@@ -210,6 +295,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
       );
       _cachedKey = cacheKey;
       _cachedRes = res;
+      _inFlightKey = null;
     }
 
     return StudioScaffold(
@@ -1317,6 +1403,19 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           subtitle:
               'Nominal: ${formatCompactDollar(res.medianFinalNominal)} · Purchasing power haircut: ${formatCompactDollar((res.medianFinalNominal - res.medianFinalReal).clamp(0.0, double.infinity))}',
           valueColor: AppColors.accent,
+          traceBuilder: () => FormulaTrace(
+            metric: 'medianFinalReal',
+            label: 'Median Ending Wealth (Real)',
+            value: formatCompactDollar(res.medianFinalReal),
+            formula: 'median(V_T_nominal / (1 + inflation)^T)',
+            terms: {
+              'V_0': formatCompactDollar(_initialBalance),
+              'horizon': '$_horizonYears yrs',
+              'V_T_nom_p50': formatCompactDollar(res.medianFinalNominal),
+              'p10_real': formatCompactDollar(res.p10FinalReal),
+              'p90_real': formatCompactDollar(res.p90FinalReal),
+            },
+          ),
         ),
         ScorecardMetric(
           title: 'Max Sustainable Draw',

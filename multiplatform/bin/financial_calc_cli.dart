@@ -19,6 +19,7 @@ Future<void> main(List<String> args) async {
       dbPath: flags.values['db'],
       factorDataPath: flags.values['factor-data'],
       dataDir: flags.values['data-dir'],
+      prefsJsonPath: flags.values['prefs-file'],
     ),
   );
 
@@ -225,10 +226,11 @@ Commands:
   encode --input <file|->                Encode envelope JSON to compact token
   mcp                                    Start JSON-RPC 2.0 MCP server on stdio
 
-Global Data Options (or set FC_MARKET_DB / FC_FACTOR_DATA / FC_DATA_DIR):
+Global Data Options (or set FC_MARKET_DB / FC_FACTOR_DATA / FC_DATA_DIR / FC_PREFS_JSON):
   --db <path>           Optional SQLite market_data.db (read-only)
   --factor-data <path>  Optional path to assets/data/factor_data.json
   --data-dir <path>     Optional CSV/Stooq ticker folder
+  --prefs-file <path>   Optional exported SharedPreferences JSON for read-only workspace tools
   --pretty              Pretty-print JSON output
 ''');
 }
@@ -248,6 +250,7 @@ Global Data Options (or set FC_MARKET_DB / FC_FACTOR_DATA / FC_DATA_DIR):
     'db',
     'factor-data',
     'data-dir',
+    'prefs-file',
     'before',
     'after',
   };

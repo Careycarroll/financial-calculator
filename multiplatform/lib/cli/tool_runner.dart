@@ -23,23 +23,27 @@ import '../models/run_memo_exporter.dart';
 import '../models/series_provenance.dart';
 import '../models/tool_io_envelope.dart';
 import '../models/tool_schema_registry.dart';
+import 'workspace_reader.dart';
 
 /// Configuration for pluggable headless market-data sources (#231).
 class HeadlessDataConfig {
   final String? dbPath;
   final String? factorDataPath;
   final String? dataDir;
+  final String? prefsJsonPath;
 
   const HeadlessDataConfig({
     this.dbPath,
     this.factorDataPath,
     this.dataDir,
+    this.prefsJsonPath,
   });
 
   factory HeadlessDataConfig.fromEnv({
     String? dbPath,
     String? factorDataPath,
     String? dataDir,
+    String? prefsJsonPath,
   }) {
     final env = Platform.environment;
     return HeadlessDataConfig(
@@ -47,6 +51,8 @@ class HeadlessDataConfig {
       factorDataPath:
           _nonEmpty(factorDataPath) ?? _nonEmpty(env['FC_FACTOR_DATA']),
       dataDir: _nonEmpty(dataDir) ?? _nonEmpty(env['FC_DATA_DIR']),
+      prefsJsonPath:
+          _nonEmpty(prefsJsonPath) ?? _nonEmpty(env['FC_PREFS_JSON']),
     );
   }
 
@@ -816,6 +822,330 @@ class HeadlessToolRunner {
       tolerances: tolerances,
     );
     return report.toJson();
+  }
+
+  HeadlessWorkspaceReader get workspaceReader =>
+      HeadlessWorkspaceReader(prefsJsonPath: config.prefsJsonPath);
+
+  /// Lists tickers available across read-only Market DB, bundled factor data,
+  /// and optional CSV folder (#315).
+  Future<Map<String, dynamic>> listTickers({
+    String? query,
+    int limit = 100,
+  }) async {
+    final notes = <String>[];
+    final q = query?.trim().toUpperCase() ?? '';
+    final db = await _openDbIfConfigured(notes);
+    final dbTickers = <Map<String, dynamic>>[];
+    if (db != null) {
+      final rows = await db.rawQuery('''
+        SELECT
+          t.symbol,
+          t.asset_class,
+          t.sleeve_eligible,
+          t.active,
+          MIN(dp.date) AS first_date,
+          MAX(dp.date) AS last_date,
+          COUNT(dp.date) AS obs_count
+        FROM tickers t
+        LEFT JOIN daily_prices dp ON dp.symbol = t.symbol
+        GROUP BY t.symbol
+        ORDER BY t.symbol
+      ''');
+      for (final r in rows) {
+        final sym = (r['symbol'] as String).toUpperCase();
+        if (q.isNotEmpty && !sym.contains(q)) continue;
+        dbTickers.add({
+          'symbol': sym,
+          'source': 'market_db',
+          'assetClass': r['asset_class'],
+          'sleeve': r['sleeve_eligible'],
+          'active': (r['active'] as num?)?.toInt() == 1,
+          if (r['first_date'] != null) 'firstDate': r['first_date'],
+          if (r['last_date'] != null) 'lastDate': r['last_date'],
+          'observationCount': (r['obs_count'] as num?)?.toInt() ?? 0,
+        });
+      }
+    }
+
+    final bundled = <Map<String, dynamic>>[];
+    try {
+      final ds = await loadDataset();
+      for (final f in ds.preloadedFunds) {
+        final sym = f.ticker.toUpperCase();
+        if (q.isNotEmpty && !sym.contains(q)) continue;
+        bundled.add({
+          'symbol': sym,
+          'name': f.name,
+          'source': 'bundled_json',
+          if (f.returns.isNotEmpty) 'firstDate': f.returns.first.date,
+          if (f.returns.isNotEmpty) 'lastDate': f.returns.last.date,
+          'observationCount': f.returns.length,
+        });
+      }
+    } catch (e) {
+      notes.add('Bundled dataset unavailable: $e');
+    }
+
+    final csvSymbols = <String>[];
+    final dirPath = config.dataDir;
+    if (dirPath != null && Directory(dirPath).existsSync()) {
+      for (final ent in Directory(dirPath).listSync()) {
+        if (ent is! File) continue;
+        final name = p.basename(ent.path);
+        final sym = name.split('.').first.toUpperCase();
+        if (sym.isEmpty) continue;
+        if (q.isNotEmpty && !sym.contains(q)) continue;
+        csvSymbols.add(sym);
+      }
+      csvSymbols.sort();
+    }
+
+    final cap = limit.clamp(1, 500);
+    return {
+      'marketDbAvailable': db != null,
+      'marketDbCount': dbTickers.length,
+      'marketDbTickers': dbTickers.take(cap).toList(),
+      'bundledTickers': bundled.take(cap).toList(),
+      'csvSymbols': csvSymbols.take(cap).toList(),
+      if (notes.isNotEmpty) 'notes': notes,
+    };
+  }
+
+  /// Returns Market DB provenance metadata for [symbol] (#315).
+  Future<Map<String, dynamic>> getSeriesProvenance(String symbol) async {
+    final notes = <String>[];
+    final sym = symbol.trim().toUpperCase();
+    final db = await _openDbIfConfigured(notes);
+    if (db == null) {
+      return {
+        'symbol': sym,
+        'available': false,
+        'reason': notes.isNotEmpty ? notes.join(' ') : 'No Market DB configured.',
+      };
+    }
+    if (_hasFallbackCol == null) {
+      try {
+        final cols = await db.rawQuery('PRAGMA table_info(daily_prices)');
+        _hasFallbackCol =
+            cols.any((r) => r['name']?.toString() == 'adj_fallback');
+      } catch (_) {
+        _hasFallbackCol = false;
+      }
+    }
+    final fallbackExpr =
+        _hasFallbackCol! ? 'SUM(COALESCE(adj_fallback, 0))' : '0';
+    final rows = await db.rawQuery(
+      '''
+      SELECT
+        MIN(date) AS first_date,
+        MAX(date) AS last_date,
+        COUNT(*) AS obs_count,
+        MAX(updated_at) AS max_updated_at,
+        GROUP_CONCAT(DISTINCT source) AS sources,
+        $fallbackExpr AS adj_fallback_count
+      FROM daily_prices
+      WHERE symbol = ?
+      ''',
+      [sym],
+    );
+    final r = rows.first;
+    final count = (r['obs_count'] as num?)?.toInt() ?? 0;
+    if (count == 0) {
+      return {
+        'symbol': sym,
+        'available': false,
+        'reason': 'No daily_prices rows found for "$sym".',
+      };
+    }
+    return {
+      'symbol': sym,
+      'available': true,
+      'firstDate': r['first_date'],
+      'lastDate': r['last_date'],
+      'observationCount': count,
+      'maxUpdatedAt': r['max_updated_at'],
+      'sources': ((r['sources'] as String?) ?? '')
+          .split(',')
+          .where((s) => s.trim().isNotEmpty)
+          .toList()
+        ..sort(),
+      'adjFallbackCount': (r['adj_fallback_count'] as num?)?.toInt() ?? 0,
+    };
+  }
+
+  /// Lists FRED macro series or returns observations for [seriesId] (#315).
+  Future<Map<String, dynamic>> getFredSeries({
+    String? seriesId,
+    String? asOfDate,
+    int limit = 120,
+  }) async {
+    final notes = <String>[];
+    final db = await _openDbIfConfigured(notes);
+    if (db == null) {
+      return {
+        'available': false,
+        'reason': notes.isNotEmpty ? notes.join(' ') : 'No Market DB configured.',
+      };
+    }
+    final sid = seriesId?.trim().toUpperCase();
+    if (sid == null || sid.isEmpty) {
+      final rows = await db.rawQuery('''
+        SELECT
+          s.series_id,
+          s.description,
+          s.active,
+          MIN(o.date) AS first_date,
+          MAX(o.date) AS last_date,
+          COUNT(o.date) AS obs_count
+        FROM fred_series s
+        LEFT JOIN fred_observations o ON o.series_id = s.series_id
+        GROUP BY s.series_id
+        ORDER BY s.series_id
+      ''');
+      return {
+        'available': true,
+        'count': rows.length,
+        'series': [
+          for (final r in rows)
+            {
+              'seriesId': r['series_id'],
+              'description': r['description'],
+              'active': (r['active'] as num?)?.toInt() == 1,
+              if (r['first_date'] != null) 'firstDate': r['first_date'],
+              if (r['last_date'] != null) 'lastDate': r['last_date'],
+              'observationCount': (r['obs_count'] as num?)?.toInt() ?? 0,
+            },
+        ],
+      };
+    }
+
+    final cutoff = normalizeAsOfDailyCutoff(asOfDate);
+    final cap = limit.clamp(1, 5000);
+    final rows = await db.rawQuery(
+      cutoff == null
+          ? 'SELECT date, value FROM fred_observations WHERE series_id = ? ORDER BY date DESC LIMIT ?'
+          : 'SELECT date, value FROM fred_observations WHERE series_id = ? AND date <= ? ORDER BY date DESC LIMIT ?',
+      cutoff == null ? [sid, cap] : [sid, cutoff, cap],
+    );
+    final obs = [
+      for (final r in rows.reversed)
+        {'date': r['date'], 'value': (r['value'] as num).toDouble()},
+    ];
+    return {
+      'available': true,
+      'seriesId': sid,
+      if (asOfDate != null && asOfDate.trim().isNotEmpty) 'asOfDate': asOfDate.trim(),
+      'count': obs.length,
+      'observations': obs,
+    };
+  }
+
+  /// Reads cached `market_events` (earnings 8-K, filings, macro/FOMC) (#315).
+  Future<Map<String, dynamic>> getEvents({
+    required String symbol,
+    String? startDate,
+    String? endDate,
+    bool includeMacro = true,
+  }) async {
+    final notes = <String>[];
+    final sym = symbol.trim().toUpperCase();
+    final db = await _openDbIfConfigured(notes);
+    if (db == null) {
+      return {
+        'symbol': sym,
+        'available': false,
+        'reason': notes.isNotEmpty ? notes.join(' ') : 'No Market DB configured.',
+        'events': const <Object>[],
+      };
+    }
+    final tbl = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='market_events'",
+    );
+    if (tbl.isEmpty) {
+      return {
+        'symbol': sym,
+        'available': true,
+        'count': 0,
+        'events': const <Object>[],
+        'note': 'market_events table not yet created in this DB.',
+      };
+    }
+    final whereParts = <String>[
+      includeMacro ? "(symbol = ? OR symbol = '__MACRO__')" : 'symbol = ?',
+    ];
+    final args = <Object?>[sym];
+    if (startDate != null && startDate.trim().isNotEmpty) {
+      whereParts.add('date >= ?');
+      args.add(startDate.trim());
+    }
+    if (endDate != null && endDate.trim().isNotEmpty) {
+      whereParts.add('date <= ?');
+      args.add(endDate.trim());
+    }
+    final rows = await db.query(
+      'market_events',
+      where: whereParts.join(' AND '),
+      whereArgs: args,
+      orderBy: 'date DESC',
+    );
+    return {
+      'symbol': sym,
+      'available': true,
+      'count': rows.length,
+      'events': [
+        for (final r in rows)
+          {
+            'symbol': r['symbol'],
+            'date': r['date'],
+            'kind': r['kind'],
+            'title': r['title'],
+            'detail': r['detail'],
+            if (r['url'] != null) 'url': r['url'],
+            'source': r['source'],
+          },
+      ],
+    };
+  }
+
+  /// Renders a Markdown memo + audit JSON from an envelope or compact token.
+  static Map<String, dynamic> renderMemoPayload({
+    Map<String, dynamic>? envelopeJson,
+    String? token,
+  }) {
+    final env = _decodeEnvelopeOrToken(envelopeJson: envelopeJson, token: token);
+    final report = AssumptionAuditor.audit(env);
+    return {
+      'tool': env.tool,
+      'runId': env.runId,
+      'audit': report.toJson(),
+      'memoMarkdown': RunMemoExporter.toMarkdown(env, auditReport: report),
+    };
+  }
+
+  /// Encodes an envelope JSON object into a compact `z1:`/`j1:` token.
+  static Map<String, dynamic> encodeTokenPayload({
+    required Map<String, dynamic> envelopeJson,
+    bool includeOutputs = false,
+  }) {
+    final env = ToolIoEnvelope.fromJson(envelopeJson);
+    final token = env.encodeCompactToken(includeOutputs: includeOutputs);
+    return {
+      'tool': env.tool,
+      'runId': env.runId,
+      'token': token,
+      'length': token.length,
+    };
+  }
+
+  /// Decodes a compact `z1:`/`j1:` token into an envelope JSON object.
+  static Map<String, dynamic> decodeTokenPayload({required String token}) {
+    final env = ToolIoEnvelope.decodeCompactToken(token.trim());
+    return {
+      'tool': env.tool,
+      'runId': env.runId,
+      'envelope': env.toJson(),
+    };
   }
 
   static ToolIoEnvelope _decodeEnvelopeOrToken({

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import '../engine/trading_friction_engine.dart';
 import '../features/investment_db/core/http/app_http_client.dart';
 import '../features/investment_db/data/sources/google_news_source.dart';
@@ -7,6 +5,7 @@ import '../features/investment_db/data/sources/sec_edgar_feed_source.dart';
 import '../features/investment_db/data/sources/sec_edgar_ticker_source.dart';
 import '../features/investment_db/domain/models/company.dart';
 import '../models/market_hypothesis.dart';
+import '../models/mcp_prompts.dart' as mcp_prompts;
 import 'diagnostics_log.dart';
 import 'market_db_loader_stub.dart'
     if (dart.library.io) 'market_db_loader_io.dart'
@@ -109,63 +108,8 @@ class HypothesisContextService {
 
   /// Generates a ready-to-paste prompt asking an AI assistant to emit a valid
   /// `hypothesis_journal` `ToolIoEnvelope` JSON payload.
-  static String buildAiThesisPrompt({String? asOfDate}) {
-    final now = DateTime.now();
-    final dateStr = asOfDate ??
-        '${now.year.toString().padLeft(4, '0')}-'
-            '${now.month.toString().padLeft(2, '0')}-'
-            '${now.day.toString().padLeft(2, '0')}';
-    final template = {
-      'schemaVersion': 1,
-      'tool': 'hypothesis_journal',
-      'engineVersion': '1.0.0',
-      'timestamp': now.toUtc().toIso8601String(),
-      'inputs': {
-        'hypotheses': [
-          {
-            'id': 'hyp_${dateStr.replaceAll('-', '')}_short_slug',
-            'asOfDate': dateStr,
-            'category': 'macro | industry | earnings | policy | geopolitical | positionThesis',
-            'eventSummary': '1-2 sentence event or catalyst summary',
-            'reasoning': 'Why this affects the ticker(s) vs benchmark',
-            'invalidationNote': 'Specific measurable condition that proves this wrong',
-            'dataPoints': [
-              {'label': 'Metric name', 'value': 'Value', 'unit': '%', 'source': 'Source'},
-            ],
-            'articles': [
-              {'title': 'Headline', 'url': 'https://...', 'source': 'Source', 'excerpt': 'Key quote'},
-            ],
-            'affectedTickers': ['SMH'],
-            'direction': 'bullish | bearish | relativeOutperform',
-            'benchmarkTicker': 'SPY',
-            'counterfactualTicker': 'SGOV',
-            'horizonDays': 63,
-            'confidence': 3,
-            'decision': 'hold | swap | watch',
-            'positionSizePct': 5.0,
-            'expectedExcessDecimal': 0.03,
-            'stopRule': 'Exit if relative drawdown exceeds -10%',
-            'createdAt': now.toUtc().toIso8601String(),
-          },
-        ],
-        'reviews': [],
-      },
-    };
-    return '''Convert the investment thesis/decision from our discussion into valid JSON matching the Financial Calculator Hypothesis Journal schema below.
-Return ONLY a single ```json code block.
-Rules:
-- Use exact enum names shown for category, direction, and decision.
-- horizonDays should be one of: 14, 30, 63, 126, 252.
-- confidence must be an integer 1-5.
-- expectedExcessDecimal must be a decimal (e.g. 0.03 for +3%).
-- counterfactualTicker is optional (e.g. "SGOV" cash hurdle or an incumbent holding).
-- Omit unknown optional fields or keep concise.
-
-Schema & example:
-```json
-${const JsonEncoder.withIndent('  ').convert(template)}
-```''';
-  }
+  static String buildAiThesisPrompt({String? asOfDate}) =>
+      mcp_prompts.buildAiThesisPrompt(asOfDate: asOfDate);
 
   /// Resolves a ticker symbol to its SEC EDGAR [Company] (real name + CIK),
   /// caching the directory in memory after the first fetch.
