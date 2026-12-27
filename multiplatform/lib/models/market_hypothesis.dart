@@ -484,3 +484,55 @@ class HypothesisReview {
         dataSnapshotId: _normalizeOptionalId(json['dataSnapshotId'] as String?),
       );
 }
+
+/// Reviewable draft thesis staged by opt-in MCP `--allow-writes` tooling
+/// (#317). Stored separately from immutable [MarketHypothesis] snapshots until
+/// explicitly promoted by the user.
+class MarketHypothesisDraft {
+  final String id;
+  final MarketHypothesis hypothesis;
+  final String stagedAt;
+  final String source;
+  final bool overrideUsed;
+  final String? overrideReason;
+  final List<String> criticalFlags;
+
+  const MarketHypothesisDraft({
+    required this.id,
+    required this.hypothesis,
+    required this.stagedAt,
+    this.source = 'mcp',
+    this.overrideUsed = false,
+    this.overrideReason,
+    this.criticalFlags = const [],
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'hypothesis': hypothesis.toJson(),
+        'stagedAt': stagedAt,
+        'source': source,
+        'overrideUsed': overrideUsed,
+        if (overrideReason != null) 'overrideReason': overrideReason,
+        if (criticalFlags.isNotEmpty) 'criticalFlags': criticalFlags,
+      };
+
+  factory MarketHypothesisDraft.fromJson(Map<String, dynamic> json) {
+    final hyp = MarketHypothesis.fromJson(
+      Map<String, dynamic>.from(json['hypothesis'] as Map),
+    );
+    return MarketHypothesisDraft(
+      id: (json['id'] as String?) ?? hyp.id,
+      hypothesis: hyp,
+      stagedAt: (json['stagedAt'] as String?) ?? hyp.createdAt,
+      source: (json['source'] as String?) ?? 'mcp',
+      overrideUsed: (json['overrideUsed'] as bool?) ?? false,
+      overrideReason: json['overrideReason'] as String?,
+      criticalFlags: [
+        if (json['criticalFlags'] is List)
+          for (final c in json['criticalFlags'] as List)
+            if (c is String) c,
+      ],
+    );
+  }
+}

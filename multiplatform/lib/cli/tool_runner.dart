@@ -40,7 +40,9 @@ import '../models/run_memo_exporter.dart';
 import '../models/series_provenance.dart';
 import '../models/tool_io_envelope.dart';
 import '../models/tool_schema_registry.dart';
+import 'pipeline_runner.dart';
 import 'workspace_reader.dart';
+import 'workspace_writer.dart';
 
 /// Configuration for pluggable headless market-data sources (#231).
 class HeadlessDataConfig {
@@ -48,12 +50,14 @@ class HeadlessDataConfig {
   final String? factorDataPath;
   final String? dataDir;
   final String? prefsJsonPath;
+  final String? inboxPath;
 
   const HeadlessDataConfig({
     this.dbPath,
     this.factorDataPath,
     this.dataDir,
     this.prefsJsonPath,
+    this.inboxPath,
   });
 
   factory HeadlessDataConfig.fromEnv({
@@ -61,6 +65,7 @@ class HeadlessDataConfig {
     String? factorDataPath,
     String? dataDir,
     String? prefsJsonPath,
+    String? inboxPath,
   }) {
     final env = Platform.environment;
     return HeadlessDataConfig(
@@ -70,6 +75,7 @@ class HeadlessDataConfig {
       dataDir: _nonEmpty(dataDir) ?? _nonEmpty(env['FC_DATA_DIR']),
       prefsJsonPath:
           _nonEmpty(prefsJsonPath) ?? _nonEmpty(env['FC_PREFS_JSON']),
+      inboxPath: _nonEmpty(inboxPath) ?? _nonEmpty(env['FC_MCP_INBOX']),
     );
   }
 
@@ -1126,6 +1132,25 @@ class HeadlessToolRunner {
 
   HeadlessWorkspaceReader get workspaceReader =>
       HeadlessWorkspaceReader(prefsJsonPath: config.prefsJsonPath);
+
+  HeadlessWorkspaceWriter get workspaceWriter => HeadlessWorkspaceWriter(
+        prefsJsonPath: config.prefsJsonPath,
+        inboxPath: config.inboxPath,
+      );
+
+  /// Executes a declarative multi-step JSON recipe DAG (#318).
+  Future<PipelineRunResult> runPipeline(
+    Map<String, dynamic> recipe, {
+    String? asOfDateOverride,
+    int? seedOverride,
+    bool? haltOnCriticalOverride,
+  }) =>
+      PipelineRunner(runner: this).execute(
+        recipe,
+        asOfDateOverride: asOfDateOverride,
+        seedOverride: seedOverride,
+        haltOnCriticalOverride: haltOnCriticalOverride,
+      );
 
   /// Lists tickers available across read-only Market DB, bundled factor data,
   /// and optional CSV folder (#315).

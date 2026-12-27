@@ -38,18 +38,19 @@ CI builds an unsigned/debug-signed APK artifact (`financial-calculator-android-a
 2. Store credentials outside git (`android/key.properties` or GitHub Actions secrets) and configure `signingConfigs.release` in `android/app/build.gradle.kts`.
 3. Build with `flutter build apk --release` (or `flutter build appbundle --release` for Play Store).
 
-## Headless CLI & MCP Server (`#231`)
+## Headless CLI & MCP Server (`#231`, `#284`, `#317`, `#318`)
 
-All 7 deterministic engine adapters (`monte_carlo`, `dca`, `portfolio_backtest`, `black_litterman`, `portfolio_optimizer`, `capm`, `factor_regression`) plus `audit_envelope` and `diff_runs` can run directly in pure Dart without launching the Flutter UI:
+All **24** deterministic engine adapters plus **14** read-only utility tools (`audit_envelope`, `diff_runs`, `cross_engine_sanity`, `render_memo`, `encode_token`, `decode_token`, `list_tickers`, `get_series_provenance`, `get_fred_series`, `get_events`, `list_saved_portfolios`, `get_due_hypotheses`, `get_run_journal`, `run_pipeline`) run directly in pure Dart without launching the Flutter UI. Passing `--allow-writes` to `mcp` additionally exposes **2** audit-gated staging tools (`draft_hypothesis`, `pin_run`):
 
 ```bash
 cd multiplatform
 dart run bin/financial_calc_cli.dart list --pretty
 dart run bin/financial_calc_cli.dart run portfolio_backtest --as-of 2022-12 --memo
+dart run bin/financial_calc_cli.dart pipeline --input recipe.json --memo
 dart run bin/financial_calc_cli.dart mcp --db /path/to/market_data.db
 ```
 
-Optional environment variables: `FC_MARKET_DB`, `FC_FACTOR_DATA`, `FC_DATA_DIR`.
+Optional environment variables: `FC_MARKET_DB`, `FC_FACTOR_DATA`, `FC_DATA_DIR`, `FC_PREFS_JSON`, `FC_MCP_INBOX`.
 
 For fast (~10 ms) MCP startup, build a local native CLI bundle (required on Dart 3.14+ because `sqflite_common_ffi` uses `sqlite3`/`objective_c` build hooks, so `dart build cli` replaces `dart compile exe`):
 

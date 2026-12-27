@@ -10,6 +10,7 @@ import 'screens/home_studios_screen.dart';
 import 'services/diagnostics_log.dart';
 import 'services/display_settings.dart';
 import 'services/hypothesis_store.dart';
+import 'services/mcp_inbox_service.dart';
 import 'services/numeric_watchdog.dart';
 import 'services/retirement_plan_store.dart';
 import 'services/workspace_context.dart';
@@ -93,7 +94,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   late final List<StudioTool> _allTools;
   StudioDomain _selectedDomain = StudioDomain.home;
   /// 0 = hidden, 1 = icons only, 2 = icons + text
@@ -110,6 +111,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _allTools = buildStudioTools();
     HypothesisStore.instance.ensureLoaded();
     HypothesisStore.instance.addListener(_onHypothesisStoreChanged);
@@ -117,7 +119,15 @@ class _AppShellState extends State<AppShell> {
     DisplaySettings.instance.load();
     RetirementPlanStore.instance.ensureLoaded();
     AutoImportService.instance.loadAndMaybeRun();
+    McpInboxService.instance.drainIfPresent();
     WorkspaceContext.instance.addListener(_onWorkspaceNav);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      McpInboxService.instance.drainIfPresent();
+    }
   }
 
   void _onWorkspaceNav() {
@@ -161,6 +171,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _hoverWarmTimer?.cancel();
     WorkspaceContext.instance.removeListener(_onWorkspaceNav);
     HypothesisStore.instance.removeListener(_onHypothesisStoreChanged);

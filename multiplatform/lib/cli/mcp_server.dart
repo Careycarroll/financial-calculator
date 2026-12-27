@@ -6,10 +6,12 @@ import '../models/tool_schema_registry.dart';
 import 'tool_runner.dart';
 
 /// Zero-dependency pure-Dart MCP stdio server (JSON-RPC 2.0 newline framing)
-/// exposing all 24 deterministic calculation engine adapters plus the
-/// read-only verification, Market DB, and workspace utility tools (#231, #284).
+/// exposing all 24 deterministic calculation engine adapters, read-only
+/// verification/Market DB/workspace/pipeline utility tools, and opt-in
+/// `--allow-writes` staging tools (#231, #284, #317, #318).
 class McpStdioServer {
   final HeadlessToolRunner runner;
+  final bool allowWrites;
   final String serverName;
   final String serverVersion;
 
@@ -17,6 +19,7 @@ class McpStdioServer {
 
   McpStdioServer({
     required this.runner,
+    this.allowWrites = false,
     this.serverName = 'financial-calculator',
     this.serverVersion = '1.0.0',
   });
@@ -24,6 +27,7 @@ class McpStdioServer {
   List<HeadlessToolSpec> get allTools => [
         ...kHeadlessToolSpecs,
         ...kMcpUtilityToolSpecs,
+        if (allowWrites) ...kMcpWriteToolSpecs,
       ];
 
   /// Reads newline-delimited JSON-RPC 2.0 messages from [input] and writes
@@ -248,6 +252,13 @@ class McpStdioServer {
     try {
       final spec = allTools.where((s) => s.mcpName == name).firstOrNull;
       if (spec == null) {
+        if (!allowWrites &&
+            kMcpWriteToolSpecs.any((w) => w.mcpName == name)) {
+          return _toolError(
+            id,
+            'Write tool "$name" is disabled by default. Restart MCP server with --allow-writes.',
+          );
+        }
         return _toolError(id, 'Unknown tool "$name".');
       }
 
@@ -353,6 +364,45 @@ class McpStdioServer {
         payload = await runner.workspaceReader.getRunJournal(
           limit: (args['limit'] as num?)?.toInt() ?? 20,
           tool: args['tool'] as String?,
+        );
+      } else if (spec.toolId == 'run_pipeline') {
+        final rawRecipe = args['recipe'];
+        if (rawRecipe is! Map) {
+          return _toolError(id, 'run_pipeline requires object "recipe".');
+        }
+        final res = await runner.runPipeline(
+          Map<String, dynamic>.from(rawRecipe),
+          asOfDateOverride: args['asOfDate'] as String?,
+          seedOverride: (args['seed'] as num?)?.toInt(),
+          haltOnCriticalOverride: args['haltOnCritical'] as bool?,
+        );
+        payload = res.toJson();
+      } else if (spec.toolId == 'draft_hypothesis') {
+        final rawHyp = args['hypothesis'];
+        if (rawHyp is! Map) {
+          return _toolError(
+            id,
+            'draft_hypothesis requires object "hypothesis".',
+          );
+        }
+        payload = await runner.workspaceWriter.draftHypothesis(
+          hypothesisJson: Map<String, dynamic>.from(rawHyp),
+          sourceEnvelopeJson: args['sourceEnvelope'] is Map
+              ? Map<String, dynamic>.from(args['sourceEnvelope'] as Map)
+              : null,
+          sourceToken: args['sourceToken'] as String?,
+          overrideAudit: args['overrideAudit'] == true,
+          overrideReason: args['overrideReason'] as String?,
+        );
+      } else if (spec.toolId == 'pin_run') {
+        payload = await runner.workspaceWriter.pinRun(
+          envelopeJson: args['envelope'] is Map
+              ? Map<String, dynamic>.from(args['envelope'] as Map)
+              : null,
+          token: args['token'] as String?,
+          note: (args['note'] as String?) ?? '',
+          overrideAudit: args['overrideAudit'] == true,
+          overrideReason: args['overrideReason'] as String?,
         );
       } else {
         final result = await runner.run(spec.toolId, inputs: args);

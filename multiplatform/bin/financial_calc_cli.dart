@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:financial_calculator/cli/mcp_server.dart';
+import 'package:financial_calculator/cli/pipeline_runner.dart';
 import 'package:financial_calculator/cli/tool_runner.dart';
 import 'package:financial_calculator/models/tool_io_envelope.dart';
 import 'package:financial_calculator/models/tool_schema_registry.dart';
@@ -20,6 +21,7 @@ Future<void> main(List<String> args) async {
       factorDataPath: flags.values['factor-data'],
       dataDir: flags.values['data-dir'],
       prefsJsonPath: flags.values['prefs-file'],
+      inboxPath: flags.values['inbox-file'],
     ),
   );
 
@@ -38,6 +40,14 @@ Future<void> main(List<String> args) async {
           ],
           'utilities': [
             for (final spec in kMcpUtilityToolSpecs)
+              {
+                'toolId': spec.toolId,
+                'mcpName': spec.mcpName,
+                'description': spec.description,
+              },
+          ],
+          'writeTools': [
+            for (final spec in kMcpWriteToolSpecs)
               {
                 'toolId': spec.toolId,
                 'mcpName': spec.mcpName,
@@ -169,10 +179,52 @@ Future<void> main(List<String> args) async {
         stdout.writeln(env.encodeCompactToken());
         return;
 
+      case 'pipeline':
+        final token = flags.values['token'];
+        final inputPath = flags.values['input'];
+        Map<String, dynamic> recipe;
+        if (token != null) {
+          recipe = PipelineRunner.decodeRecipeToken(token);
+        } else if (inputPath != null) {
+          final decoded = jsonDecode(await _readTextOrStdin(inputPath));
+          if (decoded is! Map) {
+            throw const FormatException('Pipeline recipe JSON must be an object.');
+          }
+          recipe = Map<String, dynamic>.from(decoded);
+        } else {
+          stderr.writeln(
+            'Error: "pipeline" requires --input <file|-> or --token <z1:/j1:...>.',
+          );
+          exitCode = 2;
+          return;
+        }
+        final seedStr = flags.values['seed'];
+        final seedOverride = seedStr != null ? int.parse(seedStr) : null;
+        final result = await runner.runPipeline(
+          recipe,
+          asOfDateOverride: flags.values['as-of'],
+          seedOverride: seedOverride,
+          haltOnCriticalOverride:
+              flags.bools.contains('continue-on-critical') ? false : null,
+        );
+        if (flags.bools.contains('memo') && !flags.bools.contains('json')) {
+          stdout.writeln(result.memoMarkdown);
+        } else {
+          stdout.writeln(
+            _encode(result.toJson(), pretty: flags.bools.contains('pretty')),
+          );
+        }
+        return;
+
       case 'mcp':
-        final server = McpStdioServer(runner: runner);
+        final allowWrites = flags.bools.contains('allow-writes');
+        final server = McpStdioServer(
+          runner: runner,
+          allowWrites: allowWrites,
+        );
         stderr.writeln(
-          'financial-calculator MCP stdio server ready (${server.allTools.length} tools).',
+          'financial-calculator MCP stdio server ready (${server.allTools.length} tools'
+          '${allowWrites ? ', writes enabled' : ', read-only'}).',
         );
         await server.serve(
           input: stdin,
@@ -224,13 +276,17 @@ Commands:
   sanity <file1> <file2> [fileN...]      Cross-check overlapping metrics across runs
   decode --token <z1:/j1:...>            Decode compact replay token to JSON
   encode --input <file|->                Encode envelope JSON to compact token
-  mcp                                    Start JSON-RPC 2.0 MCP server on stdio
+  pipeline [--input file|-] [--token]    Execute declarative multi-step JSON recipe DAG
+           [--as-of YYYY-MM] [--seed N] [--continue-on-critical] [--memo] [--json]
+  mcp [--allow-writes]                   Start JSON-RPC 2.0 MCP server on stdio
+                                         (--allow-writes enables draft_hypothesis & pin_run)
 
-Global Data Options (or set FC_MARKET_DB / FC_FACTOR_DATA / FC_DATA_DIR / FC_PREFS_JSON):
+Global Data Options (or set FC_MARKET_DB / FC_FACTOR_DATA / FC_DATA_DIR / FC_PREFS_JSON / FC_MCP_INBOX):
   --db <path>           Optional SQLite market_data.db (read-only)
   --factor-data <path>  Optional path to assets/data/factor_data.json
   --data-dir <path>     Optional CSV/Stooq ticker folder
-  --prefs-file <path>   Optional exported SharedPreferences JSON for read-only workspace tools
+  --prefs-file <path>   Optional exported SharedPreferences JSON for workspace tools
+  --inbox-file <path>   Optional sidecar mcp_inbox.json path for --allow-writes staging
   --pretty              Pretty-print JSON output
 ''');
 }
@@ -251,6 +307,8 @@ Global Data Options (or set FC_MARKET_DB / FC_FACTOR_DATA / FC_DATA_DIR / FC_PRE
     'factor-data',
     'data-dir',
     'prefs-file',
+    'inbox-file',
+    'seed',
     'before',
     'after',
   };

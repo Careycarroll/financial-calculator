@@ -1447,6 +1447,81 @@ const List<HeadlessToolSpec> kMcpUtilityToolSpecs = [
       },
     },
   ),
+  HeadlessToolSpec(
+    toolId: 'run_pipeline',
+    mcpName: 'run_pipeline',
+    description:
+        'Execute a versioned declarative JSON recipe DAG chaining deterministic calculation engines and verification helpers with \$ref output bindings, asOfDate/seed propagation, AssumptionAuditor gating, combined memo Markdown, and compact replay token (#318).',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'required': ['recipe'],
+      'properties': {
+        'recipe': {
+          'type': 'object',
+          'required': ['steps'],
+          'properties': {
+            'schemaVersion': {'type': 'integer', 'default': 1},
+            'name': {'type': 'string'},
+            'asOfDate': {'type': 'string'},
+            'seed': {'type': 'integer'},
+            'haltOnCritical': {'type': 'boolean', 'default': true},
+            'steps': {
+              'type': 'array',
+              'minItems': 1,
+              'items': {'type': 'object'},
+            },
+          },
+        },
+        'asOfDate': {'type': 'string'},
+        'seed': {'type': 'integer'},
+        'haltOnCritical': {'type': 'boolean'},
+      },
+    },
+  ),
+];
+
+/// Opt-in MCP write tools exposed only when started with `--allow-writes`
+/// (#317). Omitted from `tools/list` and rejected by `tools/call` by default.
+const List<HeadlessToolSpec> kMcpWriteToolSpecs = [
+  HeadlessToolSpec(
+    toolId: 'draft_hypothesis',
+    mcpName: 'draft_hypothesis',
+    description:
+        'Stage a reviewable market hypothesis draft without overwriting immutable logged entries. Requires --allow-writes; rejects critical AssumptionAuditor flags unless overrideAudit=true with non-empty overrideReason.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'required': ['hypothesis'],
+      'properties': {
+        'hypothesis': {
+          'type': 'object',
+          'required': ['asOfDate', 'affectedTickers'],
+        },
+        'sourceEnvelope': {'type': 'object'},
+        'sourceToken': {'type': 'string'},
+        'overrideAudit': {'type': 'boolean', 'default': false},
+        'overrideReason': {'type': 'string'},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'pin_run',
+    mcpName: 'pin_run',
+    description:
+        'Pin a ToolIoEnvelope (or z1:/j1: compact token) with optional thesis note into fc_run_journal_entries_v2 (--prefs-file) or sidecar mcp_inbox.json. Requires --allow-writes; rejects critical AssumptionAuditor flags unless overrideAudit=true with non-empty overrideReason.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'envelope': {'type': 'object'},
+        'token': {'type': 'string'},
+        'note': {'type': 'string'},
+        'overrideAudit': {'type': 'boolean', 'default': false},
+        'overrideReason': {'type': 'string'},
+      },
+    },
+  ),
 ];
 
 /// Builds a self-contained AI prompt bundling a tool's live envelope state,

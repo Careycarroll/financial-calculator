@@ -21,10 +21,12 @@ class HypothesisStore extends ChangeNotifier {
   factory HypothesisStore.forTest() => HypothesisStore._internal();
 
   final List<MarketHypothesis> _hypotheses = [];
+  final List<MarketHypothesisDraft> _drafts = [];
   final Map<String, List<HypothesisReview>> _reviewsByHypothesis = {};
   bool _loaded = false;
 
   List<MarketHypothesis> get hypotheses => List.unmodifiable(_hypotheses);
+  List<MarketHypothesisDraft> get drafts => List.unmodifiable(_drafts);
   bool get isLoaded => _loaded;
 
   List<HypothesisReview> reviewsFor(String hypothesisId) =>
@@ -74,6 +76,7 @@ class HypothesisStore extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_storageKey);
       _hypotheses.clear();
+      _drafts.clear();
       _reviewsByHypothesis.clear();
       if (raw != null && raw.trim().isNotEmpty) {
         final decoded = jsonDecode(raw) as Map<String, dynamic>;
@@ -83,6 +86,24 @@ class HypothesisStore extends ChangeNotifier {
             _hypotheses.add(
               MarketHypothesis.fromJson(Map<String, dynamic>.from(entry)),
             );
+          }
+        }
+        final rawDrafts = (decoded['drafts'] as List<dynamic>?) ?? const [];
+        for (final entry in rawDrafts) {
+          if (entry is Map) {
+            try {
+              _drafts.add(
+                MarketHypothesisDraft.fromJson(
+                  Map<String, dynamic>.from(entry),
+                ),
+              );
+            } catch (e) {
+              DiagnosticsLog.reportRecoverable(
+                'HypothesisStore',
+                'Skipped corrupt draft hypothesis entry during load',
+                e,
+              );
+            }
           }
         }
         final rawReviews = (decoded['reviews'] as List<dynamic>?) ?? const [];
@@ -121,6 +142,8 @@ class HypothesisStore extends ChangeNotifier {
         'version': 1,
         'hypotheses': [for (final h in _hypotheses) h.toJson()],
         'reviews': [for (final r in allReviews) r.toJson()],
+        if (_drafts.isNotEmpty)
+          'drafts': [for (final d in _drafts) d.toJson()],
       };
       await prefs.setString(_storageKey, jsonEncode(payload));
     } catch (e) {
@@ -173,5 +196,40 @@ class HypothesisStore extends ChangeNotifier {
       notifyListeners();
       await _persist();
     }
+  }
+
+  /// Stages or replaces a reviewable draft without touching immutable logged
+  /// hypotheses (#317).
+  Future<void> addDraft(MarketHypothesisDraft draft) async {
+    await ensureLoaded();
+    if (_hypotheses.any((h) => h.id == draft.id)) {
+      throw StateError(
+        'Draft "${draft.id}" collides with an immutable logged hypothesis.',
+      );
+    }
+    _drafts.removeWhere((d) => d.id == draft.id);
+    _drafts.insert(0, draft);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> removeDraft(String id) async {
+    await ensureLoaded();
+    final before = _drafts.length;
+    _drafts.removeWhere((d) => d.id == id);
+    if (_drafts.length != before) {
+      notifyListeners();
+      await _persist();
+    }
+  }
+
+  /// Promotes a staged draft into an immutable [MarketHypothesis].
+  Future<MarketHypothesis?> promoteDraft(String id) async {
+    await ensureLoaded();
+    final idx = _drafts.indexWhere((d) => d.id == id);
+    if (idx < 0) return null;
+    final draft = _drafts.removeAt(idx);
+    await addHypothesis(draft.hypothesis);
+    return draft.hypothesis;
   }
 }
