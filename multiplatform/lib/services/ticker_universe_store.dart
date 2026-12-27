@@ -62,6 +62,15 @@ class TickerUniverseStore extends ChangeNotifier {
     return index.length;
   }
 
+  /// Reloads the saved local folder preference (e.g. after restoring a backup).
+  Future<void> reloadFolderPreference() async {
+    _restored = false;
+    _folderPath = null;
+    _folderIndex = {};
+    await ensureRestoredAndResolve(const []);
+    notifyListeners();
+  }
+
   /// Restores the persisted local ticker folder (if any) and eagerly loads
   /// any [tickers] from that folder so startup portfolios work immediately.
   Future<void> ensureRestoredAndResolve(List<String> tickers) async {

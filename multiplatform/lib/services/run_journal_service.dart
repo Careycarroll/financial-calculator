@@ -170,6 +170,16 @@ class RunJournalService extends ChangeNotifier {
     }
   }
 
+  Future<void> reload() async {
+    _loaded = false;
+    _autoLogEnabled = false;
+    _estimatedBytes = 0;
+    _skippedCorruptCount = 0;
+    _lastPersistError = null;
+    _entries.clear();
+    await ensureLoaded();
+  }
+
   Future<void> ensureLoaded() async {
     if (_loaded) return;
     _loaded = true;

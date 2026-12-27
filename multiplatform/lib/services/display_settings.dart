@@ -139,6 +139,11 @@ class DisplaySettings extends ChangeNotifier {
   double get gridRowHeight => _gridRowHeight;
   bool get isNightComfort => _textScale >= 1.15 && _highContrast;
 
+  Future<void> reload() async {
+    _loaded = false;
+    await load();
+  }
+
   Future<void> load() async {
     if (_loaded) return;
     _loaded = true;
@@ -148,20 +153,14 @@ class DisplaySettings extends ChangeNotifier {
       final savedContrast = prefs.getBool(_contrastKey);
       final savedPreset = prefs.getString(_presetKey);
       final savedAccent = prefs.getInt(_accentKey);
-      if (savedScale != null) {
-        _textScale = savedScale.clamp(0.9, 1.5);
-      }
-      if (savedContrast != null) {
-        _highContrast = savedContrast;
-      }
-      if (savedPreset != null) {
-        _presetId = savedPreset;
-      }
+      _textScale = savedScale != null ? savedScale.clamp(0.9, 1.5) : 1.0;
+      _highContrast = savedContrast ?? false;
+      _presetId = savedPreset ?? AppThemePreset.midnightNavy.id;
       _customAccentValue = savedAccent;
       final savedCols = prefs.getInt(_gridColsKey);
       final savedRowH = prefs.getDouble(_gridRowKey);
-      if (savedCols != null) _gridColumns = savedCols.clamp(6, 48);
-      if (savedRowH != null) _gridRowHeight = savedRowH.clamp(16.0, 64.0);
+      _gridColumns = savedCols != null ? savedCols.clamp(6, 48) : 24;
+      _gridRowHeight = savedRowH != null ? savedRowH.clamp(16.0, 64.0) : 28.0;
       notifyListeners();
     } catch (e) {
       DiagnosticsLog.reportRecoverable(

@@ -33,6 +33,30 @@ class RetirementPlanStore extends ChangeNotifier {
   double healthcareShock = 10000;
   double guardrailBandPct = 20.0;
 
+  Future<void> reload() async {
+    step = 0;
+    currentAge = 34;
+    retirementAge = 62;
+    lifeExpectancy = 92;
+    annualIncome = 135000;
+    annualExpenses = 72000;
+    swrPct = 4.0;
+    inflationPct = 2.5;
+    currentSavings = 180000;
+    monthlyContribution = 2500;
+    nominalReturnPct = 8.0;
+    annualVolPct = 13.0;
+    taxDragPct = 10.0;
+    fatTails = false;
+    ssAnnual = 30000;
+    ssStartAge = 67;
+    healthcareShock = 10000;
+    guardrailBandPct = 20.0;
+    _loaded = false;
+    await ensureLoaded();
+    notifyListeners();
+  }
+
   Future<void> ensureLoaded() async {
     if (_loaded) return;
     _loaded = true;

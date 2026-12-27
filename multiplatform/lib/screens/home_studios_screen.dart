@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../navigation/studio_registry.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
+import '../widgets/alerts_digest_card.dart';
 
 class HomeStudiosScreen extends StatefulWidget {
   final List<StudioTool> tools;
@@ -88,7 +89,19 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+              AlertsDigestCard(
+                onOpenToolId: (toolId) {
+                  final match =
+                      widget.tools.where((t) => t.id == toolId).firstOrNull;
+                  if (match != null) {
+                    widget.onOpenTool(match);
+                  } else {
+                    WorkspaceContext.instance.requestOpenTool(toolId);
+                  }
+                },
+              ),
+              const SizedBox(height: 4),
               const Text(
                 'Guided Workflows (Shared Workspace)',
                 style: TextStyle(

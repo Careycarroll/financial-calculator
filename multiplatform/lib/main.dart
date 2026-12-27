@@ -12,12 +12,14 @@ import 'services/display_settings.dart';
 import 'services/hypothesis_store.dart';
 import 'services/mcp_inbox_service.dart';
 import 'services/numeric_watchdog.dart';
+import 'services/portfolio_store.dart';
 import 'services/retirement_plan_store.dart';
 import 'services/workspace_context.dart';
 import 'theme/app_theme.dart';
 import 'widgets/studio_guide_dialog.dart';
 import 'widgets/studio_templates.dart';
 import 'widgets/workspace_assumptions_bar.dart';
+import 'widgets/workspace_backup_dialog.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -115,6 +117,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _allTools = buildStudioTools();
     HypothesisStore.instance.ensureLoaded();
     HypothesisStore.instance.addListener(_onHypothesisStoreChanged);
+    PortfolioStore.instance.ensureLoaded();
     WorkspaceContext.instance.ensureLoaded();
     DisplaySettings.instance.load();
     RetirementPlanStore.instance.ensureLoaded();
@@ -634,6 +637,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ds,
           DiagnosticsLog.instance,
           AutoImportService.instance,
+          WorkspaceContext.instance,
         ]),
         builder: (ctx, _) {
           final pct = (ds.textScale * 100).round();
@@ -922,6 +926,49 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       divisions: 12,
                       label: '${ds.gridRowHeight.round()} px',
                       onChanged: (v) => ds.setGridRowHeight(v),
+                    ),
+                    const Divider(height: 20, color: AppColors.border),
+                    const Text(
+                      'Proactive Alerts & Backup',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        'Show Alerts Digest on Home',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: const Text(
+                        'Surfaces linked portfolio drift breaches and due/overdue thesis reviews.',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                      value: WorkspaceContext.instance.alertsDigestEnabled,
+                      onChanged: (v) =>
+                          WorkspaceContext.instance.setAlertsDigestEnabled(v),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.backup_outlined, size: 16),
+                          label: const Text(
+                            'Export / Restore Backup',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            showWorkspaceBackupDialog(context);
+                          },
+                        ),
+                      ],
                     ),
                     const Divider(height: 20, color: AppColors.border),
                     const Text(

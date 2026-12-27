@@ -125,6 +125,8 @@ class WorkspaceContext extends ChangeNotifier {
   double _riskFreeRateAnnual = 0.03;
   DateWindowPreset _dateWindow = DateWindowPreset.max;
   String? _asOfDate;
+  bool _alertsDigestEnabled = false;
+  DateTime? _alertsDigestSnoozedUntil;
   bool _loaded = false;
 
   GuidedWorkflow? _activeWorkflow;
@@ -143,8 +145,22 @@ class WorkspaceContext extends ChangeNotifier {
   String? get asOfDate => _asOfDate;
   /// Normalized `YYYY-MM` cutoff for monthly return engines, or null = live.
   String? get asOfYm => normalizeAsOfYm(_asOfDate);
+  bool get alertsDigestEnabled => _alertsDigestEnabled;
+  DateTime? get alertsDigestSnoozedUntil => _alertsDigestSnoozedUntil;
+  bool isAlertsDigestSnoozed({DateTime? now}) {
+    final until = _alertsDigestSnoozedUntil;
+    if (until == null) return false;
+    return (now ?? DateTime.now().toUtc()).isBefore(until);
+  }
+  bool isAlertsDigestVisible({DateTime? now}) =>
+      _alertsDigestEnabled && !isAlertsDigestSnoozed(now: now);
   GuidedWorkflow? get activeWorkflow => _activeWorkflow;
   int get workflowStepIndex => _workflowStepIndex;
+
+  Future<void> reload() async {
+    _loaded = false;
+    await ensureLoaded();
+  }
 
   Future<void> ensureLoaded() async {
     if (_loaded) return;
@@ -152,9 +168,8 @@ class WorkspaceContext extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getStringList('${_prefsKey}_tickers');
-      if (raw != null && raw.isNotEmpty) {
-        _activeTickers = raw;
-      }
+      _activeTickers =
+          (raw != null && raw.isNotEmpty) ? raw : ['IJS', 'IWN', 'RZV', 'VBR'];
       final rawWeights = prefs.getString('${_prefsKey}_weights');
       if (rawWeights != null && rawWeights.isNotEmpty) {
         try {
@@ -170,22 +185,30 @@ class WorkspaceContext extends ChangeNotifier {
             e,
           );
         }
+      } else {
+        _weightsPct = {'IJS': 25, 'IWN': 25, 'RZV': 25, 'VBR': 25};
       }
       _basePortfolioId = prefs.getString('${_prefsKey}_base_pf_id');
       _focusTicker = prefs.getString('${_prefsKey}_focus') ?? _activeTickers.first;
       _benchmarkTicker = prefs.getString('${_prefsKey}_bench') ?? 'VOO';
       _riskFreeRateAnnual = prefs.getDouble('${_prefsKey}_rf') ?? 0.03;
       final winName = prefs.getString('${_prefsKey}_win');
-      if (winName != null) {
-        _dateWindow = DateWindowPreset.values.firstWhere(
-          (w) => w.name == winName,
-          orElse: () => DateWindowPreset.max,
-        );
-      }
+      _dateWindow = winName != null
+          ? DateWindowPreset.values.firstWhere(
+              (w) => w.name == winName,
+              orElse: () => DateWindowPreset.max,
+            )
+          : DateWindowPreset.max;
       final savedAsOf = prefs.getString('${_prefsKey}_as_of');
       _asOfDate = (savedAsOf != null && savedAsOf.trim().isNotEmpty)
           ? savedAsOf.trim()
           : null;
+      _alertsDigestEnabled = prefs.getBool('${_prefsKey}_alerts_enabled') ?? false;
+      final rawSnooze = prefs.getString('${_prefsKey}_alerts_snoozed_until');
+      _alertsDigestSnoozedUntil =
+          (rawSnooze != null && rawSnooze.trim().isNotEmpty)
+              ? DateTime.tryParse(rawSnooze.trim())
+              : null;
       notifyListeners();
       // Auto-restore local ticker folder & resolve active base tickers
       await TickerUniverseStore.instance.ensureRestoredAndResolve(_activeTickers);
@@ -213,6 +236,15 @@ class WorkspaceContext extends ChangeNotifier {
         await prefs.setString('${_prefsKey}_as_of', _asOfDate!);
       } else {
         await prefs.remove('${_prefsKey}_as_of');
+      }
+      await prefs.setBool('${_prefsKey}_alerts_enabled', _alertsDigestEnabled);
+      if (_alertsDigestSnoozedUntil != null) {
+        await prefs.setString(
+          '${_prefsKey}_alerts_snoozed_until',
+          _alertsDigestSnoozedUntil!.toUtc().toIso8601String(),
+        );
+      } else {
+        await prefs.remove('${_prefsKey}_alerts_snoozed_until');
       }
     } catch (e) {
       DiagnosticsLog.reportRecoverable(
@@ -347,6 +379,29 @@ class WorkspaceContext extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setAlertsDigestEnabled(bool enabled) {
+    if (_alertsDigestEnabled == enabled) return;
+    _alertsDigestEnabled = enabled;
+    if (enabled) {
+      _alertsDigestSnoozedUntil = null;
+    }
+    _savePrefs();
+    notifyListeners();
+  }
+
+  void snoozeAlertsDigest(Duration duration, {DateTime? now}) {
+    _alertsDigestSnoozedUntil = (now ?? DateTime.now().toUtc()).add(duration);
+    _savePrefs();
+    notifyListeners();
+  }
+
+  void clearAlertsDigestSnooze() {
+    if (_alertsDigestSnoozedUntil == null) return;
+    _alertsDigestSnoozedUntil = null;
+    _savePrefs();
+    notifyListeners();
+  }
+
   void resetDefaults() {
     _activeTickers = ['IJS', 'IWN', 'RZV', 'VBR'];
     _weightsPct = {'IJS': 25, 'IWN': 25, 'RZV': 25, 'VBR': 25};
@@ -356,6 +411,8 @@ class WorkspaceContext extends ChangeNotifier {
     _dateWindow = DateWindowPreset.max;
     _asOfDate = null;
     _basePortfolioId = null;
+    _alertsDigestEnabled = false;
+    _alertsDigestSnoozedUntil = null;
     _savePrefs();
     notifyListeners();
   }
