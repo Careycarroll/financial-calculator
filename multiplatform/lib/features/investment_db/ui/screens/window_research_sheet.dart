@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/market_db.dart';
+import '../../../../theme/app_theme.dart';
 
 class WindowResearchSheet extends StatefulWidget {
   final MarketDb db;
@@ -269,12 +270,12 @@ class _WindowResearchSheetState extends State<WindowResearchSheet> {
                       decoration: const BoxDecoration(
                         border: Border(bottom: BorderSide(color: Color(0xFF21262D))),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Expanded(flex: 3, child: Text('INDICATOR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54))),
-                          Expanded(child: Text('START', textAlign: TextAlign.right, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54))),
-                          Expanded(child: Text('END', textAlign: TextAlign.right, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54))),
-                          SizedBox(width: 84, child: Text('CHANGE', textAlign: TextAlign.right, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54))),
+                          Expanded(flex: 3, child: Text('INDICATOR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary))),
+                          Expanded(child: Text('START', textAlign: TextAlign.right, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary))),
+                          Expanded(child: Text('END', textAlign: TextAlign.right, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary))),
+                          SizedBox(width: 84, child: Text('CHANGE', textAlign: TextAlign.right, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary))),
                         ],
                       ),
                     ),
@@ -292,11 +293,11 @@ class _WindowResearchSheetState extends State<WindowResearchSheet> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(m.label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                                  Text(m.id, style: const TextStyle(fontSize: 10, color: Colors.white38)),
+                                  Text(m.id, style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
                                 ],
                               ),
                             ),
-                            Expanded(child: Text(m.startVal.toStringAsFixed(2), textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: Colors.white70))),
+                            Expanded(child: Text(m.startVal.toStringAsFixed(2), textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: AppColors.ink(0.72)))),
                             Expanded(child: Text(m.endVal.toStringAsFixed(2), textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
                             SizedBox(
                               width: 84,
@@ -306,7 +307,7 @@ class _WindowResearchSheetState extends State<WindowResearchSheet> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: m.delta > 0 ? const Color(0xFFE3B341) : (m.delta < 0 ? const Color(0xFF56D4DD) : Colors.white54),
+                                  color: m.delta > 0 ? const Color(0xFFE3B341) : (m.delta < 0 ? const Color(0xFF56D4DD) : AppColors.textSecondary),
                                 ),
                               ),
                             ),
@@ -320,11 +321,11 @@ class _WindowResearchSheetState extends State<WindowResearchSheet> {
                     ),
                     const SizedBox(height: 8),
                     if (_headlines.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         child: Text(
                           'No archived RSS headlines returned for this window. Try "News in Window" above.',
-                          style: TextStyle(fontSize: 12, color: Colors.white54),
+                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                         ),
                       )
                     else
@@ -344,11 +345,11 @@ class _WindowResearchSheetState extends State<WindowResearchSheet> {
                                     children: [
                                       Text(h.title, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500)),
                                       if (h.pubDate.isNotEmpty)
-                                        Text(h.pubDate, style: const TextStyle(fontSize: 10.5, color: Colors.white38)),
+                                        Text(h.pubDate, style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
                                     ],
                                   ),
                                 ),
-                                const Icon(Icons.open_in_new, size: 15, color: Colors.white38),
+                                Icon(Icons.open_in_new, size: 15, color: AppColors.textMuted),
                               ],
                             ),
                           ),
@@ -374,9 +375,9 @@ class _WindowResearchSheetState extends State<WindowResearchSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontSize: 10.5, color: Colors.white54)),
+          Text(label, style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
           const SizedBox(height: 2),
-          Text(val, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color ?? Colors.white)),
+          Text(val, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color ?? AppColors.textPrimary)),
         ],
       ),
     );

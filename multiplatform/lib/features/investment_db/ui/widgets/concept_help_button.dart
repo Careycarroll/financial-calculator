@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/concept_guide.dart';
+import '../../../../theme/app_theme.dart';
 
 class ConceptHelpButton extends StatelessWidget {
   final String conceptKey;
@@ -51,7 +52,7 @@ class ConceptHelpButton extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
               ],
-              Text(entry.summary, style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
+              Text(entry.summary, style: TextStyle(fontSize: 12.5, color: AppColors.ink(0.72))),
             ],
           ),
           actions: [
@@ -72,7 +73,7 @@ class ConceptHelpButton extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(2),
-        child: Icon(Icons.help_outline, size: size, color: Colors.white38),
+        child: Icon(Icons.help_outline, size: size, color: AppColors.textMuted),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/yahoo_info_service.dart';
 import 'concept_help_button.dart';
+import '../../../../theme/app_theme.dart';
 
 class StyleBoxCard extends StatelessWidget {
   final YahooTickerInfo info;
@@ -94,7 +95,7 @@ class StyleBoxCard extends StatelessWidget {
                           width: 38,
                           child: Text(
                             rowLabels[r],
-                            style: const TextStyle(fontSize: 9.5, color: Colors.white54),
+                            style: TextStyle(fontSize: 9.5, color: AppColors.textSecondary),
                           ),
                         ),
                         for (int c = 0; c < 3; c++)
@@ -117,12 +118,12 @@ class StyleBoxCard extends StatelessWidget {
                       ],
                     ),
                   const SizedBox(height: 4),
-                  const Row(
+                  Row(
                     children: [
                       SizedBox(width: 38),
-                      SizedBox(width: 27, child: Text('Val', textAlign: TextAlign.center, style: TextStyle(fontSize: 9, color: Colors.white54))),
-                      SizedBox(width: 27, child: Text('Bld', textAlign: TextAlign.center, style: TextStyle(fontSize: 9, color: Colors.white54))),
-                      SizedBox(width: 27, child: Text('Gro', textAlign: TextAlign.center, style: TextStyle(fontSize: 9, color: Colors.white54))),
+                      SizedBox(width: 27, child: Text('Val', textAlign: TextAlign.center, style: TextStyle(fontSize: 9, color: AppColors.textSecondary))),
+                      SizedBox(width: 27, child: Text('Bld', textAlign: TextAlign.center, style: TextStyle(fontSize: 9, color: AppColors.textSecondary))),
+                      SizedBox(width: 27, child: Text('Gro', textAlign: TextAlign.center, style: TextStyle(fontSize: 9, color: AppColors.textSecondary))),
                     ],
                   ),
                 ],
@@ -149,8 +150,8 @@ class StyleBoxCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('52W Low: \$${lo.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11, color: Colors.white54)),
-                Text('52W High: \$${hi.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                Text('52W Low: \$${lo.toStringAsFixed(2)}', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                Text('52W High: \$${hi.toStringAsFixed(2)}', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
               ],
             ),
             const SizedBox(height: 4),
@@ -187,7 +188,7 @@ class StyleBoxCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+        Text(label, style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
         Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
       ],
     );

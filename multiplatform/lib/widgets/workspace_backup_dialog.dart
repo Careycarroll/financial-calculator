@@ -174,9 +174,9 @@ class _WorkspaceBackupDialogState extends State<_WorkspaceBackupDialog> {
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border, width: 1.5),
+        side: BorderSide(color: AppColors.border, width: 1.5),
       ),
-      title: const Row(
+      title: Row(
         children: [
           Icon(Icons.backup_outlined, color: AppColors.accent, size: 20),
           SizedBox(width: 8),
@@ -193,7 +193,7 @@ class _WorkspaceBackupDialogState extends State<_WorkspaceBackupDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Exports and restores non-secret settings, portfolios, run journal (v2), '
                 'hypotheses, retirement plan, synthetic benchmarks, chart preferences, '
                 'and dashboard layouts. API keys (e.g. FRED) and transient caches are excluded.',
@@ -216,8 +216,8 @@ class _WorkspaceBackupDialogState extends State<_WorkspaceBackupDialog> {
                   ),
                 ],
               ),
-              const Divider(height: 24, color: AppColors.border),
-              const Text(
+              Divider(height: 24, color: AppColors.border),
+              Text(
                 'Restore Backup',
                 style: TextStyle(
                   fontSize: 12.5,
@@ -269,7 +269,7 @@ class _WorkspaceBackupDialogState extends State<_WorkspaceBackupDialog> {
                       Text(
                         'Preview · schema v${preview.schemaVersion}'
                         '${preview.exportedAt != null ? ' · ${preview.exportedAt}' : ''}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: AppColors.accent,
@@ -277,7 +277,7 @@ class _WorkspaceBackupDialogState extends State<_WorkspaceBackupDialog> {
                       ),
                       const SizedBox(height: 6),
                       if (preview.isEmpty)
-                        const Text(
+                        Text(
                           'Backup contains no recognized non-secret sections.',
                           style: TextStyle(
                             fontSize: 11.5,
@@ -288,7 +288,7 @@ class _WorkspaceBackupDialogState extends State<_WorkspaceBackupDialog> {
                         for (final line in preview.toSummaryLines())
                           Text(
                             '• $line',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
                               color: AppColors.textPrimary,
                             ),
@@ -298,7 +298,7 @@ class _WorkspaceBackupDialogState extends State<_WorkspaceBackupDialog> {
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
                             '⚠ $w',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               color: AppColors.warning,
                             ),
@@ -352,14 +352,14 @@ class _WorkspaceBackupDialogState extends State<_WorkspaceBackupDialog> {
                 const SizedBox(height: 10),
                 Text(
                   _errorMessage!,
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.negative),
+                  style: TextStyle(fontSize: 11.5, color: AppColors.negative),
                 ),
               ],
               if (_statusMessage != null) ...[
                 const SizedBox(height: 10),
                 Text(
                   _statusMessage!,
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.positive),
+                  style: TextStyle(fontSize: 11.5, color: AppColors.positive),
                 ),
               ],
             ],

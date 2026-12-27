@@ -115,7 +115,7 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -343,7 +343,7 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Reference Benchmark (MKT)',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
@@ -555,7 +555,7 @@ class _CapmRegressionScreenState extends State<CapmRegressionScreen> {
             DataCell(
               Text(
                 '${(a.risk.maxDrawdown * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           ],

@@ -17,6 +17,7 @@ import 'data/sync_service.dart';
 import 'state/research_controller.dart';
 import 'ui/screens/research_home_screen.dart';
 import 'ui/screens/setup_screen.dart';
+import '../../theme/app_theme.dart';
 
 /// Lazy SQLite launcher for `Investment Database` studios.
 /// Guards local DB access behind `!kIsWeb` so web builds stay green.
@@ -81,13 +82,13 @@ class _InvestmentDbStudioLauncherState
     if (kIsWeb) {
       return Scaffold(
         appBar: AppBar(title: Text(widget.title)),
-        body: const Center(
+        body: Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
               'This studio uses the local SQLite market database and is available on desktop/mobile builds.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70),
+              style: TextStyle(color: AppColors.ink(0.72)),
             ),
           ),
         ),
@@ -113,7 +114,7 @@ class _InvestmentDbStudioLauncherState
                 Text(
                   _error ?? 'Market database unavailable.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70),
+                  style: TextStyle(color: AppColors.ink(0.72)),
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
@@ -229,13 +230,13 @@ class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
     if (kIsWeb) {
       return Scaffold(
         appBar: AppBar(title: const Text('Market DB Setup & Pipeline')),
-        body: const Center(
+        body: Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
               'Local SQLite setup is available on desktop/mobile builds.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70),
+              style: TextStyle(color: AppColors.ink(0.72)),
             ),
           ),
         ),

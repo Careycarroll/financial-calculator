@@ -32,7 +32,7 @@ class AllocationDonutChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final positiveSlices = slices.where((s) => s.valuePct > 0).toList();
     if (positiveSlices.isEmpty) {
-      return const SizedBox(
+      return SizedBox(
         height: 180,
         child: Center(
           child: Text(
@@ -125,7 +125,7 @@ class AllocationDonutChart extends StatelessWidget {
                     child: Text(
                       s.label,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
@@ -137,7 +137,7 @@ class AllocationDonutChart extends StatelessWidget {
                     child: Text(
                       '${s.valuePct.toStringAsFixed(1)}%',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
                       ),
@@ -313,7 +313,7 @@ class AnnualComparisonBarChart extends StatelessWidget {
           child: Text(
             label,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
         ),
       ],
@@ -867,7 +867,7 @@ class _BoxWhiskerPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '${val.toStringAsFixed(1)}%',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 10),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -959,7 +959,7 @@ class _BoxWhiskerPainter extends CustomPainter {
     final stp = TextPainter(
       text: TextSpan(
         text: summary,
-        style: const TextStyle(
+        style: TextStyle(
           color: AppColors.textSecondary,
           fontSize: 10.5,
           fontWeight: FontWeight.w500,
@@ -1026,7 +1026,7 @@ class FrontierTransitionChart extends StatelessWidget {
                     child: Text(
                       tickers[i],
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         color: AppColors.textSecondary,
                       ),

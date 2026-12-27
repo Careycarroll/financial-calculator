@@ -92,7 +92,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
               width: 132,
               child: Text(
                 label,
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
             ),
             Expanded(
@@ -152,7 +152,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Account Buckets & Flat Tax Rates',
                   style: TextStyle(
                     fontSize: 13.5,
@@ -196,7 +196,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
               DataRow(
                 cells: [
                   DataCell(Text(p.asset.label, style: const TextStyle(fontWeight: FontWeight.w600))),
-                  DataCell(Text(p.primaryBucket, style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700))),
+                  DataCell(Text(p.primaryBucket, style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700))),
                   DataCell(Text(_fmtK(p.rothDollars))),
                   DataCell(Text(_fmtK(p.traditionalDollars))),
                   DataCell(Text(_fmtK(p.taxableDollars))),
@@ -235,7 +235,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
               width: 140,
               child: Text(
                 label,
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
             ),
             Expanded(
@@ -297,7 +297,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Conversion Ladder Parameters',
                   style: TextStyle(
                     fontSize: 13.5,
@@ -371,7 +371,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
               width: 140,
               child: Text(
                 label,
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
             ),
             Expanded(
@@ -429,7 +429,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Tax-Loss Harvesting Parameters',
                   style: TextStyle(
                     fontSize: 13.5,
@@ -445,7 +445,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                 const SizedBox(height: 8),
                 Text(
                   report.washSaleNote,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontStyle: FontStyle.italic,
                     color: AppColors.warning,
@@ -641,7 +641,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                                 spacing: 8,
                                 runSpacing: 8,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Current Tax Rate Source',
                                     style: TextStyle(
                                       fontSize: 12,
@@ -704,7 +704,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                                   ),
                                   child: Text(
                                     'Taxable: ${_fmtK(taxEst.taxableIncome)} · Fed Marginal: ${taxEst.federalMarginalPct.toStringAsFixed(0)}% + State: ${_stateTaxPct.toStringAsFixed(0)}% = ${taxEst.totalMarginalPct.toStringAsFixed(0)}% (Fed Eff: ${taxEst.federalEffectivePct.toStringAsFixed(1)}%)',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.accent,
@@ -856,7 +856,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      const Card(
+                      Card(
                         child: Padding(
                           padding: EdgeInsets.all(16),
                           child: Column(
@@ -954,7 +954,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                                       res.winner == 'Tie'
                                           ? 'Difference is under \$500 in real dollars'
                                           : '+${_fmtK(res.advantageDollars)} more after-tax spendable wealth',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.textPrimary,
@@ -966,7 +966,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                               const SizedBox(height: 8),
                               Text(
                                 'Break-even retirement tax rate is ${res.breakEvenRetirementTaxPct.toStringAsFixed(1)}%. If your effective tax rate in retirement is below ${res.breakEvenRetirementTaxPct.toStringAsFixed(1)}%, Traditional comes out ahead; above it, Roth wins.',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   color: AppColors.textSecondary,
                                 ),
@@ -1102,7 +1102,7 @@ class _RothTraditionalScreenState extends State<RothTraditionalScreen> {
                                   .toList(),
                             ),
                           ),
-                          const DashboardItem(
+                          DashboardItem(
                             id: 'rt_concepts',
                             title: 'How to Decide: Key Concepts',
                             defaultSpan: 6,

@@ -7,6 +7,7 @@ class AppThemePreset {
   final String id;
   final String name;
   final String description;
+  final Brightness brightness;
   final Color bg;
   final Color surface;
   final Color surfaceElevated;
@@ -19,6 +20,7 @@ class AppThemePreset {
     required this.id,
     required this.name,
     required this.description,
+    this.brightness = Brightness.dark,
     required this.bg,
     required this.surface,
     required this.surfaceElevated,
@@ -27,6 +29,8 @@ class AppThemePreset {
     required this.positive,
     required this.negative,
   });
+
+  bool get isLight => brightness == Brightness.light;
 
   static const midnightNavy = AppThemePreset(
     id: 'midnight_navy',
@@ -93,12 +97,27 @@ class AppThemePreset {
     negative: Color(0xFFF87171),
   );
 
+  static const crispDaylight = AppThemePreset(
+    id: 'crisp_daylight',
+    name: 'Crisp Daylight',
+    description: 'Clean high-contrast light',
+    brightness: Brightness.light,
+    bg: Color(0xFFF4F6FA),
+    surface: Color(0xFFFFFFFF),
+    surfaceElevated: Color(0xFFE9EEF6),
+    border: Color(0xFFCBD5E1),
+    accent: Color(0xFF0369A1),
+    positive: Color(0xFF047857),
+    negative: Color(0xFFB91C1C),
+  );
+
   static const List<AppThemePreset> all = [
     midnightNavy,
     koyfinCharcoal,
     linearSlate,
     emeraldQuant,
     amberTerminal,
+    crispDaylight,
   ];
 
   static AppThemePreset byId(String? id) {
@@ -114,6 +133,7 @@ class DisplaySettings extends ChangeNotifier {
   static const _scaleKey = 'fc_display_text_scale_v1';
   static const _contrastKey = 'fc_display_high_contrast_v1';
   static const _presetKey = 'fc_display_theme_preset_v1';
+  static const _themeModeKey = 'fc_display_theme_mode_v1';
   static const _accentKey = 'fc_display_custom_accent_v1';
   static const _gridColsKey = 'fc_display_grid_cols_v1';
   static const _gridRowKey = 'fc_display_grid_row_h_v1';
@@ -124,6 +144,7 @@ class DisplaySettings extends ChangeNotifier {
   double _textScale = 1.0;
   bool _highContrast = false;
   String _presetId = AppThemePreset.midnightNavy.id;
+  String _themeModeName = 'dark';
   int? _customAccentValue;
   int _gridColumns = 24;
   double _gridRowHeight = 28;
@@ -132,12 +153,61 @@ class DisplaySettings extends ChangeNotifier {
   double get textScale => _textScale;
   bool get highContrast => _highContrast;
   AppThemePreset get preset => AppThemePreset.byId(_presetId);
+  String get themeModeName => _themeModeName;
+  bool get isDarkMode => _themeModeName == 'dark';
+  bool get isLightMode => _themeModeName == 'light';
+  bool get isSystemMode => _themeModeName == 'system';
   Color? get customAccent =>
       _customAccentValue != null ? Color(_customAccentValue!) : null;
   Color get effectiveAccent => customAccent ?? preset.accent;
   int get gridColumns => _gridColumns;
   double get gridRowHeight => _gridRowHeight;
   bool get isNightComfort => _textScale >= 1.15 && _highContrast;
+
+  /// Resolves the active [AppThemePreset] for the given platform brightness.
+  AppThemePreset effectivePreset(Brightness platformBrightness) {
+    final wantLight = switch (_themeModeName) {
+      'light' => true,
+      'dark' => false,
+      _ => platformBrightness == Brightness.light,
+    };
+    final p = preset;
+    if (wantLight) {
+      return p.isLight ? p : AppThemePreset.crispDaylight;
+    }
+    return p.isLight ? AppThemePreset.midnightNavy : p;
+  }
+
+  Future<void> setThemeModeName(String mode) async {
+    final normalized = switch (mode) {
+      'light' || 'system' || 'dark' => mode,
+      _ => 'dark',
+    };
+    if (normalized == _themeModeName) return;
+    _themeModeName = normalized;
+    if (normalized == 'light' && !preset.isLight) {
+      _presetId = AppThemePreset.crispDaylight.id;
+      _customAccentValue = null;
+    } else if (normalized == 'dark' && preset.isLight) {
+      _presetId = AppThemePreset.midnightNavy.id;
+      _customAccentValue = null;
+    }
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_themeModeKey, _themeModeName);
+      await prefs.setString(_presetKey, _presetId);
+      if (_customAccentValue == null) {
+        await prefs.remove(_accentKey);
+      }
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'DisplaySettings',
+        'Failed to save theme mode',
+        e,
+      );
+    }
+  }
 
   Future<void> reload() async {
     _loaded = false;
@@ -152,10 +222,14 @@ class DisplaySettings extends ChangeNotifier {
       final savedScale = prefs.getDouble(_scaleKey);
       final savedContrast = prefs.getBool(_contrastKey);
       final savedPreset = prefs.getString(_presetKey);
+      final savedMode = prefs.getString(_themeModeKey);
       final savedAccent = prefs.getInt(_accentKey);
       _textScale = savedScale != null ? savedScale.clamp(0.9, 1.5) : 1.0;
       _highContrast = savedContrast ?? false;
       _presetId = savedPreset ?? AppThemePreset.midnightNavy.id;
+      _themeModeName = (savedMode == 'light' || savedMode == 'system' || savedMode == 'dark')
+          ? savedMode!
+          : (AppThemePreset.byId(_presetId).isLight ? 'light' : 'dark');
       _customAccentValue = savedAccent;
       final savedCols = prefs.getInt(_gridColsKey);
       final savedRowH = prefs.getDouble(_gridRowKey);
@@ -172,13 +246,21 @@ class DisplaySettings extends ChangeNotifier {
   }
 
   Future<void> setPreset(String presetId) async {
-    if (presetId == _presetId && _customAccentValue == null) return;
+    final nextPreset = AppThemePreset.byId(presetId);
+    final nextMode = nextPreset.isLight ? 'light' : 'dark';
+    if (presetId == _presetId &&
+        _themeModeName == nextMode &&
+        _customAccentValue == null) {
+      return;
+    }
     _presetId = presetId;
+    _themeModeName = nextMode;
     _customAccentValue = null;
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_presetKey, _presetId);
+      await prefs.setString(_themeModeKey, _themeModeName);
       await prefs.remove(_accentKey);
     } catch (e) {
       DiagnosticsLog.reportRecoverable(

@@ -260,7 +260,7 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     '1. Local Files & Folder Import',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
@@ -272,7 +272,7 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                     store.supportsFolderScan
                         ? 'Browse to a folder of Stooq (.us.txt) or Yahoo (.csv) files to index by filename, or pick individual files.'
                         : 'Running in Web browser — pick one or more .csv / .txt files from your computer, or paste rows below.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       color: AppColors.textSecondary,
                     ),
@@ -326,14 +326,14 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                     const SizedBox(height: 6),
                     Text(
                       'Active index: ${store.indexedCount} tickers in ${store.folderPath}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppColors.positive,
                       ),
                     ),
                   ],
-                  const Divider(color: AppColors.border, height: 24),
-                  const Text(
+                  Divider(color: AppColors.border, height: 24),
+                  Text(
                     '2. Paste Excel / CSV / TSV / Stooq Data & Map Columns',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
@@ -380,10 +380,10 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
                     ),
                   ],
                   if (store.importedFunds.isNotEmpty) ...[
-                    const Divider(color: AppColors.border, height: 24),
+                    Divider(color: AppColors.border, height: 24),
                     Text(
                       'Loaded Custom / Local Tickers (${store.importedFunds.length})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
                       ),
@@ -556,7 +556,7 @@ class _TickerImportDialogState extends State<_TickerImportDialog> {
       children: [
         Text(
           '$label: ',
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         DropdownButton<int>(
           value: value,

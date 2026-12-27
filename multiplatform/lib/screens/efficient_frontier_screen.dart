@@ -160,7 +160,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -373,7 +373,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 optError,
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           )
@@ -587,7 +587,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Efficient Frontier Configuration',
               style: TextStyle(
                 fontSize: 15,
@@ -625,7 +625,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                 effectiveEndYear,
               )
             else ...[
-              const Text(
+              Text(
                 'Optimization Objective',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
@@ -876,7 +876,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
           onChanged: (v) => setState(() => _groupConstraints = v),
         ),
         if (_groupConstraints) ...[
-          const Text(
+          Text(
             'Asset Group Assignment (tap to toggle A/B)',
             style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
@@ -979,7 +979,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
               Flexible(
                 child: Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textSecondary,
@@ -1182,7 +1182,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
             DataCell(
               Text(
                 s.sharpeRatio.toStringAsFixed(2),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: AppColors.accent,
                 ),
@@ -1215,7 +1215,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
+                        Text(
                           'Walk-Forward Out-of-Sample Validation',
                           style: TextStyle(
                             fontSize: 15,
@@ -1234,7 +1234,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                       wf == null
                           ? 'Requires at least ${_wfLookbackMonths + 6} overlapping months'
                           : 'Rolling ${_wfLookbackMonths}M lookback · Quarterly OOS rebalance (${wf.rebalanceCount} rebalances, ${wf.dates.length}M realized)',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
                       ),
@@ -1338,7 +1338,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
                             DataCell(
                               Text(
                                 '${(s.maxDrawdown * 100).toStringAsFixed(1)}%',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppColors.negative,
                                 ),
                               ),
@@ -1388,7 +1388,7 @@ class _EfficientFrontierScreenState extends State<EfficientFrontierScreen> {
               DataCell(
                 Text(
                   res.frontier[i].sharpeRatio.toStringAsFixed(2),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.accent,
                     fontWeight: FontWeight.w600,
                   ),

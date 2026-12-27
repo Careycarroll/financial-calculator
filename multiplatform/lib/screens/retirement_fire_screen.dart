@@ -464,7 +464,7 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
                             DataCell(
                               Text(
                                 _fmtK(r.annualGrowth),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppColors.positive,
                                 ),
                               ),
@@ -481,7 +481,7 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
                             DataCell(
                               Text(
                                 _fmtK(r.realBalance),
-                                style: const TextStyle(color: AppColors.accent),
+                                style: TextStyle(color: AppColors.accent),
                               ),
                             ),
                           ],
@@ -913,7 +913,7 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
                 dense: true,
                 title: Row(
                   children: [
-                    const Flexible(
+                    Flexible(
                       child: Text(
                         'Fat-Tail Student-t (df=5)',
                         style: TextStyle(

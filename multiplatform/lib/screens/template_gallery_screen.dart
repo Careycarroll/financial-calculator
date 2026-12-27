@@ -162,7 +162,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.surface,
             border: Border(bottom: BorderSide(color: AppColors.border)),
           ),
@@ -172,7 +172,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
             spacing: 12,
             runSpacing: 10,
             children: [
-              const Text(
+              Text(
                 'Page Template Preview:',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
@@ -344,7 +344,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
                         'AssumptionAuditor status: '
                         '${demoAudit.safeForAutomation ? 'PASS (safe for automation)' : 'BLOCKED'} · '
                         '${demoAudit.flags.length} flag(s). Use the ⋮ menu above to test Ticker Picker, Export Menu, JSON I/O, and Show Your Work (ƒ).',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           color: AppColors.textPrimary,
                         ),
@@ -436,7 +436,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
               subtitle: 'Selected benchmark/fund',
               valueColor: AppColors.accent,
             ),
-            const ScorecardMetric(
+            ScorecardMetric(
               title: 'Annualized Alpha',
               value: '+2.45%*',
               subtitle: 't = 2.18 (p = 0.031)',
@@ -447,7 +447,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
               value: '93.8%',
               subtitle: 'Adj R²: 93.4%',
             ),
-            const ScorecardMetric(
+            ScorecardMetric(
               title: 'Max Drawdown',
               value: '-24.4%',
               subtitle: 'Peak-to-trough',
@@ -496,7 +496,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
                 DataCell(
                   Text(
                     l.stars,
-                    style: const TextStyle(color: AppColors.warning),
+                    style: TextStyle(color: AppColors.warning),
                   ),
                 ),
               ],
@@ -808,7 +808,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
                 DataCell(
                   Text(
                     c.$1,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: AppColors.accent,
                     ),

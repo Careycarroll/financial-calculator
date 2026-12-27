@@ -19,6 +19,7 @@ import '../widgets/quant_metrics_card.dart';
 import '../widgets/rsi_chart_panel.dart';
 import '../widgets/style_box_card.dart';
 import '../widgets/sub_pane_charts.dart';
+import '../../../../theme/app_theme.dart';
 
 enum _SortCol { ticker, type, category, lastPrice, chg1dPct, dollarVolM }
 
@@ -652,7 +653,7 @@ class _MarketsScreenState extends State<MarketsScreen> {
               const SizedBox(width: 10),
               Text(
                 '${rows.length} tickers',
-                style: const TextStyle(fontSize: 12, color: Colors.white60),
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
               IconButton(
                 tooltip: 'Reload tickers',
@@ -676,7 +677,7 @@ class _MarketsScreenState extends State<MarketsScreen> {
               final isSelected = _selected?.id == item.id;
               final chg = item.chg1dPct;
               final chgColor = chg == null
-                  ? Colors.white54
+                  ? AppColors.textSecondary
                   : chg >= 0
                       ? const Color(0xFF3FB950)
                       : const Color(0xFFF85149);
@@ -704,9 +705,9 @@ class _MarketsScreenState extends State<MarketsScreen> {
                         flex: 2,
                         child: Text(
                           item.label.toUpperCase(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Colors.white70,
+                            color: AppColors.ink(0.72),
                           ),
                         ),
                       ),
@@ -714,9 +715,9 @@ class _MarketsScreenState extends State<MarketsScreen> {
                         flex: 2,
                         child: Text(
                           _fmtCategory(item.group),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Colors.white60,
+                            color: AppColors.textSecondary,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -752,9 +753,9 @@ class _MarketsScreenState extends State<MarketsScreen> {
                               ? '—'
                               : '\$${item.dollarVolM!.toStringAsFixed(1)}M',
                           textAlign: TextAlign.right,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Colors.white60,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ),
@@ -789,7 +790,7 @@ class _MarketsScreenState extends State<MarketsScreen> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: active ? const Color(0xFF58A6FF) : Colors.white60,
+                    color: active ? const Color(0xFF58A6FF) : AppColors.textSecondary,
                   ),
                 ),
                 if (active)
@@ -824,11 +825,11 @@ class _MarketsScreenState extends State<MarketsScreen> {
   Widget _buildDetailPanel() {
     final sel = _selected;
     if (sel == null) {
-      return const Center(
+      return Center(
         child: Text(
           'Select a ticker from the table to inspect price history, 52W range, style box, and stats.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white54),
+          style: TextStyle(color: AppColors.textSecondary),
         ),
       );
     }
@@ -872,7 +873,7 @@ class _MarketsScreenState extends State<MarketsScreen> {
                       '${sel.label.toUpperCase()} • ${_fmtCategory(sel.group)}'
                       '${info?.sector != null ? ' • ${info!.sector}' : ''}',
                       style:
-                          const TextStyle(fontSize: 12, color: Colors.white60),
+                          TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -1295,9 +1296,9 @@ class _MarketsScreenState extends State<MarketsScreen> {
           border: Border.all(color: const Color(0xFF21262D)),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: const Text(
+        child: Text(
           'No price history loaded for this ticker.',
-          style: TextStyle(color: Colors.white54),
+          style: TextStyle(color: AppColors.textSecondary),
         ),
       );
     }
@@ -1358,7 +1359,7 @@ class _MarketsScreenState extends State<MarketsScreen> {
                 reservedSize: 48,
                 getTitlesWidget: (v, _) => Text(
                   '\$${v.toStringAsFixed(0)}',
-                  style: const TextStyle(fontSize: 10, color: Colors.white54),
+                  style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
                 ),
               ),
             ),
@@ -1416,7 +1417,7 @@ class _MarketsScreenState extends State<MarketsScreen> {
                 children: [
                   Text(
                     e.$1,
-                    style: const TextStyle(fontSize: 10, color: Colors.white54),
+                    style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 2),
                   Text(

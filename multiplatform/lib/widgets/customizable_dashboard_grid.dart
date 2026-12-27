@@ -547,7 +547,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
         Row(
           children: [
             if (_editMode)
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Drag header to move · Drag bottom-right corner to resize',
                   overflow: TextOverflow.ellipsis,
@@ -578,7 +578,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Text(
                     'Hidden (${hidden.length})',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       color: AppColors.textSecondary,
                     ),
@@ -588,7 +588,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
               const SizedBox(width: 4),
             ],
             if (_editMode) ...[
-              const Text('Cols:',
+              Text('Cols:',
                   style:
                       TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
               const SizedBox(width: 4),
@@ -596,7 +596,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
                 value: _columns,
                 isDense: true,
                 underline: const SizedBox.shrink(),
-                style: const TextStyle(fontSize: 11, color: AppColors.textPrimary),
+                style: TextStyle(fontSize: 11, color: AppColors.textPrimary),
                 items: [
                   for (final v in ({6, 12, 18, 24, 36, 48, _columns}.toList()..sort()))
                     DropdownMenuItem(value: v, child: Text('$v')),
@@ -613,7 +613,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
                 },
               ),
               const SizedBox(width: 10),
-              const Text('Row:',
+              Text('Row:',
                   style:
                       TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
               const SizedBox(width: 4),
@@ -621,7 +621,7 @@ class _CustomizableDashboardGridState extends State<CustomizableDashboardGrid> {
                 value: _rowHeight,
                 isDense: true,
                 underline: const SizedBox.shrink(),
-                style: const TextStyle(fontSize: 11, color: AppColors.textPrimary),
+                style: TextStyle(fontSize: 11, color: AppColors.textPrimary),
                 items: [
                   for (final v in ({16.0, 28.0, 40.0, 52.0, 64.0, _rowHeight}.toList()..sort()))
                     DropdownMenuItem(value: v, child: Text('${v.round()}px')),

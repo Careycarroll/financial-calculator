@@ -235,7 +235,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Bond & Curve Configuration',
               style: TextStyle(
                 fontSize: 15,
@@ -305,7 +305,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Flexible(
+                Flexible(
                   child: Text(
                     'Coupon Frequency',
                     overflow: TextOverflow.ellipsis,
@@ -346,7 +346,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                const Flexible(
+                Flexible(
                   child: Text(
                     'Yield Curve Regime',
                     overflow: TextOverflow.ellipsis,
@@ -387,7 +387,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                const Flexible(
+                Flexible(
                   child: Text(
                     'Bond Tax Regime',
                     overflow: TextOverflow.ellipsis,
@@ -486,7 +486,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Flexible(
+                Flexible(
                   child: Text(
                     'Ladder / Barbell Strategy',
                     overflow: TextOverflow.ellipsis,
@@ -634,7 +634,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             DataCell(
               Text(
                 '\$${res.totalRealProceeds.toStringAsFixed(2)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.accent,
                 ),
@@ -643,7 +643,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             DataCell(
               Text(
                 '-\$${inflErosion.toStringAsFixed(2)}',
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           ],
@@ -681,7 +681,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             DataCell(
               Text(
                 '-\$${inflErosion.toStringAsFixed(2)}',
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           ],
@@ -709,7 +709,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             DataCell(
               Text(
                 '-${_inflationPct.toStringAsFixed(2)}%/yr',
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           ],
@@ -785,7 +785,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             DataCell(
               Text(
                 '${(tax.afterTaxYield * 100).toStringAsFixed(2)}%',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.positive,
                 ),
@@ -804,7 +804,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             DataCell(
               Text(
                 '${(tax.corpEquivalentYield * 100).toStringAsFixed(2)}%',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.accent,
                 ),
@@ -837,7 +837,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             DataCell(
               Text(
                 '+\$${h.couponIncome.toStringAsFixed(2)}',
-                style: const TextStyle(color: AppColors.positive),
+                style: TextStyle(color: AppColors.positive),
               ),
             ),
           ],
@@ -853,7 +853,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             DataCell(
               Text(
                 '+\$${h.reinvestmentIncome.toStringAsFixed(2)}',
-                style: const TextStyle(color: AppColors.positive),
+                style: TextStyle(color: AppColors.positive),
               ),
             ),
           ],
@@ -941,7 +941,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             DataCell(
               Text(
                 '${l.weightedModDuration.toStringAsFixed(2)} yrs',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: AppColors.accent,
                 ),
@@ -1199,7 +1199,7 @@ class _FixedIncomeScreenState extends State<FixedIncomeScreen> {
             DataCell(
               Text(
                 '\$${cf.presentValue.toStringAsFixed(2)}',
-                style: const TextStyle(color: AppColors.accent),
+                style: TextStyle(color: AppColors.accent),
               ),
             ),
           ],

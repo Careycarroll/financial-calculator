@@ -621,7 +621,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 children: [
                   Text(
                     h.eventSummary,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       color: AppColors.textSecondary,
                     ),
@@ -647,7 +647,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                     const SizedBox(height: 6),
                     Text(
                       dbStatus!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         color: AppColors.textSecondary,
                       ),
@@ -669,7 +669,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                         '${snapshotCheck!.shortId(snapshotCheck!.pinnedId)} vs current '
                         '${snapshotCheck!.shortId(snapshotCheck!.currentId)}. '
                         'Historical prices on/before entry may have been restated (split/dividend).',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           color: AppColors.warning,
                         ),
@@ -1153,7 +1153,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
               children: [
                 Text(
                   'Confidence: $_confidence / 5',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12, color: AppColors.textSecondary),
                 ),
                 Expanded(
@@ -1567,7 +1567,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
-                  const Icon(Icons.edit_note,
+                  Icon(Icons.edit_note,
                       size: 36, color: AppColors.textSecondary),
                   const SizedBox(height: 8),
                   const Text(
@@ -1575,7 +1575,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Create a thesis in the "New Thesis" tab or import one via ⋮ → JSON I/O.',
                     style: TextStyle(
                         fontSize: 12, color: AppColors.textSecondary),
@@ -1643,24 +1643,24 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
               runSpacing: 4,
               children: [
                 Text(h.asOfDate,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11.5, color: AppColors.textSecondary)),
                 Text(h.affectedTickers.join(', '),
                     style: const TextStyle(
                         fontSize: 11.5, fontWeight: FontWeight.w600)),
                 Text('vs ${h.benchmarkTicker}',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11.5, color: AppColors.textSecondary)),
                 if (h.counterfactualTicker != null)
                   Text('CF ${h.counterfactualTicker}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11.5, color: AppColors.textSecondary)),
                 Text('${h.horizonDays}d',
                     style: const TextStyle(fontSize: 11.5)),
                 Text('${h.category.label} · ${h.direction.label}',
                     style: const TextStyle(fontSize: 11.5)),
                 Text('Decision: ${h.decision.label}',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11.5, color: AppColors.accent)),
                 Text('Conf: ${h.confidence}/5',
                     style: const TextStyle(fontSize: 11.5)),
@@ -1674,7 +1674,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                     ),
                     child: Text(
                       _shortRunId(h.dataSnapshotId!),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         fontFamily: 'monospace',
                         color: AppColors.textSecondary,
@@ -1691,7 +1691,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
               const SizedBox(height: 4),
               Text(
                 'Invalidation: ${h.invalidationNote}',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12, color: AppColors.textSecondary),
               ),
             ],
@@ -1702,7 +1702,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text(
+                  Text(
                     'Runs:',
                     style: TextStyle(
                         fontSize: 11, color: AppColors.textSecondary),
@@ -1731,22 +1731,22 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 children: [
                   if (h.macroContext!.vix != null)
                     Text('VIX ${h.macroContext!.vix!.toStringAsFixed(1)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11, color: AppColors.textSecondary)),
                   if (h.macroContext!.spy1mPct != null)
                     Text(
                         'SPY 1M ${(h.macroContext!.spy1mPct! * 100).toStringAsFixed(1)}%',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11, color: AppColors.textSecondary)),
                   if (h.macroContext!.spy3mPct != null)
                     Text(
                         'SPY 3M ${(h.macroContext!.spy3mPct! * 100).toStringAsFixed(1)}%',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11, color: AppColors.textSecondary)),
                   if (h.macroContext!.treasury10yPct != null)
                     Text(
                         '10Y ${(h.macroContext!.treasury10yPct! * 100).toStringAsFixed(2)}%',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11, color: AppColors.textSecondary)),
                 ],
               ),
@@ -1816,7 +1816,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                             ),
                             if (a.url != null && a.url!.trim().isNotEmpty) ...[
                               const SizedBox(width: 4),
-                              const Icon(
+                              Icon(
                                 Icons.open_in_new,
                                 size: 11,
                                 color: AppColors.accent,
@@ -1832,7 +1832,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                             a.excerpt!,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10.5,
                               color: AppColors.textSecondary,
                               fontStyle: FontStyle.italic,
@@ -1901,7 +1901,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                   ),
                   Text(
                     'Friction: ${review.frictionBps.toStringAsFixed(1)} bps',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 12, color: AppColors.textSecondary),
                   ),
                 ],
@@ -1910,7 +1910,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 const SizedBox(height: 4),
                 Text(
                   'Post-mortem: ${review.postMortemNote}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12, color: AppColors.textSecondary),
                 ),
               ],
@@ -1981,7 +1981,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 const SizedBox(width: 6),
                 IconButton(
                   tooltip: 'Delete hypothesis',
-                  icon: const Icon(Icons.delete_outline,
+                  icon: Icon(Icons.delete_outline,
                       size: 18, color: AppColors.textSecondary),
                   onPressed: () => _store.deleteHypothesis(h.id),
                 ),
@@ -2000,7 +2000,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     );
 
     if (summary.totalReviewed == 0) {
-      return const Card(
+      return Card(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
@@ -2080,7 +2080,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(label,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11.5, color: AppColors.textSecondary)),
               const SizedBox(height: 4),
               Text(value,
@@ -2113,7 +2113,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                 4: FlexColumnWidth(1.4),
               },
               children: [
-                const TableRow(
+                TableRow(
                   children: [
                     Text('Bucket',
                         style: TextStyle(
@@ -2371,7 +2371,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
             const Divider(height: 24),
             if (errorMsg != null)
               Text(errorMsg,
-                  style: const TextStyle(color: AppColors.negative))
+                  style: TextStyle(color: AppColors.negative))
             else if (result != null) ...[
               Row(
                 children: [
@@ -2571,7 +2571,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
             availableRuns.isEmpty
                 ? 'Pin runs via any studio\'s JSON I/O → Export JSON → Pin Run.'
                 : 'No runs attached yet.',
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
           )
         else
           Wrap(
@@ -2840,7 +2840,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
         ],
         const SizedBox(height: 12),
         if (allEntries.isEmpty)
-          const Card(
+          Card(
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Column(
@@ -2973,7 +2973,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       'Note: $n',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         color: AppColors.textSecondary,
                       ),
@@ -2984,7 +2984,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
           );
 
     if (before == null || after == null) {
-      diffContent = const Text(
+      diffContent = Text(
         'Select two runs (Baseline A and Candidate B) or click Set A / Set B on any run card below to inspect numeric deltas and warning diffs.',
         style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
       );
@@ -3002,14 +3002,14 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.warning_amber_rounded,
+                Icon(Icons.warning_amber_rounded,
                     size: 16, color: AppColors.warning),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Cannot diff different tools: "${before.envelope.tool}" vs "${after.envelope.tool}". Pick two runs from the same tool for field-level deltas; overlapping metrics are cross-checked below.',
                     style:
-                        const TextStyle(fontSize: 12, color: AppColors.warning),
+                        TextStyle(fontSize: 12, color: AppColors.warning),
                   ),
                 ),
               ],
@@ -3063,14 +3063,14 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                   Chip(
                     visualDensity: VisualDensity.compact,
                     label: Text('+warn: $w',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11, color: AppColors.warning)),
                   ),
                 for (final w in diff.warningsRemoved)
                   Chip(
                     visualDensity: VisualDensity.compact,
                     label: Text('-warn: $w',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11, color: AppColors.positive)),
                   ),
               ],
@@ -3103,7 +3103,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.compare_arrows,
+                Icon(Icons.compare_arrows,
                     size: 18, color: AppColors.accent),
                 const SizedBox(width: 8),
                 const Expanded(
@@ -3219,7 +3219,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                     padding: const EdgeInsets.only(right: 6),
                     child: Text(
                       'seed ${entry.envelope.seed}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11, color: AppColors.textSecondary),
                     ),
                   ),
@@ -3228,7 +3228,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                     padding: const EdgeInsets.only(right: 6),
                     child: Text(
                       entry.envelope.dataSnapshotId!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         fontFamily: 'monospace',
                         color: AppColors.textSecondary,
@@ -3239,7 +3239,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                   entry.savedAt.length >= 10
                       ? entry.savedAt.substring(0, 10)
                       : entry.savedAt,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11, color: AppColors.textMuted),
                 ),
               ],

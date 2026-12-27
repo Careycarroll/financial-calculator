@@ -27,7 +27,7 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                   children: [
                     Text(
                       '${wf.title}:',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: AppColors.accent,
@@ -52,7 +52,7 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                       ),
                     IconButton(
                       tooltip: 'Exit Guided Workflow',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close,
                         size: 14,
                         color: AppColors.textSecondary,
@@ -65,7 +65,7 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
               else
                 Text(
                   'Workspace · Focus: ${ws.focusTicker} (${ws.activeTickers.length} active)',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,
                   ),
@@ -90,7 +90,7 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
                     isDense: true,
                     underline: const SizedBox.shrink(),
                     dropdownColor: AppColors.surfaceElevated,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       color: AppColors.textPrimary,
                     ),
@@ -189,7 +189,7 @@ class WorkspaceAssumptionsBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Excludes observations strictly after this date across ticker studios to prevent look-ahead leakage. Live DB sources remain retroactively adjusted and surviving-ticker only.',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),

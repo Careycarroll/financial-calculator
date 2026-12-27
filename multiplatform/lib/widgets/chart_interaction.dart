@@ -109,7 +109,7 @@ class _InteractiveChartFrameState extends State<InteractiveChartFrame> {
             children: [
               Text(
                 hover.title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
@@ -139,7 +139,7 @@ class _InteractiveChartFrameState extends State<InteractiveChartFrame> {
                               child: Text(
                                 r.label,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   color: AppColors.textSecondary,
                                 ),
@@ -151,7 +151,7 @@ class _InteractiveChartFrameState extends State<InteractiveChartFrame> {
                       const SizedBox(width: 8),
                       Text(
                         r.value,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
@@ -195,7 +195,7 @@ void drawChartGridAndAxes({
     final tp = TextPainter(
       text: TextSpan(
         text: formatY(val),
-        style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
+        style: TextStyle(color: AppColors.textSecondary, fontSize: 10),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -224,7 +224,7 @@ void drawChartGridAndAxes({
       final tp = TextPainter(
         text: TextSpan(
           text: xLabels[idx],
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 10),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

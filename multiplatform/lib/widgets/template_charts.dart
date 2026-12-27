@@ -343,7 +343,7 @@ class _FanChartPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '\$${(val / 1000).toStringAsFixed(0)}k',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 10),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -354,7 +354,7 @@ class _FanChartPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: 'Yr ${points[idx].year}',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 10),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

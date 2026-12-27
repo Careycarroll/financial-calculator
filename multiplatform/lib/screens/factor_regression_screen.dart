@@ -119,7 +119,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load factor dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -366,7 +366,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 regError,
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           )
@@ -385,7 +385,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text(
+                    Text(
                       'Per-Fund Deep Dive:',
                       style: TextStyle(
                         fontSize: 13,
@@ -648,7 +648,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
           children: [
             Row(
               children: [
-                const Text(
+                Text(
                   'Factor Model',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
@@ -823,13 +823,13 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             DataCell(
               Text(
                 '[$ciLo, $ciHi]',
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: AppColors.textSecondary),
               ),
             ),
             DataCell(
               Text(
                 l.stars,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.warning,
                   fontWeight: FontWeight.w700,
                 ),
@@ -975,7 +975,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
           children: [
             Text(
               '${fund.ticker} Annualized Excess Return Attribution',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
@@ -991,7 +991,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                   children: [
                     Text(
                       '${f.symbol} (β = ${f.beta.toStringAsFixed(2)})',
-                      style: const TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: AppColors.textSecondary),
                     ),
                     Text(
                       '${f.contribution >= 0 ? '+' : ''}$pct%',
@@ -1006,11 +1006,11 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                 ),
               );
             }),
-            const Divider(color: AppColors.border, height: 20),
+            Divider(color: AppColors.border, height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Unexplained Alpha (α)',
                   style: TextStyle(color: AppColors.textSecondary),
                 ),
@@ -1029,7 +1029,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Total Explained Excess Return',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
@@ -1038,7 +1038,7 @@ class _FactorRegressionScreenState extends State<FactorRegressionScreen> {
                 ),
                 Text(
                   '${attribution.totalExplainedAnnualizedReturn >= 0 ? '+' : ''}${(attribution.totalExplainedAnnualizedReturn * 100).toStringAsFixed(2)}%/yr',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: AppColors.accent,
                   ),

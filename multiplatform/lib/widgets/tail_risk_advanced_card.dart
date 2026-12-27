@@ -300,14 +300,14 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
             ),
             const SizedBox(height: 10),
             if (widget.focusReturns.length < 5)
-              const Text(
+              Text(
                 'Need at least 5 aligned monthly observations to compute advanced tail-risk diagnostics.',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               )
             else if (cfErr != null)
               Text(
                 cfErr,
-                style: const TextStyle(fontSize: 12, color: AppColors.negative),
+                style: TextStyle(fontSize: 12, color: AppColors.negative),
               )
             else if (cf != null) ...[
               _buildMomentsStrip(cf.moments),
@@ -321,14 +321,14 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
               if (_loading) ...[
                 const LinearProgressIndicator(minHeight: 2),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Running IID vs. circular block bootstrap and copula stress...',
                   style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                 ),
               ] else if (_asyncError != null)
                 Text(
                   'Bootstrap error: $_asyncError',
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.negative),
+                  style: TextStyle(fontSize: 11.5, color: AppColors.negative),
                 )
               else if (_asyncPayload != null) ...[
                 _buildBootstrapTable(_asyncPayload!, confPct),
@@ -386,7 +386,7 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 10, color: AppColors.textMuted),
           ),
           Text(
             value,
@@ -414,7 +414,7 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.warning_amber_rounded,
             color: AppColors.warning,
             size: 16,
@@ -424,7 +424,7 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
             child: Text(
               cf.warning ??
                   'Cornish-Fisher expansion is non-monotonic for these moments; prefer historical or bootstrap CVaR.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 color: AppColors.warning,
                 fontWeight: FontWeight.w600,
@@ -452,7 +452,7 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
           children: [
             Text(
               'Parametric vs. Historical Tail Risk ($confPct% Monthly)',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textSecondary,
@@ -538,7 +538,7 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
                   DataCell(
                     Text(
                       _fmtPct(cf.historicalCvar),
-                      style: const TextStyle(color: AppColors.negative),
+                      style: TextStyle(color: AppColors.negative),
                     ),
                   ),
                   DataCell(Text('${cf.moments.count} obs')),
@@ -560,7 +560,7 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
       children: [
         Text(
           'Bootstrap Resampling (${blk.iterations} paths · ${blk.horizonLength}M horizon · Block L=${blk.blockLength})',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
             color: AppColors.textSecondary,
@@ -596,7 +596,7 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
               ),
               DataRow(
                 cells: [
-                  const DataCell(
+                  DataCell(
                     Text(
                       'Circular Block',
                       style: TextStyle(
@@ -609,14 +609,14 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
                   DataCell(
                     Text(
                       _fmtPct(blk.periodCvar),
-                      style: const TextStyle(color: AppColors.negative),
+                      style: TextStyle(color: AppColors.negative),
                     ),
                   ),
                   DataCell(Text(_fmtPct(blk.cumulativeVar))),
                   DataCell(
                     Text(
                       _fmtPct(blk.cumulativeCvar),
-                      style: const TextStyle(color: AppColors.negative),
+                      style: TextStyle(color: AppColors.negative),
                     ),
                   ),
                   DataCell(Text(_fmtNum(blk.meanLag1AbsAutocorr))),
@@ -643,7 +643,7 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
           'Multivariate Copula Stress (${gauss.assetCount} assets · '
           '${usingCustomWeights ? "active weights" : "equal weights"} · '
           '${gauss.simulations} sims)',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
             color: AppColors.textSecondary,
@@ -677,7 +677,7 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
               ),
               DataRow(
                 cells: [
-                  const DataCell(
+                  DataCell(
                     Text(
                       'Student-t',
                       style: TextStyle(
@@ -690,13 +690,13 @@ class _TailRiskAdvancedCardState extends State<TailRiskAdvancedCard> {
                   DataCell(
                     Text(
                       _fmtPct(studentT.portfolioCvar),
-                      style: const TextStyle(color: AppColors.negative),
+                      style: TextStyle(color: AppColors.negative),
                     ),
                   ),
                   DataCell(
                     Text(
                       _fmtPct(studentT.avgLowerTailCoExceedance5),
-                      style: const TextStyle(color: AppColors.warning),
+                      style: TextStyle(color: AppColors.warning),
                     ),
                   ),
                   DataCell(Text(_fmtNum(studentT.degreesOfFreedom, digits: 0))),

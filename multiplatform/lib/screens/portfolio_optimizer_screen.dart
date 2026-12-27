@@ -69,15 +69,15 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
 
   WorkspaceContext get _ws => WorkspaceContext.instance;
 
-  static const _palette = [
+  static List<Color> get _palette => [
     AppColors.accent,
     AppColors.positive,
     AppColors.warning,
-    Color(0xFFA855F7),
-    Color(0xFFF43F5E),
-    Color(0xFF06B6D4),
-    Color(0xFF84CC16),
-    Color(0xFFF97316),
+    const Color(0xFFA855F7),
+    const Color(0xFFF43F5E),
+    const Color(0xFF06B6D4),
+    const Color(0xFF84CC16),
+    const Color(0xFFF97316),
   ];
 
   @override
@@ -185,7 +185,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -438,7 +438,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 optErr,
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           )
@@ -778,7 +778,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
           children: [
             Row(
               children: [
-                const Flexible(
+                Flexible(
                   child: Text(
                     'Optimization Mandate',
                     overflow: TextOverflow.ellipsis,
@@ -819,7 +819,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Flexible(
+                Flexible(
                   child: Text(
                     'Covariance Estimator',
                     overflow: TextOverflow.ellipsis,
@@ -858,7 +858,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               },
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Comparison Baseline',
               style: TextStyle(
                 fontSize: 12,
@@ -886,7 +886,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               },
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Benchmark',
               style: TextStyle(
                 fontSize: 12,
@@ -927,7 +927,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text(
+              title: Text(
                 'Robust Optimization (Resampled)',
                 style: TextStyle(
                   fontSize: 12,
@@ -941,7 +941,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text(
+              title: Text(
                 'Show Regime Performance',
                 style: TextStyle(
                   fontSize: 12,
@@ -1034,7 +1034,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               const SizedBox(height: 8),
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
-                title: const Text(
+                title: Text(
                   'Per-Asset Weight Bounds',
                   style: TextStyle(
                     fontSize: 12,
@@ -1061,7 +1061,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                             ),
                             Text(
                               '${b.min.toStringAsFixed(0)}% – ${b.max.toStringAsFixed(0)}%',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: AppColors.textSecondary,
                               ),
@@ -1092,7 +1092,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
               ),
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
-                title: const Text(
+                title: Text(
                   'Asset Group / Sleeve Caps',
                   style: TextStyle(
                     fontSize: 12,
@@ -1173,7 +1173,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                               ),
                               Text(
                                 '${gb.min.toStringAsFixed(0)}% – ${gb.max.toStringAsFixed(0)}%',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   color: AppColors.textSecondary,
                                 ),
@@ -1637,7 +1637,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             DataCell(
               Text(
                 m.sharpe.toStringAsFixed(2),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.positive,
                 ),
@@ -1647,7 +1647,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             DataCell(
               Text(
                 '${(m.maxDrawdown * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
             DataCell(Text('${(m.cvar95 * 100).toStringAsFixed(1)}%')),
@@ -1655,7 +1655,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             DataCell(Text('${m.oneWayTurnoverPct.toStringAsFixed(1)}%')),
             DataCell(
               active
-                  ? const Text(
+                  ? Text(
                       'Active',
                       style: TextStyle(
                         fontSize: 12,
@@ -1789,7 +1789,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                 DataCell(
                   Text(
                     ob.toStringAsFixed(2),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: AppColors.accent,
                     ),
@@ -1834,7 +1834,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             DataCell(
               Text(
                 'Optimal (${res.goal.label})',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.positive,
                 ),
@@ -1908,7 +1908,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
             DataCell(
               Text(
                 '${(r.optimalWeight * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.accent,
                 ),
@@ -2158,7 +2158,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                 DataCell(
                   Text(
                     '${d.depthPct.toStringAsFixed(2)}%',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.negative,
                       fontWeight: FontWeight.w600,
                     ),
@@ -2247,7 +2247,7 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                       DataCell(
                         Text(
                           '${d.depthPct.toStringAsFixed(2)}%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppColors.negative,
                             fontWeight: FontWeight.w600,
                           ),

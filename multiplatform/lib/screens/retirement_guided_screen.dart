@@ -305,7 +305,7 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
       spacing: 12,
       runSpacing: 8,
       children: [
-        const Column(
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -326,7 +326,7 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Chip(
+            Chip(
               avatar: Icon(
                 Icons.save_outlined,
                 size: 15,
@@ -561,7 +561,7 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Goal Check',
                       style: TextStyle(
                         fontSize: 14,
@@ -572,7 +572,7 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
                     const SizedBox(height: 6),
                     Text(
                       'To fund ${_fmtK(_annualExpenses)}/yr in today\'s dollars over a $retHorizon-year retirement at a ${_swrPct.toStringAsFixed(2)}% withdrawal rate, your target nest egg is ${_fmtK(fire.regularFireTarget)}. Next, let\'s enter your current savings and contributions.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         color: AppColors.textSecondary,
                         height: 1.45,
@@ -982,7 +982,7 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
                     const SizedBox(width: 10),
                     Text(
                       'Projected Nest Egg: ${_fmtK(projectedAtRetP50)} at Age $_retirementAge',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -993,7 +993,7 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
                 const SizedBox(height: 8),
                 Text(
                   verdictSummary,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     color: AppColors.textSecondary,
                   ),

@@ -117,7 +117,7 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -296,7 +296,7 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 err,
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           )
@@ -450,7 +450,7 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Rolling Window',
               style: TextStyle(
                 fontSize: 12,
@@ -544,13 +544,13 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
             DataCell(
               Text(
                 '${(r.var95Monthly * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(color: AppColors.warning),
+                style: TextStyle(color: AppColors.warning),
               ),
             ),
             DataCell(
               Text(
                 '${(r.cvar95Monthly * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.negative,
                   fontWeight: FontWeight.w600,
                 ),
@@ -562,13 +562,13 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
             DataCell(
               Text(
                 '+${(r.bestMonth * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(color: AppColors.positive),
+                style: TextStyle(color: AppColors.positive),
               ),
             ),
             DataCell(
               Text(
                 '${(r.worstMonth * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           ],

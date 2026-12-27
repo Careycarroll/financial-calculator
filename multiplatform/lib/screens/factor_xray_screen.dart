@@ -138,7 +138,7 @@ class _FactorXrayScreenState extends State<FactorXrayScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -353,7 +353,7 @@ class _FactorXrayScreenState extends State<FactorXrayScreen> {
                 color: AppColors.warning.withValues(alpha: 0.45),
               ),
             ),
-            child: const Text(
+            child: Text(
               'Sample / Illustrative Holdings: Built-in ETF constituent weights (VOO, SPY, QQQ, VTI, SCHD, BND) are illustrative approximations. Use "Paste Custom Holdings" for exact disclosures. Factor exposures use live return regressions.',
               style: TextStyle(fontSize: 11.5, color: AppColors.warning),
             ),
@@ -364,7 +364,7 @@ class _FactorXrayScreenState extends State<FactorXrayScreen> {
               padding: const EdgeInsets.all(14),
               child: Text(
                 'Factor regression: $factorErr',
-                style: const TextStyle(color: AppColors.negative, fontSize: 12),
+                style: TextStyle(color: AppColors.negative, fontSize: 12),
               ),
             ),
           )
@@ -411,7 +411,7 @@ class _FactorXrayScreenState extends State<FactorXrayScreen> {
             const SizedBox(height: 6),
             Text(
               'Profiles: ${_customProfiles.length} custom · ${kSampleEtfHoldingsProfiles.length} illustrative samples',
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
             const SizedBox(height: 12),
             if (activeTickers.isNotEmpty) ...[

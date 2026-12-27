@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/sec_analyzer_service.dart';
+import '../../../../theme/app_theme.dart';
 
 class TenKAnalyzerScreen extends StatefulWidget {
   final String ticker;
@@ -75,8 +76,8 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
   }) {
     if (value == null) {
       return (
-        text: Colors.white,
-        bg: const Color(0xFF161B22),
+        text: AppColors.textPrimary,
+        bg: AppColors.surfaceElevated,
         border: const Color(0xFF21262D),
       );
     }
@@ -85,15 +86,15 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
     final t = signed.clamp(-1.0, 1.0);
     if (t.abs() < 0.08) {
       return (
-        text: Colors.white,
-        bg: const Color(0xFF161B22),
+        text: AppColors.textPrimary,
+        bg: AppColors.surfaceElevated,
         border: const Color(0xFF30363D),
       );
     }
     final base = t > 0 ? const Color(0xFF3FB950) : const Color(0xFFF85149);
     final intensity = t.abs();
     return (
-      text: Color.lerp(Colors.white, base, 0.45 + 0.55 * intensity)!,
+      text: Color.lerp(AppColors.textPrimary, base, 0.45 + 0.55 * intensity)!,
       bg: base.withValues(alpha: 0.06 + 0.22 * intensity),
       border: base.withValues(alpha: 0.22 + 0.48 * intensity),
     );
@@ -109,8 +110,8 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
   }) {
     final c = colors ??
         (
-          text: Colors.white,
-          bg: const Color(0xFF161B22),
+          text: AppColors.textPrimary,
+          bg: AppColors.surfaceElevated,
           border: const Color(0xFF21262D),
         );
     final tile = Container(
@@ -124,14 +125,14 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontSize: 10.5, color: Colors.white54)),
+          Text(label, style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
           const SizedBox(height: 2),
           Text(
             value,
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.text),
           ),
           if (hint != null)
-            Text(hint, style: const TextStyle(fontSize: 9.5, color: Colors.white38)),
+            Text(hint, style: TextStyle(fontSize: 9.5, color: AppColors.textMuted)),
         ],
       ),
     );
@@ -156,15 +157,15 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
                 const SizedBox(height: 8),
               ],
               if (formula != null) ...[
-                const Text('Calculation', style: TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w600)),
+                Text('Calculation', style: TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(formula, style: const TextStyle(fontSize: 12.5, fontFamily: 'monospace')),
                 const SizedBox(height: 10),
               ],
               if (explain != null) ...[
-                const Text('What it means', style: TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w600)),
+                Text('What it means', style: TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
-                Text(explain, style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
+                Text(explain, style: TextStyle(fontSize: 12.5, color: AppColors.ink(0.72))),
               ],
             ],
           ),
@@ -194,7 +195,7 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
+                  child: Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
                 ),
               )
             : () {
@@ -332,7 +333,7 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        const Text('Annual Financials (Latest 10-K)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white70)),
+                        Text('Annual Financials (Latest 10-K)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink(0.72))),
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 8,
@@ -434,7 +435,7 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
                 const SizedBox(height: 2),
                 Text(
                   'SEC EDGAR 10-K XBRL • FY End: ${r.fiscalEnd ?? "—"}',
-                  style: const TextStyle(fontSize: 11.5, color: Colors.white54),
+                  style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
                 ),
               ],
             ),

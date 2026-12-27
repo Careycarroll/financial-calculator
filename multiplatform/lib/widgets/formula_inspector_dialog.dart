@@ -69,7 +69,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520, maxHeight: 560),
@@ -81,7 +81,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.functions,
                     size: 18,
                     color: AppColors.accent,
@@ -90,7 +90,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
                   Expanded(
                     child: Text(
                       'Show Your Work · ${t.label}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -123,7 +123,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
                           children: [
                             Text(
                               t.value,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.accent,
@@ -132,7 +132,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
                             const SizedBox(height: 6),
                             SelectableText(
                               t.formula,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
                                 fontFamily: 'monospace',
                                 color: AppColors.textPrimary,
@@ -145,7 +145,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
                         const SizedBox(height: 10),
                         Text(
                           'Data window: ${t.dataWindow}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             color: AppColors.textMuted,
                           ),
@@ -153,7 +153,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
                       ],
                       if (t.terms.isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        const Text(
+                        Text(
                           'Intermediate Values',
                           style: TextStyle(
                             fontSize: 11.5,
@@ -170,7 +170,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
                               children: [
                                 Text(
                                   entry.key,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontFamily: 'monospace',
                                     color: AppColors.textMuted,
@@ -178,7 +178,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
                                 ),
                                 Text(
                                   entry.value,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     fontFamily: 'monospace',
@@ -191,7 +191,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
                       ],
                       if (t.steps.isNotEmpty) ...[
                         const SizedBox(height: 12),
-                        const Text(
+                        Text(
                           'Step-by-Step Calculation',
                           style: TextStyle(
                             fontSize: 11.5,
@@ -207,7 +207,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
                         const SizedBox(height: 10),
                         Text(
                           t.note!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             color: AppColors.textMuted,
                           ),
@@ -281,7 +281,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
                     color: AppColors.accent.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: const Text(
+                  child: Text(
                     'KEY',
                     style: TextStyle(
                       fontSize: 9.5,
@@ -296,7 +296,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
           const SizedBox(height: 3),
           SelectableText(
             '${step.expression}  =  ${step.result}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               fontFamily: 'monospace',
               color: AppColors.textPrimary,
@@ -306,7 +306,7 @@ class _FormulaInspectorDialogState extends State<_FormulaInspectorDialog> {
             const SizedBox(height: 2),
             Text(
               step.note!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
                 fontStyle: FontStyle.italic,
                 color: AppColors.textMuted,

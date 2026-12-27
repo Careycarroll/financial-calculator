@@ -239,7 +239,7 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
         alignment: const Alignment(0, -0.5),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppColors.border, width: 1.5),
+          side: BorderSide(color: AppColors.border, width: 1.5),
         ),
         child: SizedBox(
           width: 560,
@@ -256,7 +256,7 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                   onSubmitted: (_) {
                     if (entries.isNotEmpty) _activate(entries[safeIdx]);
                   },
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     color: AppColors.textPrimary,
                   ),
@@ -269,11 +269,11 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                   ),
                 ),
               ),
-              const Divider(height: 1, color: AppColors.border),
+              Divider(height: 1, color: AppColors.border),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 360),
                 child: entries.isEmpty
-                    ? const Padding(
+                    ? Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
                           'No matching studios, portfolios, tickers, or actions.',
@@ -324,7 +324,7 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                                           e.title,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
                                             color: AppColors.textPrimary,
@@ -334,7 +334,7 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                                           e.subtitle,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11,
                                             color: AppColors.textSecondary,
                                           ),
@@ -356,7 +356,7 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                                     ),
                                     child: Text(
                                       e.shortcut ?? _groupLabel(e.group),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 10,
                                         color: AppColors.textSecondary,
                                       ),
@@ -369,8 +369,8 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                         },
                       ),
               ),
-              const Divider(height: 1, color: AppColors.border),
-              const Padding(
+              Divider(height: 1, color: AppColors.border),
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,

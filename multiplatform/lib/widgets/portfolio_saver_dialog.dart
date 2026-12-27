@@ -440,7 +440,7 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                 const SizedBox(width: 4),
                 IconButton(
                   tooltip: 'Remove holding',
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.close,
                     size: 18,
                     color: AppColors.textSecondary,
@@ -485,7 +485,7 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
           const SizedBox(height: 8),
           Text(
             _status,
-            style: const TextStyle(fontSize: 12, color: AppColors.negative),
+            style: TextStyle(fontSize: 12, color: AppColors.negative),
           ),
         ],
       ],
@@ -513,9 +513,9 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
               child: const Text('Import'),
             ),
           ),
-          const Divider(color: AppColors.border, height: 24),
+          Divider(color: AppColors.border, height: 24),
         ],
-        const Text(
+        Text(
           'Quick Save Current Studio Holdings',
           style: TextStyle(
             fontWeight: FontWeight.w600,
@@ -545,20 +545,20 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
           const SizedBox(height: 8),
           Text(
             _status,
-            style: const TextStyle(fontSize: 12, color: AppColors.accent),
+            style: TextStyle(fontSize: 12, color: AppColors.accent),
           ),
         ],
-        const Divider(color: AppColors.border, height: 24),
+        Divider(color: AppColors.border, height: 24),
         Text(
           'Saved Library (${portfolios.length})',
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w600,
             color: AppColors.textPrimary,
           ),
         ),
         const SizedBox(height: 8),
         if (portfolios.isEmpty)
-          const Text(
+          Text(
             'No saved portfolios yet.',
             style: TextStyle(color: AppColors.textSecondary),
           )
@@ -590,7 +590,7 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                           color: AppColors.warning.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Base',
                           style: TextStyle(
                             fontSize: 10,
@@ -604,7 +604,7 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                 ),
                 subtitle: Text(
                   p.notes.isNotEmpty ? '$summary\n${p.notes}' : summary,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
                   ),
@@ -641,7 +641,7 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                     const SizedBox(width: 4),
                     IconButton(
                       tooltip: 'Edit portfolio',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.edit_outlined,
                         color: AppColors.accent,
                       ),
@@ -649,7 +649,7 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                     ),
                     IconButton(
                       tooltip: 'Delete',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline,
                         color: AppColors.negative,
                       ),

@@ -303,7 +303,7 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640, maxHeight: 520),
@@ -313,7 +313,7 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
               padding: const EdgeInsets.fromLTRB(16, 12, 10, 10),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.data_object,
                     size: 18,
                     color: AppColors.accent,
@@ -322,7 +322,7 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
                   Expanded(
                     child: Text(
                       'JSON Import / Export · ${widget.toolId}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -357,14 +357,14 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
               ),
             ),
             const SizedBox(height: 10),
-            const Divider(height: 1, color: AppColors.border),
+            Divider(height: 1, color: AppColors.border),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: _tab == 0 ? _buildImportTab() : _buildExportTab(),
               ),
             ),
-            const Divider(height: 1, color: AppColors.border),
+            Divider(height: 1, color: AppColors.border),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Row(
@@ -532,7 +532,7 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
           const SizedBox(height: 8),
           Text(
             _error!,
-            style: const TextStyle(fontSize: 11.5, color: AppColors.negative),
+            style: TextStyle(fontSize: 11.5, color: AppColors.negative),
           ),
         ],
       ],
@@ -599,7 +599,7 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
                   const SizedBox(height: 8),
                 ],
                 if (diff == null)
-                  const Text(
+                  Text(
                     'No comparable baseline diff available; confirm to apply imported inputs.',
                     style: TextStyle(
                       fontSize: 11.5,
@@ -607,7 +607,7 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
                     ),
                   )
                 else if (!diff.hasChanges)
-                  const Text(
+                  Text(
                     'No changes vs. current studio state.',
                     style: TextStyle(fontSize: 12, color: AppColors.positive),
                   )
@@ -646,7 +646,7 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
                     const SizedBox(height: 4),
                     Text(
                       'Warnings added: ${diff.warningsAdded.join(', ')}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         color: AppColors.warning,
                       ),
@@ -656,7 +656,7 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
                 const SizedBox(height: 8),
                 Text(
                   'Imported tool: ${pending.tool} · ${pending.inputs.length} input key(s)',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
                     color: AppColors.textMuted,
                   ),
@@ -750,7 +750,7 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
           ],
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Token: URLs/DB/replay (smallest bytes) · Min: AI prompts (fewest tokens) · Memo: Markdown + audit · JSON: pretty debug',
           style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
         ),

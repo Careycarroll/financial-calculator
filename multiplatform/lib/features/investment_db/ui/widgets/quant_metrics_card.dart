@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/market_db.dart';
 import 'concept_help_button.dart';
+import '../../../../theme/app_theme.dart';
 
 class QuantMetricsCard extends StatelessWidget {
   final List<SeriesPoint> points;
@@ -87,7 +88,7 @@ class QuantMetricsCard extends StatelessWidget {
   }
 
   Widget _stat(String label, double? val, {String suffix = '%', bool signed = false, bool inverseColor = false}) {
-    Color color = Colors.white;
+    Color color = AppColors.textPrimary;
     String text = '—';
     if (val != null) {
       text = '${signed && val > 0 ? "+" : ""}${val.toStringAsFixed(val.abs() >= 100 ? 1 : 2)}$suffix';
@@ -96,7 +97,7 @@ class QuantMetricsCard extends StatelessWidget {
             ? (inverseColor ? const Color(0xFFF85149) : const Color(0xFF3FB950))
             : val < 0
                 ? (inverseColor ? const Color(0xFF3FB950) : const Color(0xFFF85149))
-                : Colors.white70;
+                : AppColors.ink(0.72);
       } else if (inverseColor && val < 0) {
         color = const Color(0xFFF85149);
       }
@@ -105,7 +106,7 @@ class QuantMetricsCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+        Text(label, style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
         Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color)),
       ],
     );
@@ -133,7 +134,7 @@ class QuantMetricsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Text(
                 'Momentum & Risk',
@@ -144,7 +145,7 @@ class QuantMetricsCard extends StatelessWidget {
               Spacer(),
               Text(
                 'Local DB • Selected Range',
-                style: TextStyle(fontSize: 10.5, color: Colors.white38),
+                style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
               ),
             ],
           ),

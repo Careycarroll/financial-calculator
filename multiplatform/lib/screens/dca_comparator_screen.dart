@@ -117,7 +117,7 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -293,7 +293,7 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 err,
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           )
@@ -417,7 +417,7 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text(
+              title: Text(
                 'Uninvested Cash Earns RF',
                 style: TextStyle(
                   fontSize: 12,
@@ -565,13 +565,13 @@ class _DcaComparatorScreenState extends State<DcaComparatorScreen> {
             DataCell(
               Text(
                 '${(r.lumpSumMaxDd * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
             DataCell(
               Text(
                 '${(r.dcaMaxDd * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           ],

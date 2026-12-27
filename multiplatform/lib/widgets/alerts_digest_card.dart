@@ -74,7 +74,7 @@ class _AlertsDigestCardState extends State<AlertsDigestCard> {
           spacing: 12,
           runSpacing: 8,
           children: [
-            const Row(
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
@@ -107,7 +107,7 @@ class _AlertsDigestCardState extends State<AlertsDigestCard> {
                   tooltip: 'Dismiss for this session',
                   visualDensity: VisualDensity.compact,
                   onPressed: () => setState(() => _dismissedForSession = true),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.close,
                     size: 16,
                     color: AppColors.textSecondary,
@@ -132,12 +132,12 @@ class _AlertsDigestCardState extends State<AlertsDigestCard> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Row(
           children: [
-            const Icon(Icons.snooze, size: 16, color: AppColors.textSecondary),
+            Icon(Icons.snooze, size: 16, color: AppColors.textSecondary),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Alerts digest snoozed until $dateStr',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
                 ),
@@ -197,7 +197,7 @@ class _AlertsDigestCardState extends State<AlertsDigestCard> {
                     const SizedBox(width: 8),
                     Text(
                       headerLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -225,7 +225,7 @@ class _AlertsDigestCardState extends State<AlertsDigestCard> {
                       tooltip: 'Dismiss for this session',
                       visualDensity: VisualDensity.compact,
                       onPressed: () => setState(() => _dismissedForSession = true),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close,
                         size: 16,
                         color: AppColors.textSecondary,
@@ -241,7 +241,7 @@ class _AlertsDigestCardState extends State<AlertsDigestCard> {
                 summary.linkedPortfolioName == null
                     ? 'No overdue thesis reviews. Link a saved portfolio to monitor active allocation drift here.'
                     : 'No drift breaches on "${summary.linkedPortfolioName}" and no overdue thesis reviews.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
                 ),
@@ -283,7 +283,7 @@ class _AlertsDigestCardState extends State<AlertsDigestCard> {
                                   item.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.textPrimary,
@@ -293,7 +293,7 @@ class _AlertsDigestCardState extends State<AlertsDigestCard> {
                                   item.subtitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     color: AppColors.textSecondary,
                                   ),
@@ -301,7 +301,7 @@ class _AlertsDigestCardState extends State<AlertsDigestCard> {
                               ],
                             ),
                           ),
-                          const Icon(
+                          Icon(
                             Icons.arrow_forward_ios,
                             size: 12,
                             color: AppColors.textSecondary,
@@ -314,7 +314,7 @@ class _AlertsDigestCardState extends State<AlertsDigestCard> {
               if (summary.items.length > 5)
                 Text(
                   '+${summary.items.length - 5} more item(s) — open Drift Alerts or Hypothesis Journal to review all.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,
                   ),

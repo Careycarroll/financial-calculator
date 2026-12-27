@@ -5,6 +5,7 @@ import '../../data/api_keys.dart';
 import '../../data/market_db.dart';
 import '../../data/repositories/ticker_repository_impl.dart';
 import '../../data/sync_service.dart';
+import '../../../../theme/app_theme.dart';
 
 class SetupScreen extends StatefulWidget {
   final MarketDb db;
@@ -123,7 +124,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     ),
                     Text(
                       subtitle,
-                      style: const TextStyle(fontSize: 12, color: Colors.white54),
+                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -155,7 +156,7 @@ class _SetupScreenState extends State<SetupScreen> {
                       decoration: BoxDecoration(
                         color: const Color(0xFF161B22),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.white12),
+                        border: Border.all(color: AppColors.borderSubtle),
                       ),
                       child: Row(
                         children: [
@@ -164,7 +165,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           Expanded(
                             child: SelectableText(
                               'DB Path: ${widget.db.dbPath ?? 'Not initialized'}',
-                              style: const TextStyle(fontSize: 12, color: Colors.white70),
+                              style: TextStyle(fontSize: 12, color: AppColors.ink(0.72)),
                             ),
                           ),
                         ],
@@ -241,11 +242,11 @@ class _SetupScreenState extends State<SetupScreen> {
                           ),
                           if (_nasdaqStatus.isNotEmpty) ...[
                             const SizedBox(height: 8),
-                            Text(_nasdaqStatus, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                            Text(_nasdaqStatus, style: TextStyle(fontSize: 12, color: AppColors.ink(0.72))),
                           ],
                           if (_edgarStatus.isNotEmpty) ...[
                             const SizedBox(height: 4),
-                            Text(_edgarStatus, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                            Text(_edgarStatus, style: TextStyle(fontSize: 12, color: AppColors.ink(0.72))),
                           ],
                         ],
                       ),
@@ -259,7 +260,7 @@ class _SetupScreenState extends State<SetupScreen> {
                         children: [
                           Text(
                             'Min Equity \$Vol: \$${_minEquityVolM.round()}M/day',
-                            style: const TextStyle(fontSize: 12, color: Colors.white70),
+                            style: TextStyle(fontSize: 12, color: AppColors.ink(0.72)),
                           ),
                           Slider(
                             value: _minEquityVolM,
@@ -272,7 +273,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           const SizedBox(height: 6),
                           Text(
                             'Min ETF \$Vol: \$${_minEtfVolM.round()}M/day',
-                            style: const TextStyle(fontSize: 12, color: Colors.white70),
+                            style: TextStyle(fontSize: 12, color: AppColors.ink(0.72)),
                           ),
                           Slider(
                             value: _minEtfVolM,
@@ -319,7 +320,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           ),
                           if (_thresholdStatus.isNotEmpty) ...[
                             const SizedBox(height: 8),
-                            Text(_thresholdStatus, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                            Text(_thresholdStatus, style: TextStyle(fontSize: 12, color: AppColors.ink(0.72))),
                           ],
                         ],
                       ),
@@ -349,7 +350,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           const SizedBox(height: 14),
                           Text(
                             'Yahoo Concurrent Tasks: $_concurrency',
-                            style: const TextStyle(fontSize: 12, color: Colors.white70),
+                            style: TextStyle(fontSize: 12, color: AppColors.ink(0.72)),
                           ),
                           Slider(
                             value: _concurrency.toDouble(),
@@ -429,7 +430,7 @@ class _SetupScreenState extends State<SetupScreen> {
                                     const Text('Yahoo Finance', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                                     Text(
                                       p.yahooTotal > 0 ? '${p.yahooDone}/${p.yahooTotal}  ${p.yahooCurrent}' : 'Starting...',
-                                      style: const TextStyle(fontSize: 11.5, color: Colors.white70),
+                                      style: TextStyle(fontSize: 11.5, color: AppColors.ink(0.72)),
                                     ),
                                   ],
                                 ),
@@ -450,7 +451,7 @@ class _SetupScreenState extends State<SetupScreen> {
                                         fontSize: 11.5,
                                         color: p.fredTotal > 0 && p.fredDone >= p.fredTotal
                                             ? const Color(0xFF3FB950)
-                                            : Colors.white70,
+                                            : AppColors.ink(0.72),
                                       ),
                                     ),
                                   ],
@@ -467,7 +468,7 @@ class _SetupScreenState extends State<SetupScreen> {
                                   '${p.rowsUpserted} rows upserted • ${p.errors} errors'
                                   '${p.restatedBackfills > 0 ? " • ${p.restatedBackfills} restated" : ""}'
                                   '${s.syncing ? "" : " • Complete"}',
-                                  style: const TextStyle(fontSize: 11, color: Colors.white54),
+                                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                                 ),
                                 if (!s.syncing &&
                                     (p.failedYahoo.isNotEmpty ||
@@ -531,18 +532,18 @@ class _SetupScreenState extends State<SetupScreen> {
                                                     in p.failedYahoo.entries)
                                                   Text(
                                                     '${e.key}: ${e.value}',
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 11,
-                                                      color: Colors.white70,
+                                                      color: AppColors.ink(0.72),
                                                     ),
                                                   ),
                                                 for (final e
                                                     in p.failedFred.entries)
                                                   Text(
                                                     'FRED ${e.key}: ${e.value}',
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 11,
-                                                      color: Colors.white70,
+                                                      color: AppColors.ink(0.72),
                                                     ),
                                                   ),
                                               ],

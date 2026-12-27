@@ -57,7 +57,7 @@ class DrawdownSubPane extends StatelessWidget {
                     ),
                     child: Text(
                       'Now ${current.toStringAsFixed(1)}%',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.negative,
@@ -68,7 +68,7 @@ class DrawdownSubPane extends StatelessWidget {
               ),
               Text(
                 'Max DD: ${worst.toStringAsFixed(1)}%',
-                style: const TextStyle(fontSize: 10.5, color: Colors.white54),
+                style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
               ),
             ],
           ),
@@ -134,7 +134,7 @@ class _DrawdownPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '${tick.toStringAsFixed(0)}%',
-          style: const TextStyle(fontSize: 9.5, color: Colors.white54),
+          style: TextStyle(fontSize: 9.5, color: AppColors.textSecondary),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -205,7 +205,7 @@ class RelativeStrengthSubPane extends StatelessWidget {
         ),
         child: Text(
           'Relative Strength ($ticker / $benchmarkTicker): load $benchmarkTicker in MarketDb to compare.',
-          style: const TextStyle(fontSize: 11, color: Colors.white54),
+          style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
       );
     }
@@ -262,9 +262,9 @@ class RelativeStrengthSubPane extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const Text(
+                  Text(
                     'Amber = 50D SMA',
-                    style: TextStyle(fontSize: 10, color: Colors.white38),
+                    style: TextStyle(fontSize: 10, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -344,13 +344,13 @@ class _RelativeStrengthPainter extends CustomPainter {
         Offset(leftPad, y),
         Offset(leftPad + w, y),
         Paint()
-          ..color = tick == 100.0 ? Colors.white30 : const Color(0xFF21262D)
+          ..color = tick == 100.0 ? AppColors.textMuted : const Color(0xFF21262D)
           ..strokeWidth = tick == 100.0 ? 1.0 : 0.8,
       );
       final tp = TextPainter(
         text: TextSpan(
           text: tick.toStringAsFixed(0),
-          style: const TextStyle(fontSize: 9.5, color: Colors.white54),
+          style: TextStyle(fontSize: 9.5, color: AppColors.textSecondary),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

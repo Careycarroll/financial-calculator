@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/sec_statements_service.dart';
+import '../../../../theme/app_theme.dart';
 
 class FinancialStatementsView extends StatefulWidget {
   final String cik10;
@@ -76,7 +77,7 @@ class _FinancialStatementsViewState extends State<FinancialStatementsView> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
+          child: Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
         ),
       );
     }
@@ -87,8 +88,8 @@ class _FinancialStatementsViewState extends State<FinancialStatementsView> {
             ? data.cashFlow
             : data.income;
     if (rows.isEmpty || data.years.isEmpty) {
-      return const Center(
-        child: Text('No annual XBRL data available for this statement.', style: TextStyle(color: Colors.white54)),
+      return Center(
+        child: Text('No annual XBRL data available for this statement.', style: TextStyle(color: AppColors.textSecondary)),
       );
     }
 
@@ -108,11 +109,11 @@ class _FinancialStatementsViewState extends State<FinancialStatementsView> {
               ),
               child: Row(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: labelW,
                     child: Text(
                       'LINE ITEM (10-K)',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54),
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
                     ),
                   ),
                   for (final yr in data.years)
@@ -149,7 +150,7 @@ class _FinancialStatementsViewState extends State<FinancialStatementsView> {
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: r.isBold ? FontWeight.w700 : FontWeight.w400,
-                              color: r.isBold ? Colors.white : Colors.white70,
+                              color: r.isBold ? AppColors.textPrimary : AppColors.ink(0.72),
                             ),
                           ),
                         ),
@@ -164,7 +165,7 @@ class _FinancialStatementsViewState extends State<FinancialStatementsView> {
                                 fontWeight: r.isBold ? FontWeight.w700 : FontWeight.w500,
                                 color: (r.valuesByYear[yr] ?? 0) < 0
                                     ? const Color(0xFFF85149)
-                                    : (r.isBold ? Colors.white : Colors.white70),
+                                    : (r.isBold ? AppColors.textPrimary : AppColors.ink(0.72)),
                               ),
                             ),
                           ),

@@ -435,7 +435,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
         if (_statusMessage != null)
           Text(
             _statusMessage!,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               color: AppColors.accent,
             ),
@@ -520,7 +520,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
           ),
           const SizedBox(height: 2),
           Text(
@@ -564,7 +564,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
               children: [
                 Text(
                   branch.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -603,7 +603,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
               'Median (Real): ${bal != null ? '\$${bal.toStringAsFixed(0)}' : '—'} · '
               'Success: ${succ != null ? '${succ.toStringAsFixed(1)}%' : '—'} · '
               'Weight: $normPct%',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontFamily: 'monospace',
                 color: AppColors.textMuted,
@@ -614,7 +614,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
               'Return: ${ret != null ? '${(ret * 100).toStringAsFixed(1)}%' : '—'} · '
               'Vol: ${vol != null ? '${(vol * 100).toStringAsFixed(1)}%' : '—'} · '
               'Inflation: ${inf != null ? '${(inf * 100).toStringAsFixed(1)}%' : '—'}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 fontFamily: 'monospace',
                 color: AppColors.textMuted,
@@ -635,7 +635,7 @@ class _WhatIfSandboxScreenState extends State<WhatIfSandboxScreen> {
                     color: isPinned ? AppColors.accent : AppColors.textMuted,
                   ),
                 ),
-                const Text(
+                Text(
                   'Weight:',
                   style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
                 ),

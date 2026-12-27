@@ -362,7 +362,7 @@ class _ValuationScreenState extends State<ValuationScreen> {
                   DataCell(
                     Text(
                       '${tenK.dupontRoePct.toStringAsFixed(2)}%',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: AppColors.positive,
                       ),

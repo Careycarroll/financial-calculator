@@ -118,7 +118,7 @@ class _PcaScreenState extends State<PcaScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -245,7 +245,7 @@ class _PcaScreenState extends State<PcaScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 pcaError,
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           )
@@ -341,7 +341,7 @@ class _PcaScreenState extends State<PcaScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Decomposition Matrix',
               style: TextStyle(
                 fontWeight: FontWeight.w600,

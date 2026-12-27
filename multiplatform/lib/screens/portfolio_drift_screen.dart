@@ -322,7 +322,7 @@ class _PortfolioDriftScreenState extends State<PortfolioDriftScreen> {
                 label: const Text('Copy Memo', style: TextStyle(fontSize: 11)),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'Target Portfolio',
                 style: TextStyle(
                   fontSize: 13,
@@ -420,7 +420,7 @@ class _PortfolioDriftScreenState extends State<PortfolioDriftScreen> {
                 (v) => setState(() => _maxBetaDrift = v),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Account Type (default: Roth)',
                 style: TextStyle(
                   fontSize: 12,
@@ -544,7 +544,7 @@ class _PortfolioDriftScreenState extends State<PortfolioDriftScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Current Live Weights (%)',
                   style: TextStyle(
                     fontSize: 13.5,
@@ -651,7 +651,7 @@ class _PortfolioDriftScreenState extends State<PortfolioDriftScreen> {
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
             ),
           ),
           Expanded(

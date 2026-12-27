@@ -407,7 +407,7 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
             const SizedBox(height: 6),
             Text(
               _statusMessage!,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.accent),
+              style: TextStyle(fontSize: 11.5, color: AppColors.accent),
             ),
           ],
           const SizedBox(height: 12),
@@ -455,7 +455,7 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
             const SizedBox(height: 8),
             Text(
               'Selected: $_selSummary',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontFamily: 'monospace',
                 color: AppColors.accent,
@@ -469,7 +469,7 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
+                  Row(
                     children: [
                       Expanded(
                         child: Text(
@@ -543,7 +543,7 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
         children: [
           Text(
             '$prefix: ',
-            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
           ),
           DropdownButton<_HeatAxis>(
             value: value,
@@ -571,7 +571,7 @@ class _SensitivityHeatmapScreenState extends State<SensitivityHeatmapScreen> {
             width: 118,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
           ),
           Expanded(

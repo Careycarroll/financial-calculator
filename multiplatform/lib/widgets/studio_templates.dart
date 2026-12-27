@@ -195,7 +195,7 @@ class _StudioScaffoldState extends State<StudioScaffold> {
               elevation: 8,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: AppColors.border),
               ),
               items: [
                 PopupMenuItem<void>(
@@ -210,7 +210,7 @@ class _StudioScaffoldState extends State<StudioScaffold> {
                     children: [
                       Text(
                         widget.title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
@@ -219,12 +219,12 @@ class _StudioScaffoldState extends State<StudioScaffold> {
                       const SizedBox(height: 2),
                       Text(
                         widget.subtitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10.5,
                           color: AppColors.textSecondary,
                         ),
                       ),
-                      const Divider(height: 12, color: AppColors.border),
+                      Divider(height: 12, color: AppColors.border),
                       for (int i = 0; i < actions.length; i++) ...[
                         if (i > 0) const SizedBox(height: 6),
                         actions[i],
@@ -393,7 +393,7 @@ class InfoBubbleIcon extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: AppColors.border),
       ),
-      textStyle: const TextStyle(
+      textStyle: TextStyle(
         fontSize: 11.5,
         color: AppColors.textPrimary,
         height: 1.35,
@@ -406,11 +406,11 @@ class InfoBubbleIcon extends StatelessWidget {
               backgroundColor: AppColors.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: AppColors.border),
               ),
               title: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.info_outline,
                     size: 18,
                     color: AppColors.accent,
@@ -419,7 +419,7 @@ class InfoBubbleIcon extends StatelessWidget {
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -433,7 +433,7 @@ class InfoBubbleIcon extends StatelessWidget {
                 child: SingleChildScrollView(
                   child: Text(
                     message,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       height: 1.45,
                       color: AppColors.textSecondary,
@@ -468,7 +468,7 @@ class ScorecardMetric {
   final String title;
   final String value;
   final String subtitle;
-  final Color valueColor;
+  final Color? valueColor;
   final String? infoText;
   /// Optional lazy "Show Your Work" builder (#283). Invoked only when the user
   /// taps the formula icon so rebuilds and hot loops incur zero allocation.
@@ -478,7 +478,7 @@ class ScorecardMetric {
     required this.title,
     required this.value,
     required this.subtitle,
-    this.valueColor = AppColors.textPrimary,
+    this.valueColor,
     this.infoText,
     this.traceBuilder,
   });
@@ -519,7 +519,7 @@ class ScorecardGrid extends StatelessWidget {
                               m.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: 0.2,
@@ -536,7 +536,7 @@ class ScorecardGrid extends StatelessWidget {
                                 minWidth: 20,
                                 minHeight: 20,
                               ),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.functions,
                                 size: 13,
                                 color: AppColors.accent,
@@ -560,7 +560,7 @@ class ScorecardGrid extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: m.valueColor,
+                          color: m.valueColor ?? AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -568,7 +568,7 @@ class ScorecardGrid extends StatelessWidget {
                         m.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10,
                           color: AppColors.textSecondary,
                         ),
@@ -652,7 +652,7 @@ class ChartCard extends StatelessWidget {
                         Flexible(
                           child: Text(
                             title,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
@@ -669,7 +669,7 @@ class ChartCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           color: AppColors.textSecondary,
                         ),
@@ -734,7 +734,7 @@ class AnalyticsTableCard extends StatelessWidget {
                       child: Text(
                         title,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
@@ -831,7 +831,7 @@ class TickerUniverseBar extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -903,7 +903,7 @@ class TickerUniverseBar extends StatelessWidget {
         if (indexBadge != null) ...[
           Text(
             indexBadge!,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10.5,
               color: AppColors.positive,
               fontWeight: FontWeight.w500,
@@ -984,7 +984,7 @@ class TickerUniverseBar extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             bulkStatus,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               color: AppColors.textSecondary,
             ),
@@ -1040,7 +1040,7 @@ class WeightAllocationEditor extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -1092,7 +1092,7 @@ class WeightAllocationEditor extends StatelessWidget {
                   children: [
                     Text(
                       item.ticker,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
@@ -1182,7 +1182,7 @@ class ParameterSliderGroup extends StatelessWidget {
             Flexible(
               child: Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -1207,7 +1207,7 @@ class ParameterSliderGroup extends StatelessWidget {
                     Expanded(
                       child: Text(
                         p.label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           color: AppColors.textSecondary,
                         ),
@@ -1373,7 +1373,7 @@ class _EditableMetricValueState extends State<_EditableMetricValue> {
             autofocus: true,
             textAlign: TextAlign.right,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: const TextStyle(fontSize: 11.5, color: AppColors.textPrimary),
+            style: TextStyle(fontSize: 11.5, color: AppColors.textPrimary),
             decoration: const InputDecoration(
               isDense: true,
               contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),

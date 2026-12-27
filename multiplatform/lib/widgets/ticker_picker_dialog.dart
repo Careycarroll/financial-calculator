@@ -161,7 +161,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 780, maxHeight: 540),
@@ -172,13 +172,13 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
               padding: const EdgeInsets.fromLTRB(16, 12, 10, 10),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.manage_search,
                     size: 18,
                     color: AppColors.accent,
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Select Tickers or Load Portfolio',
                       style: TextStyle(
@@ -197,7 +197,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
                 ],
               ),
             ),
-            const Divider(height: 1, color: AppColors.border),
+            Divider(height: 1, color: AppColors.border),
             // Dual-panel body
             Expanded(
               child: LayoutBuilder(
@@ -209,7 +209,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(flex: 6, child: left),
-                        const VerticalDivider(
+                        VerticalDivider(
                           width: 1,
                           color: AppColors.border,
                         ),
@@ -220,14 +220,14 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
                   return Column(
                     children: [
                       Expanded(child: left),
-                      const Divider(height: 1, color: AppColors.border),
+                      Divider(height: 1, color: AppColors.border),
                       Expanded(child: right),
                     ],
                   );
                 },
               ),
             ),
-            const Divider(height: 1, color: AppColors.border),
+            Divider(height: 1, color: AppColors.border),
             // Footer
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -237,7 +237,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
                     _selected.isEmpty
                         ? 'Check tickers on the left or pick a portfolio on the right.'
                         : '${_selected.length} ticker(s) selected',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       color: AppColors.textSecondary,
                     ),
@@ -276,7 +276,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'Ticker Search',
                 style: TextStyle(
                   fontSize: 12.5,
@@ -288,7 +288,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
               if (indexed > 0)
                 Text(
                   '$indexed indexed',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
                     color: AppColors.positive,
                   ),
@@ -324,7 +324,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
           const SizedBox(height: 8),
           Expanded(
             child: _results.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
                       'No matching indexed tickers.\nPress Enter or click Add Typed to load directly.',
                       textAlign: TextAlign.center,
@@ -362,7 +362,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
                           children: [
                             Text(
                               sym,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textPrimary,
@@ -375,7 +375,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
                                   entry.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     color: AppColors.textSecondary,
                                   ),
@@ -395,7 +395,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
                                   ),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: const Text(
+                                child: Text(
                                   'Active',
                                   style: TextStyle(
                                     fontSize: 9.5,
@@ -421,7 +421,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Saved Portfolios',
             style: TextStyle(
               fontSize: 12.5,
@@ -436,7 +436,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
               builder: (context, _) {
                 final portfolios = PortfolioStore.instance.portfolios;
                 if (portfolios.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Text(
                       'No saved portfolios yet.\nUse Save Portfolio from the menu to create one.',
                       textAlign: TextAlign.center,
@@ -474,7 +474,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
                                 Expanded(
                                   child: Text(
                                     pf.name,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.textPrimary,
@@ -483,7 +483,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
                                 ),
                                 Text(
                                   '${pf.holdings.length} holdings',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10.5,
                                     color: AppColors.textSecondary,
                                   ),
@@ -496,7 +496,7 @@ class _TickerPickerDialogState extends State<TickerPickerDialog> {
                                 preview,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10.5,
                                   color: AppColors.accent,
                                 ),

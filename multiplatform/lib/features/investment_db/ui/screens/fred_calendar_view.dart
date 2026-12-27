@@ -5,6 +5,7 @@ import '../../data/api_keys.dart';
 import '../../data/fred_calendar_service.dart';
 import '../../data/fred_release_categories.dart';
 import '../../data/market_db.dart';
+import '../../../../theme/app_theme.dart';
 
 class FredCalendarView extends StatefulWidget {
   final MarketDb db;
@@ -153,7 +154,7 @@ class _FredCalendarViewState extends State<FredCalendarView> {
                         child: Text(
                           _error!,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white60, fontSize: 12.5),
+                          style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
                         ),
                       ),
                     )
@@ -173,19 +174,19 @@ class _FredCalendarViewState extends State<FredCalendarView> {
           decoration: const BoxDecoration(
             border: Border(bottom: BorderSide(color: Color(0xFF21262D))),
           ),
-          child: const Row(
+          child: Row(
             children: [
               SizedBox(
                 width: 96,
                 child: Text(
                   'DATE',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54),
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
                 ),
               ),
               Expanded(
                 child: Text(
                   'RELEASE',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54),
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
                 ),
               ),
               SizedBox(
@@ -193,7 +194,7 @@ class _FredCalendarViewState extends State<FredCalendarView> {
                 child: Text(
                   'CATEGORY',
                   textAlign: TextAlign.right,
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54),
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
                 ),
               ),
             ],
@@ -201,8 +202,8 @@ class _FredCalendarViewState extends State<FredCalendarView> {
         ),
         Expanded(
           child: filtered.isEmpty
-              ? const Center(
-                  child: Text('No upcoming releases found', style: TextStyle(color: Colors.white54)),
+              ? Center(
+                  child: Text('No upcoming releases found', style: TextStyle(color: AppColors.textSecondary)),
                 )
               : ListView.builder(
                   itemCount: filtered.length,
@@ -243,7 +244,7 @@ class _FredCalendarViewState extends State<FredCalendarView> {
                                 textAlign: TextAlign.right,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 10.5, color: Colors.white54),
+                                style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
                               ),
                             ),
                           ],
@@ -309,14 +310,14 @@ class _FredCalendarViewState extends State<FredCalendarView> {
           decoration: const BoxDecoration(
             border: Border(bottom: BorderSide(color: Color(0xFF21262D))),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Expanded(flex: 2, child: Text('MON', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54))),
-              Expanded(flex: 2, child: Text('TUE', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54))),
-              Expanded(flex: 2, child: Text('WED', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54))),
-              Expanded(flex: 2, child: Text('THU', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54))),
-              Expanded(flex: 2, child: Text('FRI', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white54))),
-              Expanded(flex: 2, child: Text('SAT / SUN', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white38))),
+              Expanded(flex: 2, child: Text('MON', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary))),
+              Expanded(flex: 2, child: Text('TUE', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary))),
+              Expanded(flex: 2, child: Text('WED', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary))),
+              Expanded(flex: 2, child: Text('THU', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary))),
+              Expanded(flex: 2, child: Text('FRI', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textSecondary))),
+              Expanded(flex: 2, child: Text('SAT / SUN', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textMuted))),
             ],
           ),
         ),
@@ -392,7 +393,7 @@ class _FredCalendarViewState extends State<FredCalendarView> {
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              color: inMonth ? (isToday ? const Color(0xFF58A6FF) : Colors.white70) : Colors.white24,
+              color: inMonth ? (isToday ? const Color(0xFF58A6FF) : AppColors.ink(0.72)) : AppColors.hairline,
             ),
           ),
           const SizedBox(height: 2),
@@ -418,7 +419,7 @@ class _FredCalendarViewState extends State<FredCalendarView> {
           if (events.length > 3)
             Text(
               '+${events.length - 3} more',
-              style: const TextStyle(fontSize: 9, color: Colors.white54),
+              style: TextStyle(fontSize: 9, color: AppColors.textSecondary),
             ),
         ],
       ),
@@ -446,7 +447,7 @@ class _FredCalendarViewState extends State<FredCalendarView> {
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
-              color: inMonth ? Colors.white38 : Colors.white24,
+              color: inMonth ? AppColors.textMuted : AppColors.hairline,
             ),
           ),
           const SizedBox(height: 2),

@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/market_db.dart';
+import '../../../../theme/app_theme.dart';
 
 enum _EconSortCol { id, category, description }
 
@@ -306,7 +307,7 @@ class _EconReportsScreenState extends State<EconReportsScreen> {
               const SizedBox(width: 10),
               Text(
                 '${rows.length} series',
-                style: const TextStyle(fontSize: 12, color: Colors.white60),
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
               IconButton(
                 tooltip: 'Reload FRED series',
@@ -384,9 +385,9 @@ class _EconReportsScreenState extends State<EconReportsScreen> {
                       Expanded(
                         child: Text(
                           item.label,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Colors.white70,
+                            color: AppColors.ink(0.72),
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -417,7 +418,7 @@ class _EconReportsScreenState extends State<EconReportsScreen> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: active ? const Color(0xFF58A6FF) : Colors.white60,
+                  color: active ? const Color(0xFF58A6FF) : AppColors.textSecondary,
                 ),
               ),
               if (active)
@@ -452,11 +453,11 @@ class _EconReportsScreenState extends State<EconReportsScreen> {
   Widget _buildDetailPanel() {
     final sel = _selected;
     if (sel == null) {
-      return const Center(
+      return Center(
         child: Text(
           'Select a FRED series from the table to inspect its historical chart and recent observations.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white54),
+          style: TextStyle(color: AppColors.textSecondary),
         ),
       );
     }
@@ -496,7 +497,7 @@ class _EconReportsScreenState extends State<EconReportsScreen> {
                     Text(
                       sel.label,
                       style:
-                          const TextStyle(fontSize: 12, color: Colors.white60),
+                          TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -555,9 +556,9 @@ class _EconReportsScreenState extends State<EconReportsScreen> {
           border: Border.all(color: const Color(0xFF21262D)),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: const Text(
+        child: Text(
           'No observations loaded for this series.',
-          style: TextStyle(color: Colors.white54),
+          style: TextStyle(color: AppColors.textSecondary),
         ),
       );
     }
@@ -615,7 +616,7 @@ class _EconReportsScreenState extends State<EconReportsScreen> {
                   v.abs() >= 1000
                       ? '${(v / 1000).toStringAsFixed(1)}k'
                       : v.toStringAsFixed(1),
-                  style: const TextStyle(fontSize: 10, color: Colors.white54),
+                  style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
                 ),
               ),
             ),
@@ -687,7 +688,7 @@ class _EconReportsScreenState extends State<EconReportsScreen> {
                 children: [
                   Text(
                     e.$1,
-                    style: const TextStyle(fontSize: 10, color: Colors.white54),
+                    style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -731,7 +732,7 @@ class _EconReportsScreenState extends State<EconReportsScreen> {
                 children: [
                   Text(
                     pt.date,
-                    style: const TextStyle(fontSize: 12, color: Colors.white70),
+                    style: TextStyle(fontSize: 12, color: AppColors.ink(0.72)),
                   ),
                   Text(
                     pt.value.toStringAsFixed(3),

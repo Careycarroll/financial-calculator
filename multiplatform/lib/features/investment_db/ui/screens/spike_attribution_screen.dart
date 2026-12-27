@@ -9,6 +9,7 @@ import '../../data/event_sync_service.dart';
 import '../../data/market_db.dart';
 import '../../data/spike_attribution_service.dart';
 import 'window_research_sheet.dart';
+import '../../../../theme/app_theme.dart';
 
 enum _TimelineFilter {
   all('All'),
@@ -278,9 +279,9 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Catalyst Tag',
-                  style: TextStyle(fontSize: 12, color: Colors.white70),
+                  style: TextStyle(fontSize: 12, color: AppColors.ink(0.72)),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -378,13 +379,13 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
                   _filter == _TimelineFilter.all
                       ? 'No spikes or events found for this range. Try Sync Events.'
                       : 'No ${_filter.label.toLowerCase()} events in this range.',
-                  style: const TextStyle(color: Colors.white60),
+                  style: TextStyle(color: AppColors.textSecondary),
                 ),
               ),
             )
           else ...[
             if (s != null && s.events.isNotEmpty) _buildKpiStrip(s),
-            const Divider(height: 1, color: Colors.white12),
+            Divider(height: 1, color: AppColors.borderSubtle),
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.all(12),
@@ -415,9 +416,9 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: const BoxDecoration(
-        color: Color(0xFF0D1117),
-        border: Border(bottom: BorderSide(color: Colors.white12)),
+      decoration: BoxDecoration(
+        color: AppColors.bg,
+        border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -456,14 +457,14 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
   Widget _buildControls() {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: const BoxDecoration(
-        color: Color(0xFF161B22),
-        border: Border(bottom: BorderSide(color: Colors.white12)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
       ),
       child: Row(
         children: [
-          const Text('Ticker:',
-              style: TextStyle(fontSize: 12, color: Colors.white70)),
+          Text('Ticker:',
+              style: TextStyle(fontSize: 12, color: AppColors.ink(0.72))),
           const SizedBox(width: 8),
           OutlinedButton.icon(
             onPressed: _tickers.isEmpty ? null : _pickTicker,
@@ -504,8 +505,8 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          const Text('Min |z|:',
-              style: TextStyle(fontSize: 12, color: Colors.white70)),
+          Text('Min |z|:',
+              style: TextStyle(fontSize: 12, color: AppColors.ink(0.72))),
           const SizedBox(width: 6),
           DropdownButton<double>(
             value: _minZ,
@@ -585,19 +586,19 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
         decoration: BoxDecoration(
           color: const Color(0xFF161B22),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white12),
+          border: Border.all(color: AppColors.borderSubtle),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
-                style: const TextStyle(fontSize: 11, color: Colors.white60)),
+                style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
             const SizedBox(height: 2),
             Text(value,
                 style: const TextStyle(
                     fontSize: 14, fontWeight: FontWeight.w700)),
             Text(sub,
-                style: const TextStyle(fontSize: 10, color: Colors.white54),
+                style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
                 overflow: TextOverflow.ellipsis),
           ],
         ),
@@ -667,7 +668,7 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
                 ),
                 Text(
                   ev.source,
-                  style: const TextStyle(fontSize: 10.5, color: Colors.white38),
+                  style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -680,7 +681,7 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
               const SizedBox(height: 3),
               Text(
                 ev.detail,
-                style: const TextStyle(fontSize: 11.5, color: Colors.white60),
+                style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -689,7 +690,7 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
               const SizedBox(height: 6),
               Text(
                 'T+5: ${fmtPct(ev.fwd5dPct)}   T+20: ${fmtPct(ev.fwd20dPct)}',
-                style: const TextStyle(fontSize: 11, color: Colors.white60),
+                style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
               ),
             ],
             if (ev.matchedCatalysts.isNotEmpty) ...[
@@ -747,7 +748,7 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
           border: Border.all(
             color: e.note != null
                 ? const Color(0xFF58A6FF).withValues(alpha: 0.45)
-                : Colors.white12,
+                : AppColors.borderSubtle,
           ),
         ),
         child: Column(
@@ -780,12 +781,12 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
                 const SizedBox(width: 6),
                 Text(
                   '${e.zScore.toStringAsFixed(1)}σ',
-                  style: const TextStyle(fontSize: 12, color: Colors.white60),
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const Spacer(),
                 Text(
                   '\$${e.prevClose.toStringAsFixed(2)} → \$${e.close.toStringAsFixed(2)}',
-                  style: const TextStyle(fontSize: 12, color: Colors.white70),
+                  style: TextStyle(fontSize: 12, color: AppColors.ink(0.72)),
                 ),
               ],
             ),
@@ -794,7 +795,7 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
               children: [
                 Text(
                   'T+5: ${fmtPct(e.fwd5dPct)}   T+20: ${fmtPct(e.fwd20dPct)}',
-                  style: const TextStyle(fontSize: 11, color: Colors.white60),
+                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                 ),
                 const Spacer(),
                 if (e.note != null)
@@ -815,9 +816,9 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
                     ),
                   )
                 else
-                  const Text(
+                  Text(
                     'Tap to annotate',
-                    style: TextStyle(fontSize: 11, color: Colors.white38),
+                    style: TextStyle(fontSize: 11, color: AppColors.textMuted),
                   ),
               ],
             ),
@@ -825,7 +826,7 @@ class _SpikeAttributionScreenState extends State<SpikeAttributionScreen> {
               const SizedBox(height: 6),
               Text(
                 e.note!.note,
-                style: const TextStyle(fontSize: 12, color: Colors.white70),
+                style: TextStyle(fontSize: 12, color: AppColors.ink(0.72)),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -977,10 +978,10 @@ class _TickerPickerDialogState extends State<_TickerPickerDialog> {
               const SizedBox(height: 8),
               Expanded(
                 child: matches.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
                           'No matching tickers',
-                          style: TextStyle(color: Colors.white54),
+                          style: TextStyle(color: AppColors.textSecondary),
                         ),
                       )
                     : ListView.builder(

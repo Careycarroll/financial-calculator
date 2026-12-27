@@ -76,7 +76,7 @@ class _CompositionChartState extends State<CompositionChart> {
           ),
           const SizedBox(height: 6),
           if (positive.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
               child: Center(
                 child: Text(
@@ -114,7 +114,7 @@ class _CompositionChartState extends State<CompositionChart> {
                   child: Text(
                     s.label,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
@@ -129,7 +129,7 @@ class _CompositionChartState extends State<CompositionChart> {
                     child: LinearProgressIndicator(
                       value: (s.valuePct / maxVal).clamp(0.0, 1.0),
                       minHeight: 14,
-                      backgroundColor: Colors.white.withValues(alpha: 0.06),
+                      backgroundColor: AppColors.overlaySubtle,
                       valueColor: AlwaysStoppedAnimation<Color>(s.color),
                     ),
                   ),
@@ -163,7 +163,7 @@ class _CompositionChartState extends State<CompositionChart> {
         for (final s in sorted)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(color: AppColors.borderSubtle),
               ),

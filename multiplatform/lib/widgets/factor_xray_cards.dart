@@ -282,7 +282,7 @@ class FactorXrayExposureCard extends StatelessWidget {
                             width: 96,
                             child: Text(
                               '${exp.symbol} (${exp.name})',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: AppColors.textMuted,
                               ),
@@ -292,7 +292,7 @@ class FactorXrayExposureCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               'Unavailable — ${exp.unavailableReason?.description ?? 'no series'}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10.5,
                                 color: AppColors.textMuted,
                               ),
@@ -368,7 +368,7 @@ class FactorXrayExposureCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+          Text(label, style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
           Text(
             val,
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
@@ -458,7 +458,7 @@ class EtfOverlapSummaryCard extends StatelessWidget {
             ],
             const SizedBox(height: 10),
             if (overlap.topOverlappingPairs.isEmpty)
-              const Text(
+              Text(
                 'No overlapping fund pairs with holdings profiles loaded. Paste custom holdings or load sample ETFs (e.g., VOO, QQQ, SPY, VTI, SCHD, BND).',
                 style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
               )
@@ -532,7 +532,7 @@ class EtfOverlapSummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+          Text(label, style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
           Text(val, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
         ],
       ),
@@ -665,7 +665,7 @@ Future<FundHoldingsProfile?> showHoldingsEditorDialog({
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Accepts CSV (TICKER,WEIGHT_PCT,SECTOR,NAME) or JSON array [{ticker, weight, sector, name}].',
                   style: TextStyle(fontSize: 11, color: AppColors.textMuted),
                 ),
@@ -673,7 +673,7 @@ Future<FundHoldingsProfile?> showHoldingsEditorDialog({
                   const SizedBox(height: 6),
                   Text(
                     error!,
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.negative),
+                    style: TextStyle(fontSize: 11.5, color: AppColors.negative),
                   ),
                 ],
               ],

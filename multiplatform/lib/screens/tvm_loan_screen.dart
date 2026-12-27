@@ -423,7 +423,7 @@ class _TvmLoanScreenState extends State<TvmLoanScreen> {
                 }),
               )
             else if (_tab == 1) ...[
-              const Text(
+              Text(
                 'Cash Flows (Yr 0, Yr 1, ...)',
                 style: TextStyle(
                   fontSize: 12,

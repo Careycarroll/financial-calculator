@@ -443,7 +443,7 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
                 children: [
                   Text(
                     'Confidence: $_confidence / 5',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       color: AppColors.textSecondary,
                     ),
@@ -507,7 +507,7 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
                 const SizedBox(height: 4),
                 Text(
                   _contextNote!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,
                   ),
@@ -605,7 +605,7 @@ class _QuickLogHypothesisDialogState extends State<_QuickLogHypothesisDialog> {
                 const SizedBox(height: 8),
                 Text(
                   _error!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: AppColors.negative,
                   ),

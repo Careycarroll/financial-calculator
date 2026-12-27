@@ -140,7 +140,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -444,7 +444,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 blError,
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           )
@@ -579,7 +579,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Black-Litterman Configuration',
               style: TextStyle(
                 fontSize: 15,
@@ -590,7 +590,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                const Text(
+                Text(
                   'Prior Weights',
                   style: TextStyle(
                     fontSize: 12,
@@ -635,7 +635,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             const SizedBox(height: 14),
             Row(
               children: [
-                const Flexible(
+                Flexible(
                   child: Text(
                     'Calibrate δ from Target Return',
                     overflow: TextOverflow.ellipsis,
@@ -738,14 +738,14 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                 if (id == 'maxW') _maxWeightPct = val;
               }),
             ),
-            const Divider(color: AppColors.border, height: 22),
+            Divider(color: AppColors.border, height: 22),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Row(
                     children: [
-                      const Flexible(
+                      Flexible(
                         child: Text(
                           'Investor Views',
                           overflow: TextOverflow.ellipsis,
@@ -768,7 +768,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                   onPressed: activeFunds.isEmpty
                       ? null
                       : () => _showAddViewDialog(activeFunds),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.add_circle_outline,
                     color: AppColors.accent,
                     size: 20,
@@ -777,7 +777,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               ],
             ),
             if (_views.isEmpty && _factorViews.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 6),
                 child: Text(
                   'No views active — using pure equilibrium prior.',
@@ -852,7 +852,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                 ),
                 Text(
                   '${v.type.label} · Conf ${v.confidencePct.toStringAsFixed(0)}%',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,
                   ),
@@ -862,7 +862,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            icon: const Icon(
+            icon: Icon(
               Icons.close,
               size: 15,
               color: AppColors.textSecondary,
@@ -891,7 +891,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               children: [
                 Text(
                   'Factor ${fv.factorSymbol}: ${fv.expectedPremiumPct >= 0 ? '+' : ''}${fv.expectedPremiumPct.toStringAsFixed(1)}%/yr',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppColors.accent,
@@ -899,7 +899,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                 ),
                 Text(
                   'Factor-Implied View · Conf ${fv.confidencePct.toStringAsFixed(0)}%',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,
                   ),
@@ -909,7 +909,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            icon: const Icon(
+            icon: Icon(
               Icons.close,
               size: 15,
               color: AppColors.textSecondary,
@@ -1239,7 +1239,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             DataCell(
               Text(
                 r.sharpeRatio.toStringAsFixed(2),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.accent,
                 ),
@@ -1335,7 +1335,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             DataCell(
               Text(
                 '${(a.blWeight * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.accent,
                 ),
@@ -1391,7 +1391,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Flexible(
+                    Flexible(
                       child: Text(
                         'Investor Views & Opinion-Based Adjustments',
                         overflow: TextOverflow.ellipsis,
@@ -1521,7 +1521,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                         child: Text(
                           'Empirical Blend: ${_autoEmpiricalPct.toInt()}%',
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,
                           ),
@@ -1544,7 +1544,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             ),
             const SizedBox(height: 10),
             if (_views.isEmpty)
-              const Text(
+              Text(
                 'No active views — using pure equilibrium prior.',
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               )
@@ -1764,7 +1764,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
                       ),
                       IconButton(
                         tooltip: 'Remove view',
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close,
                           size: 18,
                           color: AppColors.textSecondary,
@@ -1858,7 +1858,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
             DataCell(
               Text(
                 sc.sharpeRatio.toStringAsFixed(2),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.accent,
                 ),
@@ -1894,7 +1894,7 @@ class _BlackLittermanScreenState extends State<BlackLittermanScreen> {
               padding: const EdgeInsets.symmetric(vertical: 20),
               child: Text(
                 'Need at least ${_rollingLookback + 3} overlapping months to plot rolling allocation drift.',
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: AppColors.textSecondary),
               ),
             )
           : MultiSeriesLineChart(

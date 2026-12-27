@@ -70,7 +70,7 @@ class _WalkForwardValidatorCardState extends State<WalkForwardValidatorCard> {
     LiquidityTier.smallOrNicheEtf,
   ];
 
-  static const _curveColors = [
+  static List<Color> get _curveColors => [
     AppColors.positive,
     AppColors.accent,
     AppColors.purple,
@@ -157,7 +157,7 @@ class _WalkForwardValidatorCardState extends State<WalkForwardValidatorCard> {
                       widget.kind == WalkForwardKind.optimizer
                           ? 'Compares Max Sharpe, Risk Parity, HRP, and Min CVaR under Ledoit-Wolf vs. Sample covariance with zero look-ahead.'
                           : 'Evaluates all 6 timing rules strictly with t-1 lagged signals (zero same-month look-ahead) and drift-adjusted turnover costs.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         color: AppColors.textSecondary,
                       ),
@@ -213,7 +213,7 @@ class _WalkForwardValidatorCardState extends State<WalkForwardValidatorCard> {
             ),
             const SizedBox(height: 12),
             if (err != null)
-              Text(err, style: const TextStyle(color: AppColors.negative, fontSize: 12))
+              Text(err, style: TextStyle(color: AppColors.negative, fontSize: 12))
             else if (res != null) ...[
               MultiSeriesLineChart(
                 storageId: 'wf_validator_${widget.kind.name}',
@@ -289,7 +289,7 @@ class _WalkForwardValidatorCardState extends State<WalkForwardValidatorCard> {
                           DataCell(
                             Text(
                               '${(row.netOosMaxDd * 100).toStringAsFixed(1)}%',
-                              style: const TextStyle(color: AppColors.negative),
+                              style: TextStyle(color: AppColors.negative),
                             ),
                           ),
                           DataCell(Text('${row.annualTurnoverPct.toStringAsFixed(0)}%')),
@@ -306,7 +306,7 @@ class _WalkForwardValidatorCardState extends State<WalkForwardValidatorCard> {
                 'Window: ${res.startDate} → ${res.endDate} · '
                 '${res.rows.first.rebalanceCount} folds · '
                 'One-way friction: ${res.oneWayCostBps.toStringAsFixed(1)} bps (${res.liquidityTier.label})',
-                style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+                style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
               ),
             ],
           ],
@@ -327,7 +327,7 @@ class _WalkForwardValidatorCardState extends State<WalkForwardValidatorCard> {
       children: [
         Text(
           '$label: ',
-          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
         DropdownButton<T>(
           value: value,

@@ -145,12 +145,12 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.bug_report_outlined,
                     color: AppColors.accent,
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Dev Inspector (debug / DEV_TOOLS only)',
                       style: TextStyle(
@@ -304,7 +304,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
                     border: Border.all(color: AppColors.border),
                   ),
                   child: filtered.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Text(
                             'No log entries match the current filter.',
                             style: TextStyle(
@@ -350,7 +350,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Aggregated Timings (sorted slowest max first)',
                     style: TextStyle(
@@ -368,7 +368,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
             ),
             const SizedBox(height: 8),
             if (stats.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
                   padding: EdgeInsets.all(16),
                   child: Text(
@@ -440,7 +440,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Token / JSON Decoder + Live Audit',
                         style: TextStyle(
@@ -476,7 +476,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
                   const SizedBox(height: 8),
                   Text(
                     _decodeError!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       color: AppColors.negative,
                     ),
@@ -600,7 +600,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Memory & Cache Footprint (RAM-bounded)',
                         style: TextStyle(
                           fontSize: 13.5,
@@ -614,7 +614,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
                         'Log: ${DiagnosticsLog.instance.chronological.length}/500 · '
                         'MC Cache: ${monteCarloEnvelopeCache.size}/${monteCarloEnvelopeCache.maxEntries} '
                         '(hit ${monteCarloEnvelopeCache.hitRatePct.toStringAsFixed(1)}%)',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           fontFamily: 'monospace',
                           color: AppColors.textMuted,
@@ -643,7 +643,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Built-In Golden Benchmarks',
                         style: TextStyle(
@@ -702,7 +702,7 @@ class _DevInspectorScreenState extends State<DevInspectorScreen> {
                                   ran && !passed
                                       ? failures.values.join(' | ')
                                       : 'Expected: ${b.expectedMetrics}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontFamily: 'monospace',
                                     color: AppColors.textMuted,

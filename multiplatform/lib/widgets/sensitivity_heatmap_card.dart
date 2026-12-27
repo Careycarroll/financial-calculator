@@ -76,7 +76,7 @@ class SensitivityHeatmapCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     '${grid.metricLabel}  ·  ${grid.yLabel} (rows) vs ${grid.xLabel} (cols)',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
@@ -122,7 +122,7 @@ class SensitivityHeatmapCard extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Text(
                         grid.yLabel,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
@@ -140,7 +140,7 @@ class SensitivityHeatmapCard extends StatelessWidget {
                           child: Text(
                             grid.xLabel,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
@@ -158,7 +158,7 @@ class SensitivityHeatmapCard extends StatelessWidget {
                               alignment: Alignment.center,
                               child: Text(
                                 formatX(x),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.textMuted,
@@ -178,7 +178,7 @@ class SensitivityHeatmapCard extends StatelessWidget {
                                 child: Text(
                                   formatY(grid.yValues[r]),
                                   textAlign: TextAlign.right,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.textMuted,

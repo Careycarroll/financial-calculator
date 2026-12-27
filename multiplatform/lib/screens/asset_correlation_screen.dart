@@ -115,7 +115,7 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -260,7 +260,7 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 corrErr,
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           )
@@ -367,7 +367,7 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
           children: [
             Row(
               children: [
-                const Text(
+                Text(
                   'Market Regime',
                   style: TextStyle(
                     fontSize: 12,
@@ -406,7 +406,7 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text(
+              title: Text(
                 'Cluster by Similarity',
                 style: TextStyle(
                   fontSize: 12,
@@ -418,7 +418,7 @@ class _AssetCorrelationScreenState extends State<AssetCorrelationScreen> {
               onChanged: (v) => setState(() => _clusterOrder = v),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Rolling Correlation Window',
               style: TextStyle(
                 fontSize: 12,

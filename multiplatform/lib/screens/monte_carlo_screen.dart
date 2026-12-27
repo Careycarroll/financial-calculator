@@ -118,7 +118,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -578,13 +578,13 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.grid_on,
                               size: 18,
                               color: AppColors.accent,
                             ),
                             const SizedBox(width: 8),
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Sensitivity Heatmap (5×5 Return × Inflation) — deferred on load for faster startup',
                                 style: TextStyle(
@@ -739,7 +739,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Monte Carlo Configuration',
               style: TextStyle(
                 fontSize: 15,
@@ -1071,7 +1071,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
             ),
             IconButton(
               tooltip: 'Add Goal',
-              icon: const Icon(
+              icon: Icon(
                 Icons.add_circle_outline,
                 color: AppColors.accent,
                 size: 20,
@@ -1081,7 +1081,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           ],
         ),
         if (_goals.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 10),
             child: Text(
               'No cashflow goals active — tap + to add savings or retirement withdrawals.',
@@ -1126,7 +1126,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close,
                       size: 15,
                       color: AppColors.textSecondary,
@@ -1136,7 +1136,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                 ],
               ),
             ),
-        const Divider(color: AppColors.border, height: 22),
+        Divider(color: AppColors.border, height: 22),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -1156,7 +1156,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
             ),
             IconButton(
               tooltip: 'Add Liability',
-              icon: const Icon(
+              icon: Icon(
                 Icons.add_circle_outline,
                 color: AppColors.accent,
                 size: 20,
@@ -1166,7 +1166,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
           ],
         ),
         if (_liabilities.isEmpty)
-          const Text(
+          Text(
             'No liabilities added — Funded Ratio defaults to 100%.',
             style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           )
@@ -1195,7 +1195,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                         ),
                         Text(
                           '\$${_liabilities[i].annualAmount.toStringAsFixed(0)}/yr · Yrs ${_liabilities[i].startYear}–${_liabilities[i].endYear}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             color: AppColors.negative,
                           ),
@@ -1205,7 +1205,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close,
                       size: 15,
                       color: AppColors.textSecondary,
@@ -1645,7 +1645,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
               DataCell(
                 Text(
                   formatCompactDollar(s.endReal),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w600,
                     color: AppColors.accent,
                   ),
@@ -1665,7 +1665,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
               DataCell(
                 Text(
                   pct(s.safeWithdrawalRate),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w600,
                     color: AppColors.positive,
                   ),
@@ -1697,7 +1697,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
               DataCell(
                 Text(
                   pct(s.maxDrawdown),
-                  style: const TextStyle(color: AppColors.negative),
+                  style: TextStyle(color: AppColors.negative),
                 ),
               ),
           ],
@@ -1742,7 +1742,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
             DataCell(
               Text(
                 pct(r.p50),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.accent,
                 ),
@@ -1752,7 +1752,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
             DataCell(
               Text(
                 pct(r.p90),
-                style: const TextStyle(color: AppColors.positive),
+                style: TextStyle(color: AppColors.positive),
               ),
             ),
           ],
@@ -1823,14 +1823,14 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
             DataCell(
               Text(
                 fmt(_showRealDollars ? b.realP10 : b.p10),
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
             DataCell(Text(fmt(_showRealDollars ? b.realP25 : b.p25))),
             DataCell(
               Text(
                 fmt(_showRealDollars ? b.realP50 : b.p50),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.accent,
                 ),
@@ -1840,7 +1840,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
             DataCell(
               Text(
                 fmt(_showRealDollars ? b.realP90 : b.p90),
-                style: const TextStyle(color: AppColors.positive),
+                style: TextStyle(color: AppColors.positive),
               ),
             ),
             if (_liabilities.isNotEmpty)
@@ -1868,7 +1868,7 @@ class _MonteCarloScreenState extends State<MonteCarloScreen> {
               Flexible(
                 child: Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textSecondary,

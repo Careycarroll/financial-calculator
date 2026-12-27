@@ -120,7 +120,7 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -276,7 +276,7 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 err,
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           )
@@ -431,7 +431,7 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Timing Model',
               style: TextStyle(
                 fontSize: 12,
@@ -459,7 +459,7 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
               },
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Safe Haven Asset',
               style: TextStyle(
                 fontSize: 12,
@@ -663,7 +663,7 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
                   const SizedBox(height: 2),
                   Text(
                     ev.details,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       color: AppColors.textSecondary,
                     ),
@@ -737,7 +737,7 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
             DataCell(
               Text(
                 m.sharpe.toStringAsFixed(2),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.positive,
                 ),
@@ -746,14 +746,14 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
             DataCell(
               Text(
                 '${(m.maxDrawdown * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
             DataCell(Text('${m.defensivePct.toStringAsFixed(0)}%')),
             DataCell(Text('${m.switches}')),
             DataCell(
               active
-                  ? const Text(
+                  ? Text(
                       'Active',
                       style: TextStyle(
                         fontSize: 12,

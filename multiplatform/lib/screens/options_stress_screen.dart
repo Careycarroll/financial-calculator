@@ -338,7 +338,7 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
           infoText: 'Shows the exact Black-Scholes price of each leg (1 contract = 100 shares) and how they sum to your Net Cost and Breakeven.',
           trailing: Text(
             'Capital Required: \$${opt.capitalRequired.toStringAsFixed(0)}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
               color: AppColors.accent,
@@ -377,7 +377,7 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
               ),
             DataRow(
               cells: [
-                const DataCell(
+                DataCell(
                   Text(
                     'Breakeven',
                     style: TextStyle(
@@ -417,7 +417,7 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.menu_book_outlined,
                       size: 18,
                       color: AppColors.accent,
@@ -425,7 +425,7 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
                     const SizedBox(width: 8),
                     Text(
                       'Strategy Guide: ${_strategy.label}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -446,7 +446,7 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
                 const SizedBox(height: 10),
                 Text(
                   g.explanation,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     color: AppColors.textPrimary,
                     height: 1.4,
@@ -455,7 +455,7 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'Key Risk: ${g.keyRisk}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     color: AppColors.warning,
                     fontWeight: FontWeight.w600,
@@ -478,7 +478,7 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (_tab == 0) ...[
-              const Text(
+              Text(
                 'Option Strategy',
                 style: TextStyle(
                   fontSize: 12,
@@ -576,7 +576,7 @@ class _OptionsStressScreenState extends State<OptionsStressScreen> {
                 }),
               ),
             ] else ...[
-              const Text(
+              Text(
                 'Historical Stress Scenario',
                 style: TextStyle(
                   fontSize: 12,

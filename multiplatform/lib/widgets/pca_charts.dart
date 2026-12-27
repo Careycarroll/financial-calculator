@@ -48,7 +48,7 @@ class ScreePlotChart extends StatelessWidget {
       storageId: storageId,
       showSwitcher: showTypeSwitcher,
       headerSpacing: 12,
-      leadingHeader: const Wrap(
+      leadingHeader: Wrap(
         spacing: 16,
         runSpacing: 6,
         children: [
@@ -121,7 +121,7 @@ class _LegendDot extends StatelessWidget {
           child: Text(
             label,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
         ),
       ],
@@ -230,7 +230,7 @@ class _ScreePainter extends CustomPainter {
       final barLabel = TextPainter(
         text: TextSpan(
           text: '${barPct.toStringAsFixed(1)}%',
-          style: const TextStyle(
+          style: TextStyle(
             color: AppColors.textPrimary,
             fontSize: 10,
             fontWeight: FontWeight.w600,
@@ -249,7 +249,7 @@ class _ScreePainter extends CustomPainter {
       final xLabel = TextPainter(
         text: TextSpan(
           text: 'PC${i + 1}',
-          style: const TextStyle(
+          style: TextStyle(
             color: AppColors.textSecondary,
             fontSize: 11,
             fontWeight: FontWeight.w600,

@@ -272,10 +272,10 @@ class _SyntheticBenchmarkDialogState extends State<SyntheticBenchmarkDialog> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     'Storage warning: ${widget.store.lastPersistError}',
-                    style: const TextStyle(fontSize: 11, color: AppColors.warning),
+                    style: TextStyle(fontSize: 11, color: AppColors.warning),
                   ),
                 ),
-              const Text(
+              Text(
                 'Saved Benchmarks',
                 style: TextStyle(
                   fontSize: 12,
@@ -285,7 +285,7 @@ class _SyntheticBenchmarkDialogState extends State<SyntheticBenchmarkDialog> {
               ),
               const SizedBox(height: 6),
               if (specs.isEmpty)
-                const Text(
+                Text(
                   'No synthetic benchmarks saved yet.',
                   style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
                 )
@@ -472,7 +472,7 @@ class _SyntheticBenchmarkDialogState extends State<SyntheticBenchmarkDialog> {
                   ],
                 ),
                 if (_kind == SyntheticBenchmarkKind.inflationPlusSpread)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text(
                       'Note: Inflation + Spread requires a monthly inflation series (e.g., FRED CPIAUCSL) when evaluated.',

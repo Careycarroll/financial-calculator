@@ -73,23 +73,46 @@ class FinancialCalculatorApp extends StatelessWidget {
     final ds = DisplaySettings.instance;
     return ListenableBuilder(
       listenable: ds,
-      builder: (context, _) => MaterialApp(
-        title: 'Financial Intelligence',
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(
+      builder: (context, _) {
+        final platformBrightness = MediaQuery.platformBrightnessOf(context);
+        final activePreset = ds.effectivePreset(platformBrightness);
+        final darkPreset = ds.preset.isLight
+            ? AppThemePreset.midnightNavy
+            : ds.preset;
+        final lightPreset = ds.preset.isLight
+            ? ds.preset
+            : AppThemePreset.crispDaylight;
+        AppColors.applyPreset(
+          activePreset,
           highContrast: ds.highContrast,
-          preset: ds.preset,
           customAccent: ds.customAccent,
-        ),
-        builder: (context, child) {
-          final mq = MediaQuery.of(context);
-          return MediaQuery(
-            data: mq.copyWith(textScaler: TextScaler.linear(ds.textScale)),
-            child: child ?? const SizedBox.shrink(),
-          );
-        },
-        home: const AppShell(),
-      ),
+        );
+        return MaterialApp(
+          title: 'Financial Intelligence',
+          debugShowCheckedModeBanner: false,
+          themeMode: parseThemeMode(ds.themeModeName),
+          theme: buildAppTheme(
+            highContrast: ds.highContrast,
+            preset: lightPreset,
+            customAccent: ds.customAccent,
+            applyGlobalPalette: false,
+          ),
+          darkTheme: buildAppTheme(
+            highContrast: ds.highContrast,
+            preset: darkPreset,
+            customAccent: ds.customAccent,
+            applyGlobalPalette: false,
+          ),
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            return MediaQuery(
+              data: mq.copyWith(textScaler: TextScaler.linear(ds.textScale)),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: const AppShell(),
+        );
+      },
     );
   }
 }
@@ -468,7 +491,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                               IconButton(
                                 tooltip: 'Command Palette (Cmd/Ctrl+K)',
                                 onPressed: () => _openCommandPalette(context),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.search,
                                   size: 19,
                                   color: AppColors.textSecondary,
@@ -536,7 +559,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         )
                         .toList(),
                   ),
-                  const VerticalDivider(width: 1, color: AppColors.border),
+                  VerticalDivider(width: 1, color: AppColors.border),
                 ],
                 Expanded(child: _buildDomainContent(context)),
               ],
@@ -678,7 +701,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           minWidth: 28,
                           minHeight: 28,
                         ),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.more_vert,
                           size: 18,
                           color: AppColors.textSecondary,
@@ -715,18 +738,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.surfaceElevated,
           border: Border(bottom: BorderSide(color: AppColors.warning)),
         ),
         child: Row(
           children: [
-            const Icon(Icons.link_off, size: 15, color: AppColors.warning),
+            Icon(Icons.link_off, size: 15, color: AppColors.warning),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 err,
-                style: const TextStyle(fontSize: 11.5, color: AppColors.warning),
+                style: TextStyle(fontSize: 11.5, color: AppColors.warning),
               ),
             ),
             IconButton(
@@ -752,7 +775,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         return Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.surfaceElevated,
             border: Border(bottom: BorderSide(color: AppColors.accent)),
           ),
@@ -765,13 +788,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.link, size: 15, color: AppColors.accent),
+                  Icon(Icons.link, size: 15, color: AppColors.accent),
                   const SizedBox(width: 6),
                   Text(
                     'Loaded shared run for ${e.tool}'
                     '${e.asOfDate != null ? ' (as of ${e.asOfDate})' : ''}'
                     '${e.seed != null ? ' · seed ${e.seed}' : ''}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
@@ -857,7 +880,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
               onPressed: () => setState(() => _railMode = 2),
-              icon: const Icon(
+              icon: Icon(
                 Icons.menu,
                 size: 18,
                 color: AppColors.textSecondary,
@@ -897,7 +920,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
@@ -924,7 +947,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             backgroundColor: AppColors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: AppColors.border, width: 1.5),
+              side: BorderSide(color: AppColors.border, width: 1.5),
             ),
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -959,7 +982,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               width: 560,
               height: 320,
               child: entries.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
                         'No diagnostic events recorded yet.',
                         style: TextStyle(color: AppColors.textSecondary),
@@ -1056,7 +1079,38 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
+                      'Appearance Mode',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(
+                          value: 'system',
+                          label: Text('System'),
+                          icon: Icon(Icons.brightness_auto, size: 15),
+                        ),
+                        ButtonSegment(
+                          value: 'dark',
+                          label: Text('Dark'),
+                          icon: Icon(Icons.dark_mode_outlined, size: 15),
+                        ),
+                        ButtonSegment(
+                          value: 'light',
+                          label: Text('Light'),
+                          icon: Icon(Icons.light_mode_outlined, size: 15),
+                        ),
+                      ],
+                      selected: {ds.themeModeName},
+                      onSelectionChanged: (s) => ds.setThemeModeName(s.first),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
                       'Color Pattern',
                       style: TextStyle(
                         fontSize: 12,
@@ -1105,17 +1159,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                   const SizedBox(height: 6),
                                   Text(
                                     p.name,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
+                                      color: p.isLight
+                                          ? const Color(0xFF0F172A)
+                                          : const Color(0xFFF8FAFC),
                                     ),
                                   ),
                                   Text(
                                     p.description,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 9.5,
-                                      color: AppColors.textSecondary,
+                                      color: p.isLight
+                                          ? const Color(0xFF475569)
+                                          : const Color(0xFF94A3B8),
                                     ),
                                   ),
                                 ],
@@ -1128,7 +1186,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'Custom Accent',
                           style: TextStyle(
                             fontSize: 12,
@@ -1165,7 +1223,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: currentAccent.toARGB32() == c.toARGB32()
-                                      ? Colors.white
+                                      ? AppColors.textPrimary
                                       : Colors.transparent,
                                   width: 2,
                                 ),
@@ -1174,8 +1232,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           ),
                       ],
                     ),
-                    const Divider(height: 24, color: AppColors.border),
-                    const Text(
+                    Divider(height: 24, color: AppColors.border),
+                    Text(
                       'Display & Readability',
                       style: TextStyle(
                         fontSize: 12,
@@ -1247,8 +1305,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       value: ds.highContrast,
                       onChanged: (v) => ds.setHighContrast(v),
                     ),
-                    const Divider(height: 20, color: AppColors.border),
-                    const Text(
+                    Divider(height: 20, color: AppColors.border),
+                    Text(
                       'Workspace Assumptions',
                       style: TextStyle(
                         fontSize: 12,
@@ -1266,8 +1324,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         },
                       ),
                     ),
-                    const Divider(height: 20, color: AppColors.border),
-                    const Text(
+                    Divider(height: 20, color: AppColors.border),
+                    Text(
                       'Dashboard Grid Resolution',
                       style: TextStyle(
                         fontSize: 12,
@@ -1318,8 +1376,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       label: '${ds.gridRowHeight.round()} px',
                       onChanged: (v) => ds.setGridRowHeight(v),
                     ),
-                    const Divider(height: 20, color: AppColors.border),
-                    const Text(
+                    Divider(height: 20, color: AppColors.border),
+                    Text(
                       'Proactive Alerts & Backup',
                       style: TextStyle(
                         fontSize: 12,
@@ -1361,8 +1419,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         ),
                       ],
                     ),
-                    const Divider(height: 20, color: AppColors.border),
-                    const Text(
+                    Divider(height: 20, color: AppColors.border),
+                    Text(
                       'Data & Auto-Import',
                       style: TextStyle(
                         fontSize: 12,
@@ -1414,7 +1472,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             if (svc.lastStatus.isNotEmpty)
                               Text(
                                 tsLabel,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10.5,
                                   color: AppColors.textSecondary,
                                 ),
@@ -1446,7 +1504,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       },
                     ),
                     if (kDebugMode) ...[
-                      const Divider(height: 20, color: AppColors.border),
+                      Divider(height: 20, color: AppColors.border),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: Badge(
@@ -1498,7 +1556,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white24, width: 0.75),
+        border: Border.all(color: AppColors.hairline, width: 0.75),
       ),
     );
   }

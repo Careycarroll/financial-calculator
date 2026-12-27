@@ -284,7 +284,7 @@ class ChartTypeSwitcher extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.06),
+          color: AppColors.overlaySubtle,
           borderRadius: BorderRadius.circular(5),
           border: Border.all(color: AppColors.border),
         ),
@@ -297,7 +297,7 @@ class ChartTypeSwitcher extends StatelessWidget {
               child: Text(
                 selected.label,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
@@ -305,7 +305,7 @@ class ChartTypeSwitcher extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 2),
-            const Icon(
+            Icon(
               Icons.arrow_drop_down,
               size: 14,
               color: AppColors.textSecondary,

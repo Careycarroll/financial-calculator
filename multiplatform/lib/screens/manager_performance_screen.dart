@@ -129,7 +129,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -398,7 +398,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (_mode == _ManagerMode.performance) ...[
-              const Text(
+              Text(
                 'Benchmark',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
@@ -994,7 +994,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                 DataCell(
                   Text(
                     r.$3,
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
               ],
@@ -1117,7 +1117,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                 DataCell(
                   Text(
                     r.$3,
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
               ],

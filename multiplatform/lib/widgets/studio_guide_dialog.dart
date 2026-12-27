@@ -67,11 +67,11 @@ class _StudioGuideDialogState extends State<_StudioGuideDialog> {
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
       title: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.menu_book_outlined,
             size: 18,
             color: AppColors.accent,
@@ -80,7 +80,7 @@ class _StudioGuideDialogState extends State<_StudioGuideDialog> {
           Expanded(
             child: Text(
               '${g.title} — Guide',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -98,7 +98,7 @@ class _StudioGuideDialogState extends State<_StudioGuideDialog> {
             children: [
               Text(
                 g.summary,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   color: AppColors.textPrimary,
                   height: 1.4,
@@ -134,7 +134,7 @@ class _StudioGuideDialogState extends State<_StudioGuideDialog> {
                             children: [
                               Text(
                                 m.term,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.accent,
@@ -143,7 +143,7 @@ class _StudioGuideDialogState extends State<_StudioGuideDialog> {
                               if (m.formula != null)
                                 Text(
                                   m.formula!,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontFamily: 'RobotoMono',
                                     color: AppColors.textSecondary,
@@ -154,7 +154,7 @@ class _StudioGuideDialogState extends State<_StudioGuideDialog> {
                           const SizedBox(height: 2),
                           Text(
                             m.meaning,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,
                               height: 1.35,
@@ -174,7 +174,7 @@ class _StudioGuideDialogState extends State<_StudioGuideDialog> {
                 _sectionHeading('Data & Model Limits'),
                 Text(
                   g.limitations!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: AppColors.textMuted,
                     height: 1.35,
@@ -203,7 +203,7 @@ class _StudioGuideDialogState extends State<_StudioGuideDialog> {
         padding: const EdgeInsets.only(top: 14, bottom: 6),
         child: Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
@@ -228,7 +228,7 @@ class _StudioGuideDialogState extends State<_StudioGuideDialog> {
             Expanded(
               child: Text(
                 text,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
                   height: 1.35,

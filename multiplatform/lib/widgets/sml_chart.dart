@@ -26,7 +26,7 @@ class SmlScatterChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (analyses.isEmpty) {
-      return const SizedBox(
+      return SizedBox(
         height: 260,
         child: Center(
           child: Text(
@@ -166,7 +166,7 @@ class SmlScatterChart extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           label,
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
       ],
     );
@@ -249,7 +249,7 @@ class _SmlPainter extends CustomPainter {
     final rfLabel = TextPainter(
       text: TextSpan(
         text: 'Rf: ${rfPct.toStringAsFixed(1)}%',
-        style: const TextStyle(
+        style: TextStyle(
           color: AppColors.warning,
           fontSize: 10,
           fontWeight: FontWeight.w600,

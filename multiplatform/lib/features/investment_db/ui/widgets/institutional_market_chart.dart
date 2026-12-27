@@ -80,7 +80,7 @@ class _ChartViewport extends ChangeNotifier {
     ..color = AppColors.accent.withValues(alpha: 0.5)
     ..strokeWidth = 1.0;
   final Paint crosshairHPaint = Paint()
-    ..color = Colors.white24
+    ..color = AppColors.hairline
     ..strokeWidth = 0.8;
   final Paint rulerLinePaint = Paint()..strokeWidth = 1.2;
   final Paint whiteDotPaint = Paint()..color = Colors.white;
@@ -114,10 +114,11 @@ class _ChartViewport extends ChangeNotifier {
   TextPainter getLabelPainter(
     String text, {
     double fontSize = 10.0,
-    Color color = Colors.white54,
+    Color? color,
     FontWeight weight = FontWeight.normal,
   }) {
-    final key = (text, fontSize, color, weight);
+    final resolvedColor = color ?? AppColors.textSecondary;
+    final key = (text, fontSize, resolvedColor, weight);
     final existing = _labelCache[key];
     if (existing != null) return existing;
     if (_labelCache.length >= _maxCachedLabels) {
@@ -129,7 +130,7 @@ class _ChartViewport extends ChangeNotifier {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(fontSize: fontSize, color: color, fontWeight: weight),
+        style: TextStyle(fontSize: fontSize, color: resolvedColor, fontWeight: weight),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -886,9 +887,9 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
           border: Border.all(color: const Color(0xFF21262D)),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: const Text(
+        child: Text(
           'Insufficient price history for institutional chart.',
-          style: TextStyle(color: Colors.white54),
+          style: TextStyle(color: AppColors.textSecondary),
         ),
       );
     }
@@ -1407,7 +1408,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                 ),
                 Text(
                   'Max DD: ${m.maxDrawdownPct.toStringAsFixed(2)}%',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.negative,
                   ),
@@ -1853,7 +1854,7 @@ class _InstitutionalChartPainter extends CustomPainter {
         yAt(rebaseAsPercent ? 0.0 : 100.0),
         leftPad,
         leftPad + chartW,
-        Colors.white38,
+        AppColors.textMuted,
       );
     }
 

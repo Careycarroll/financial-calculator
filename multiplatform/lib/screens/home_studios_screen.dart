@@ -58,7 +58,7 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Financial Calculator Studios',
                         style: TextStyle(
                           fontSize: 24,
@@ -69,7 +69,7 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                       const SizedBox(height: 4),
                       Text(
                         '${studioDomains.length}-domain workspace — select any studio below or use the primary rail.',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondary,
                         ),
@@ -102,7 +102,7 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                 },
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Guided Workflows (Shared Workspace)',
                 style: TextStyle(
                   fontSize: 16,
@@ -111,7 +111,7 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Start a step-by-step workflow where your tickers, benchmark, and date window carry across every tool.',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
@@ -130,7 +130,7 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                           children: [
                             Text(
                               wf.title,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.accent,
@@ -139,7 +139,7 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                             const SizedBox(height: 4),
                             Text(
                               wf.summary,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textSecondary,
                               ),
@@ -177,7 +177,7 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                 }).toList(),
               ),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'All Studios',
                 style: TextStyle(
                   fontSize: 16,
@@ -232,7 +232,7 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                                             : AppColors.surfaceElevated,
                                         visualDensity: VisualDensity.compact,
                                       ),
-                                      const Icon(
+                                      Icon(
                                         Icons.arrow_forward_ios,
                                         size: 14,
                                         color: AppColors.textSecondary,
@@ -242,7 +242,7 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                                   const SizedBox(height: 10),
                                   Text(
                                     tool.title,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.textPrimary,
@@ -253,7 +253,7 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                                     tool.description,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       color: AppColors.textSecondary,
                                     ),

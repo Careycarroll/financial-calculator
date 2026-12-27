@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/market_db.dart';
 import 'concept_help_button.dart';
+import '../../../../theme/app_theme.dart';
 
 class RsiChartPanel extends StatelessWidget {
   final List<SeriesPoint> points;
@@ -85,7 +86,7 @@ class RsiChartPanel extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              const Text('70 OB  •  30 OS', style: TextStyle(fontSize: 10, color: Colors.white38)),
+              Text('70 OB  •  30 OS', style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
             ],
           ),
           const SizedBox(height: 6),

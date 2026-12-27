@@ -171,7 +171,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -583,7 +583,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 btError,
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           )
@@ -893,7 +893,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                       padding: const EdgeInsets.all(14),
                       child: Text(
                         factorNote,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.warning,
                           fontSize: 13,
                         ),
@@ -975,7 +975,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Portfolio Model Configuration',
               style: TextStyle(
                 fontSize: 15,
@@ -1015,7 +1015,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'Benchmark',
                     style: TextStyle(
                       fontSize: 12,
@@ -1222,7 +1222,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
         ),
         Row(
           children: [
-            const Flexible(
+            Flexible(
               child: Text(
                 'Initial Amount (\$)',
                 overflow: TextOverflow.ellipsis,
@@ -1465,7 +1465,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
           padding: const EdgeInsets.only(bottom: 4),
           child: Text(
             'Rebalance Cost is the flat round-trip fallback; per-ticker overrides set one-way half-spread bps per leg.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10.5,
               color: AppColors.textMuted,
             ),
@@ -1614,7 +1614,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
               Flexible(
                 child: Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textSecondary,
@@ -1695,7 +1695,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
               width: 100,
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   color: AppColors.textSecondary,
                 ),
@@ -1704,7 +1704,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
             Expanded(
               child: Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -1768,14 +1768,14 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                     ),
                     Text(
                       '$startDate → $endDate (${res.months}M)',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         color: AppColors.textSecondary,
                       ),
                     ),
                   ],
                 ),
-                const Divider(color: AppColors.border, height: 22),
+                Divider(color: AppColors.border, height: 22),
                 insightRow(
                   icon: Icons.trending_up,
                   color: outperformed ? AppColors.positive : AppColors.negative,
@@ -1972,7 +1972,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                 DataCell(
                   Text(
                     r.$3,
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
               ],
@@ -2223,7 +2223,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                 DataCell(
                   Text(
                     r.$3,
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
               ],
@@ -2290,7 +2290,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                               : AppColors.negative,
                         ),
                       )
-                    : const Text(
+                    : Text(
                         '—',
                         style: TextStyle(color: AppColors.textSecondary),
                       ),
@@ -2419,7 +2419,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                 DataCell(
                   Text(
                     l.stars,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.warning,
                       fontWeight: FontWeight.w700,
                     ),
@@ -2515,7 +2515,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
             DataCell(
               Text(
                 r.period,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
                 ),
@@ -2547,7 +2547,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
             DataCell(
               Text(
                 '${(r.portfolioMaxDd * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(color: AppColors.negative),
+                style: TextStyle(color: AppColors.negative),
               ),
             ),
           ],

@@ -343,7 +343,7 @@ class _RegimeSwitchingCardState extends State<RegimeSwitchingCard> {
             '${(sleeves.equity * 100).round()}% Eq · '
             '${(sleeves.bond * 100).round()}% Bd · '
             '${(sleeves.cash * 100).round()}% Cash',
-            style: const TextStyle(fontSize: 11, color: Colors.white54),
+            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -351,9 +351,9 @@ class _RegimeSwitchingCardState extends State<RegimeSwitchingCard> {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 'Start:',
-                style: TextStyle(fontSize: 11, color: Colors.white60),
+                style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
               ),
               for (final reg in MacroRegime.values)
                 ChoiceChip(
@@ -412,14 +412,14 @@ class _RegimeSwitchingCardState extends State<RegimeSwitchingCard> {
           if (_error != null)
             Text(
               _error!,
-              style: const TextStyle(fontSize: 12, color: AppColors.negative),
+              style: TextStyle(fontSize: 12, color: AppColors.negative),
             )
           else if (_loading && res == null) ...[
             const LinearProgressIndicator(minHeight: 2),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Simulating 4-regime Markov chain paths...',
-              style: TextStyle(fontSize: 11, color: Colors.white54),
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
           ] else if (res != null) ...[
             if (_loading)
@@ -465,7 +465,7 @@ class _RegimeSwitchingCardState extends State<RegimeSwitchingCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+          Text(label, style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
           Text(
             val,
             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: color),
@@ -480,12 +480,12 @@ class _RegimeSwitchingCardState extends State<RegimeSwitchingCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Regime-Switching vs. Stationary Gaussian Baseline',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: Colors.white70,
+            color: AppColors.ink(0.72),
           ),
         ),
         const SizedBox(height: 6),
@@ -560,12 +560,12 @@ class _RegimeSwitchingCardState extends State<RegimeSwitchingCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           '4-Regime Occupancy, Expected Duration & Dynamics',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: Colors.white70,
+            color: AppColors.ink(0.72),
           ),
         ),
         const SizedBox(height: 6),

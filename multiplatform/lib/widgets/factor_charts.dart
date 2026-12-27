@@ -23,7 +23,7 @@ class FactorLoadingsChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loadings.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'No factor loadings',
           style: TextStyle(color: AppColors.textSecondary),
@@ -192,7 +192,7 @@ class _FactorLoadingsPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: v.toStringAsFixed(1),
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 10),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -218,7 +218,7 @@ class _FactorLoadingsPainter extends CustomPainter {
       final labelPainter = TextPainter(
         text: TextSpan(
           text: l.symbol,
-          style: const TextStyle(
+          style: TextStyle(
             color: AppColors.textPrimary,
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -272,7 +272,7 @@ class _FactorLoadingsPainter extends CustomPainter {
       final valPainter = TextPainter(
         text: TextSpan(
           text: valText,
-          style: const TextStyle(
+          style: TextStyle(
             color: AppColors.textSecondary,
             fontSize: 11,
             fontWeight: FontWeight.w500,
@@ -309,7 +309,7 @@ class RollingLoadingsChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (points.length < 2) {
-      return const SizedBox(
+      return SizedBox(
         height: 180,
         child: Center(
           child: Text(
@@ -514,7 +514,7 @@ class _SimpleLegend extends StatelessWidget {
           child: Text(
             label,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
         ),
       ],
@@ -785,7 +785,7 @@ class RollingAlphaR2Chart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (points.length < 2) {
-      return const SizedBox(
+      return SizedBox(
         height: 180,
         child: Center(
           child: Text(
@@ -814,7 +814,7 @@ class RollingAlphaR2Chart extends StatelessWidget {
         storageId: storageId,
         showSwitcher: showTypeSwitcher,
         headerSpacing: 12,
-      leadingHeader: const Wrap(
+      leadingHeader: Wrap(
         spacing: 16,
         runSpacing: 6,
         children: [
@@ -917,7 +917,7 @@ class _RollingAlphaR2Painter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '${(r2 * 100).toInt()}%',
-          style: const TextStyle(color: AppColors.positive, fontSize: 10),
+          style: TextStyle(color: AppColors.positive, fontSize: 10),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -1247,7 +1247,7 @@ class MultiSeriesLineChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final valid = series.where((s) => s.values.length >= 2).toList();
     if (valid.isEmpty) {
-      return const SizedBox(
+      return SizedBox(
         height: 180,
         child: Center(
           child: Text(
@@ -1690,7 +1690,7 @@ class _GroupedExposurePainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: v.toStringAsFixed(1),
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 10),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -1716,7 +1716,7 @@ class _GroupedExposurePainter extends CustomPainter {
       final lbl = TextPainter(
         text: TextSpan(
           text: fac.symbol,
-          style: const TextStyle(
+          style: TextStyle(
             color: AppColors.textPrimary,
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -1911,7 +1911,7 @@ class _FactorRadarPainter extends CustomPainter {
     final scaleTp = TextPainter(
       text: TextSpan(
         text: scaleText,
-        style: const TextStyle(color: AppColors.textMuted, fontSize: 9.5),
+        style: TextStyle(color: AppColors.textMuted, fontSize: 9.5),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

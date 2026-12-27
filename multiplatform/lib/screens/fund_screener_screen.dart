@@ -122,7 +122,7 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(
             'Failed to load dataset:\n$_loadError',
-            style: const TextStyle(color: AppColors.negative),
+            style: TextStyle(color: AppColors.negative),
           ),
         ),
       );
@@ -316,7 +316,7 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Screener & Filtering Controls',
               style: TextStyle(
                 fontSize: 15,
@@ -351,7 +351,7 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text(
+              title: Text(
                 'Workspace Basket Only',
                 style: TextStyle(
                   fontSize: 12,
@@ -363,7 +363,7 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
               onChanged: (v) => setState(() => _activeOnly = v),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Benchmark (for Beta, Alpha & Capture)',
               style: TextStyle(
                 fontSize: 12,
@@ -719,7 +719,7 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
                 DataCell(
                   Text(
                     r.sharpe.toStringAsFixed(2),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: AppColors.accent,
                     ),
@@ -730,7 +730,7 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
                 DataCell(
                   Text(
                     '${(r.maxDrawdown * 100).toStringAsFixed(1)}%',
-                    style: const TextStyle(color: AppColors.negative),
+                    style: TextStyle(color: AppColors.negative),
                   ),
                 ),
                 DataCell(Text(r.beta.toStringAsFixed(2))),
@@ -770,7 +770,7 @@ class _FundScreenerScreenState extends State<FundScreenerScreen> {
                 DataCell(Text(optPct(r.trailing5Y))),
                 DataCell(
                   inWs
-                      ? const Text(
+                      ? Text(
                           'Active',
                           style: TextStyle(
                             fontSize: 12,

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../widgets/regime_switching_card.dart';
 import '../../data/backtest_engine.dart';
 import '../../data/market_db.dart';
+import '../../../../theme/app_theme.dart';
 
 class StressLabScreen extends StatefulWidget {
   final MarketDb db;
@@ -110,7 +111,7 @@ class _StressLabScreenState extends State<StressLabScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(weightsSummary, style: const TextStyle(fontSize: 11.5, color: Colors.white54)),
+                  Text(weightsSummary, style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
                   const SizedBox(height: 10),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -154,8 +155,8 @@ class _StressLabScreenState extends State<StressLabScreen> {
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          const Text('Monthly DCA:',
-                              style: TextStyle(fontSize: 11.5, color: Colors.white60)),
+                          Text('Monthly DCA:',
+                              style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
                           const SizedBox(width: 8),
                           for (final amt in [100.0, 250.0, 500.0, 1000.0, 2000.0])
                             Padding(
@@ -188,12 +189,12 @@ class _StressLabScreenState extends State<StressLabScreen> {
                       child: Center(child: LinearProgressIndicator()),
                     )
                   else if (_result == null)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 48),
                       child: Center(
                         child: Text(
                           'Not enough overlapping price history for this preset & range.',
-                          style: TextStyle(color: Colors.white54),
+                          style: TextStyle(color: AppColors.textSecondary),
                         ),
                       ),
                     )
@@ -276,9 +277,9 @@ class _StressLabScreenState extends State<StressLabScreen> {
             color: const Color(0xFFF85149)),
         _stat('Ann. Vol', '${r.annVolPct.toStringAsFixed(1)}%'),
         _stat('Sharpe', r.sharpe.toStringAsFixed(2),
-            color: r.sharpe >= 1.0 ? const Color(0xFF3FB950) : (r.sharpe < 0 ? const Color(0xFFF85149) : Colors.white)),
+            color: r.sharpe >= 1.0 ? const Color(0xFF3FB950) : (r.sharpe < 0 ? const Color(0xFFF85149) : AppColors.textPrimary)),
         _stat('Sortino', r.sortino.toStringAsFixed(2),
-            color: r.sortino >= 1.2 ? const Color(0xFF3FB950) : (r.sortino < 0 ? const Color(0xFFF85149) : Colors.white)),
+            color: r.sortino >= 1.2 ? const Color(0xFF3FB950) : (r.sortino < 0 ? const Color(0xFFF85149) : AppColors.textPrimary)),
         _stat('Calmar', r.calmar.toStringAsFixed(2)),
         if (r.beta != null)
           _stat('Beta vs SPY', r.beta!.toStringAsFixed(2),
@@ -303,10 +304,10 @@ class _StressLabScreenState extends State<StressLabScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontSize: 10.5, color: Colors.white54)),
+          Text(label, style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
           const SizedBox(height: 2),
-          Text(val, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color ?? Colors.white)),
-          if (sub != null) Text(sub, style: const TextStyle(fontSize: 9.5, color: Colors.white38)),
+          Text(val, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color ?? AppColors.textPrimary)),
+          if (sub != null) Text(sub, style: TextStyle(fontSize: 9.5, color: AppColors.textMuted)),
         ],
       ),
     );
@@ -447,7 +448,7 @@ class _StressLabScreenState extends State<StressLabScreen> {
                               meta: meta,
                               fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
                               space: 4,
-                              child: Text(label, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                              child: Text(label, style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
                             );
                           },
                         ),
@@ -479,7 +480,7 @@ class _StressLabScreenState extends State<StressLabScreen> {
                               TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
-                                color: spots[i].bar.color ?? Colors.white,
+                                color: spots[i].bar.color ?? AppColors.textPrimary,
                               ),
                             ),
                         ],

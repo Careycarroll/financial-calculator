@@ -281,7 +281,7 @@ class _DynamicWithdrawalCardState extends State<DynamicWithdrawalCard> {
                 ),
                 Text(
                   'Age ${widget.startAge} · E[remaining] ${expLife.toStringAsFixed(1)} yrs',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,
                   ),
@@ -317,12 +317,12 @@ class _DynamicWithdrawalCardState extends State<DynamicWithdrawalCard> {
             if (_error != null)
               Text(
                 _error!,
-                style: const TextStyle(fontSize: 12, color: AppColors.negative),
+                style: TextStyle(fontSize: 12, color: AppColors.negative),
               )
             else if (_loading && _results == null) ...[
               const LinearProgressIndicator(minHeight: 2),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Comparing 4 dynamic withdrawal rules...',
                 style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
               ),
@@ -399,7 +399,7 @@ class _DynamicWithdrawalCardState extends State<DynamicWithdrawalCard> {
                 'Init WR ${(widget.initialWithdrawalRate * 100).toStringAsFixed(2)}% · '
                 '${widget.simulations} ${widget.useFatTails ? "Student-t" : "Normal"} paths · '
                 'Basis: ${_table.label}',
-                style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+                style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
               ),
             ],
           ],
@@ -432,7 +432,7 @@ class _DynamicWithdrawalCardState extends State<DynamicWithdrawalCard> {
                     Text(
                       'Fixed: ${_fmtPct(r.fixedHorizonSurvivalRate)} · '
                       'Longevity: ${_fmtPct(r.mortalityWeightedSurvivalRate)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         color: AppColors.textSecondary,
                       ),
