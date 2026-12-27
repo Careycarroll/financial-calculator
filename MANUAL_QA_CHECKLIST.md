@@ -1,6 +1,6 @@
 # Master Manual QA Checklist
 
-All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, P1 Waves 1–3, P2 Wave 1 `#282`, `#309`, `#314`, `#316`, and P2 Wave 2 `#283`, `#285`, `#315`).
+All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, P1 Waves 1–3, P2 Wave 1 `#282`, `#309`, `#314`, `#316`, P2 Wave 2 `#283`, `#285`, `#315`, and P2 Wave 3 `#277`–`#281`).
 Check off items as you go. Every Flutter studio in `multiplatform/` is grouped by its left-rail domain so you can test top-to-bottom in one pass or pick a domain per session.
 
 > **Legend**
@@ -113,7 +113,7 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
   - [ ] Pick a ticker and click **Sync Events** (toolbar sync icon); confirm status snackbar reports SEC filings (and optional FRED macro releases) cached in SQLite `market_events`, or graceful skip notice on ETFs/indexes without a CIK.
   - [ ] Verify filter chips (`All`, `Spikes`, `Vol Bursts`, `Drawdowns`, `Earnings / 8-K`, `Macro / FOMC`, `Notes / Theses`) filter cleanly (including at `1.35×` text scale).
   - [ ] Confirm sustained high-volatility periods emit onset markers rather than repetitive spam (P75 hysteresis reset), move cards show `±2d` proximate catalyst badges (`Earnings 8-K`, `FOMC`, notes, theses), and tapping a timeline card opens `WindowResearchSheet` (and tapping a spike opens note annotation).
-- [ ] **Markets → Stress Lab:** Run a historical regime replay and slippage-adjusted backtest; inspect Sortino/Calmar/Alpha and custom DCA views.
+- [ ] **Markets → Stress Lab (`#279`, `1834cd5`):** Run a historical regime replay and slippage-adjusted backtest; inspect Sortino/Calmar/Alpha and custom DCA views. Below the chart, verify the **Markov Regime-Switching Stress Test** card renders 4 regimes (`Disinflation`, `Zero-Rate Melt-Up`, `Stagflation`, `Liquidity Crunch`), stationary vs. simulated occupancy & expected duration (mo), Student-t toggle, Gaussian baseline comparison (`P5`/`P50`/`P95`), sleeve proxy breakdown, `\$10k` / `\$100.0k` / `\$1.00M` `O(1)` balance chips, and **Inspect JSON** dialog.
 - [ ] **Markets → Econ Reports:** Confirm downloaded FRED macro series populate a sortable table; click a series (e.g., `DGS10` or `CPIAUCSL`) to inspect the interactive chart and recent observations.
 - [ ] **Markets → Macro Calendar:** Confirm upcoming releases, guides, and macro event context render cleanly.
 - [ ] **Markets → Research & 10-K:** Search a stock ticker (e.g., `AAPL` / `MSFT` / `NVDA`), inspect live SEC filings, news feeds, statements, and 10-K health scoring (requires internet for live SEC/news).
@@ -128,6 +128,12 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
 - [ ] Adjust rolling window length and inspect rolling factor drift charts.
 - [ ] **Grid modes & radar (`#218`, `#220`):** Confirm `Single Fund` and `Overlay` each keep their own independent grid layout, `All Funds` stays linear for multi-ticker scrolling, and `Exposure Profile` / `Grouped Factor Exposure` expose `Radar` only when `>= 3` factors are present.
 - [ ] Export **`⋮` → JSON I/O → Export JSON** and confirm a real `snap_...` `dataSnapshotId` appears (`#274`).
+
+#### Factor X-Ray & ETF Overlap (`#278`, `9af52bd`)
+
+- [ ] Open **Factors → Factor X-Ray**. Confirm the 5-slot `⋮` menu, `?` guide, `ExportPayload`, and illustrative **Sample / Illustrative Holdings** banner appear (covering `VOO`, `SPY`, `QQQ`, `VTI`, `SCHD`, `BND`).
+- [ ] Verify multi-factor OLS beta bars, significance stars, variance shares, and explicit unavailable labels for missing Duration/Credit series.
+- [ ] Click **Paste Custom Holdings**, paste CSV (`TICKER,WEIGHT_PCT[,SECTOR[,NAME]]`) or JSON holdings for two overlapping tickers, and confirm pairwise overlap severity (`low`/`moderate`/`high`/`redundant`), `OverlapFlagCode` banners, and look-through effective holdings update immediately.
 
 #### CAPM / SML (`#7`–`#10`, `#196`)
 
@@ -161,6 +167,7 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
   - [ ] Toggle **Use Per-Ticker Half-Spreads** on; confirm one row appears per active holding with a pre-assigned `LiquidityTier` dropdown.
   - [ ] Set one holding to **Custom bps** (e.g., `50`) and confirm ending balance/CAGR drops compared to `0 bps`.
   - [ ] Open **`⋮` → JSON I/O → Export JSON** and confirm `perTickerHalfSpreadBps` appears when on (omitted when off), and re-importing restores the toggle and custom values.
+- [ ] **Synthetic Benchmarks (`#280`, `9af52bd`):** Under sidebar **`Assets`** → **Benchmark → `Synthetic...`**, create and save a custom benchmark (`weightedBasket`, `inflationPlusSpread`, `riskFreePlusSpread`, or `compositeBlend`), toggle **Exclude Mag-7**, test **Export JSON** / **Import JSON**, click **Save & Use**, and confirm it persists across restarts and appears in the Benchmark dropdown. Also verify `WeightAllocationEditor` header wraps cleanly inside the narrow sidebar (no `RenderFlex` overflow at `1.35×` text scale).
 - [ ] Click the header book icon (`Log thesis to Hypothesis Journal`) and confirm the Quick-Log dialog pre-fills active holdings and benchmark.
 
 #### Efficient Frontier (`#66`, `#114`, `#122`, `#200`)
@@ -223,9 +230,10 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
 
 - [ ] Step through all 4 wizard steps (goals, savings fan, Social Security bridge, stress-test) and confirm forward/back navigation preserves inputs.
 
-#### Retirement, FIRE & Projections (`#61`)
+#### Retirement, FIRE & Projections (`#61`, `#277`, `1834cd5`)
 
 - [ ] Test Lean/Fat/Coast FIRE inputs, collapsible sections / summary chips, compounding projections, and guardrail drawdown view.
+- [ ] In **Drawdown**, verify the **Dynamic Withdrawal & Longevity Comparison** card compares `Fixed Real`, `Guyton-Klinger`, `VPW`, and `CAPE-Based` side by side with SSA-style mortality basis chips (`Male` / `Female` / `Unisex` / `Joint`), survival bars, `O(1)` balance rescaling, and exported metrics in `ExportPayload` / JSON I/O.
 
 #### Roth vs. Traditional Tax Analyzer (`#235`)
 
@@ -253,9 +261,10 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
 
 ### 6. Screener (`#19`, `#23`, `#25`, `#27`, `#29`, `#31`, `#33`, `#37`, `#123`, `#124`)
 
-#### Time-Series & Tail-Risk Workbench (`#19`, `#23`, `#31`, `#123`)
+#### Time-Series & Tail-Risk Workbench (`#19`, `#23`, `#31`, `#123`, `#281`, `1834cd5`)
 
 - [ ] Select 1+ tickers and verify CAGR, vol, skewness, excess kurtosis, VaR/CVaR (95%), Omega, Ulcer Index, win rate, underwater drawdowns, and rolling return/vol/Sharpe charts.
+- [ ] Inspect **Advanced Tail-Risk Diagnostics** below the table: toggle `95%` / `99%`, confirm skewness/kurtosis/lag-1 `|r|` volatility clustering pills, Gaussian vs. Cornish-Fisher vs. historical VaR/CVaR (warning banner when `cfMonotonic == false`), IID vs. circular block bootstrap, and Gaussian vs. Student-t copula stress (with 2+ active tickers).
 
 #### Fund Screener & Rankings (`#27`, `#33`)
 
@@ -358,13 +367,15 @@ Confirm **Assumption Audit** in Export JSON no longer flags `unpinned_data_snaps
 Run these commands from `multiplatform/` to verify engines and backend invariants without dedicated UI tabs:
 
 ```bash
-# Quant engines with no dedicated UI tab yet
+# Quant engines (now wired into UI in P2 Wave 3: #277–#281)
 cd multiplatform && flutter test \
   test/tail_risk_engine_test.dart \
   test/regime_switching_engine_test.dart \
   test/dynamic_withdrawal_engine_test.dart \
   test/factor_xray_engine_test.dart \
   test/synthetic_benchmark_engine_test.dart \
+  test/wave3a_engine_widgets_test.dart \
+  test/wave3b_benchmark_and_xray_test.dart \
   -r compact
 ```
 
@@ -431,6 +442,8 @@ cd multiplatform && flutter test \
 - [ ] **`#315`** Read-only MCP utilities (`render_memo`, `encode_token`, `decode_token`), Market DB tools (`list_tickers`, `get_series_provenance`, `get_fred_series`, `get_events`), Workspace tools (`list_saved_portfolios`, `get_due_hypotheses`, `get_run_journal`), `resources/list`+`read`, and `prompts/list`+`get` (`mcp_resources_prompts_test.dart`).
 - [ ] **`#283`** Lazy `ScorecardGrid` `traceBuilder` invoked only on tap (`scorecard_formula_trace_test.dart`).
 - [ ] **`#285`** `compute_runner` parity, error propagation, and `LatestRequestToken` stale-result cancellation (`compute_runner_test.dart`).
+- [ ] **`#277`, `#279`, `#281`** Wave 3A widget tests: Cornish-Fisher non-monotonic warning banner, 4-strategy dynamic withdrawal + `O(1)` scaling, `classifyMacroSleeves`, and 4-regime Markov card (`wave3a_engine_widgets_test.dart`).
+- [ ] **`#278`, `#280`** Wave 3B tests: `SyntheticBenchmarkStore` CRUD/fault isolation, `SyntheticBenchmarkDialog` Mag-7 exclusion, CSV/JSON holdings parser, `partialDisclosure` / `redundantFundPair` banners, and `FactorXrayScreen` 1.35× mount (`wave3b_benchmark_and_xray_test.dart`).
 
 ### Headless CLI & MCP Smoke Check (`#231`, `21de6a9` / `9953072`)
 
@@ -484,7 +497,7 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, P2 Wave 1 `#282`, `#309`, `#314`, `#316`, and P2 Wave 2 `#283`, `#285`, `#315` are shipped on `main` and ready to close after QA; `#288` FRED keychain migration remains deferred):
+Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, P2 Wave 1 `#282`, `#309`, `#314`, `#316`, P2 Wave 2 `#283`, `#285`, `#315`, and P2 Wave 3 `#277`–`#281` are shipped on `main` and ready to close after QA; `#288` FRED keychain migration remains deferred):
 
 - `#230` — Natural-language scenario compiler for tool inputs
 - `#239` — Personal balance sheet integration
