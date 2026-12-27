@@ -172,10 +172,10 @@ const Map<String, Map<String, dynamic>> kToolExampleInputs = {
     'marketCap': 2500,
   },
   'pca': {
-    'tickers': ['VTI', 'VXUS', 'BND', 'GLD'],
+    'tickers': ['IJS', 'IWN', 'VTV', 'VUG'],
   },
   'tactical_allocation': {
-    'tickers': ['SPY', 'EFA', 'IEF', 'SHY'],
+    'tickers': ['IWM', 'VTV', 'VUG'],
   },
   'asset_analytics': {
     'tickers': ['VTI', 'BND'],
@@ -187,7 +187,22 @@ const Map<String, Map<String, dynamic>> kToolExampleInputs = {
     'tickers': ['VTI', 'VOO', 'QQQ', 'BND'],
   },
   'manager_performance': {
-    'tickers': ['VTI', 'SPY'],
+    'tickers': ['VTV', 'MKT'],
+  },
+  'trading_friction': {
+    'mode': 'both',
+    'notionalUsd': 100000,
+    'fromTicker': 'VTI',
+    'fromTier': 'ultraLiquidEtf',
+    'toTicker': 'AVUV',
+    'toTier': 'largeEtfOrStock',
+    'expectedGrossEdgeDecimal': 0.015,
+    'horizonYears': 1.0,
+    'accountType': 'taxAdvantaged',
+    'portfolioValueUsd': 100000,
+    'currentWeights': {'VTI': 0.65, 'BND': 0.35},
+    'targetWeights': {'VTI': 0.60, 'BND': 0.40},
+    'defaultTier': 'largeEtfOrStock',
   },
   'efficient_frontier': {
     'tickers': ['VTI', 'VXUS', 'BND', 'VNQ'],
@@ -707,6 +722,207 @@ const List<HeadlessToolSpec> kHeadlessToolSpecs = [
         'currentLiabilities': {'type': 'number', 'default': 200},
         'retainedEarnings': {'type': 'number', 'default': 400},
         'marketCap': {'type': 'number', 'default': 2500},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'pca',
+    mcpName: 'calc_pca',
+    description:
+        'Run Jacobi Principal Component Analysis on overlapping monthly returns across 2+ tickers (correlation or covariance matrix).',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'tickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'mode': {
+          'type': 'string',
+          'enum': ['correlation', 'covariance'],
+          'default': 'correlation',
+        },
+        'maxMonths': {'type': 'integer'},
+        'asOfDate': {'type': 'string', 'description': 'YYYY-MM or YYYY-MM-DD'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'tactical_allocation',
+    mcpName: 'calc_tactical_allocation',
+    description:
+        'Backtest tactical asset allocation rules (Dual Momentum, Moving Average, Rotation, AAA, Target Vol, Valuation) vs. equal-weight buy-and-hold.',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'tickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'safeHavenTicker': {
+          'type': 'string',
+          'description':
+              'Optional defensive fund ticker (defaults to synthetic cash earning annualRf).',
+        },
+        'benchmarkTicker': {'type': 'string'},
+        'model': {
+          'type': 'string',
+          'enum': [
+            'dualMomentum',
+            'movingAverage',
+            'momentumRotation',
+            'adaptiveAllocation',
+            'targetVolatility',
+            'marketValuation',
+          ],
+          'default': 'dualMomentum',
+        },
+        'maType': {
+          'type': 'string',
+          'enum': ['sma', 'ema'],
+          'default': 'sma',
+        },
+        'lookbackMonths': {'type': 'integer', 'default': 12},
+        'topN': {'type': 'integer', 'default': 2},
+        'targetVolPct': {'type': 'number', 'default': 10.0},
+        'annualRf': {'type': 'number', 'default': 0.03},
+        'transactionCostBps': {'type': 'number', 'default': 10.0},
+        'maxMonths': {'type': 'integer'},
+        'compareAllModels': {'type': 'boolean', 'default': true},
+        'includeSeries': {'type': 'boolean', 'default': false},
+        'asOfDate': {'type': 'string', 'description': 'YYYY-MM or YYYY-MM-DD'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'manager_performance',
+    mcpName: 'calc_manager_performance',
+    description:
+        'Evaluate active manager vs. benchmark (trailing/annual excess return, tracking error, IR, alpha/beta, win rate) with optional factor-exposure simplex matching.',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'tickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'ticker': {'type': 'string'},
+        'benchmarkTicker': {'type': 'string'},
+        'annualRf': {'type': 'number', 'default': 0.03},
+        'rollingMonths': {'type': 'integer', 'default': 36},
+        'maxMonths': {'type': 'integer'},
+        'includeSeries': {'type': 'boolean', 'default': false},
+        'targetBetas': {
+          'type': 'array',
+          'items': {'type': 'number'},
+        },
+        'candidateBetas': {
+          'type': 'array',
+          'items': {
+            'type': 'array',
+            'items': {'type': 'number'},
+          },
+        },
+        'factorWeights': {
+          'type': 'array',
+          'items': {'type': 'number'},
+        },
+        'candidateTickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'asOfDate': {'type': 'string', 'description': 'YYYY-MM or YYYY-MM-DD'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'trading_friction',
+    mcpName: 'calc_trading_friction',
+    description:
+        'Estimate swap-vs-hold execution & taxable drag and/or multi-ticker rebalance friction (half-spreads, slippage, commissions; decimal rates and weights).',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'mode': {
+          'type': 'string',
+          'enum': ['both', 'swap', 'rebalance'],
+          'default': 'both',
+        },
+        'notionalUsd': {'type': 'number', 'default': 100000},
+        'fromTicker': {'type': 'string', 'default': 'VTI'},
+        'fromTier': {
+          'type': 'string',
+          'enum': [
+            'ultraLiquidEtf',
+            'largeEtfOrStock',
+            'midCap',
+            'smallOrNicheEtf',
+            'custom',
+          ],
+          'default': 'ultraLiquidEtf',
+        },
+        'fromHalfSpreadBps': {'type': 'number'},
+        'fromSlippageBps': {'type': 'number'},
+        'fromCommissionUsd': {'type': 'number', 'default': 0.0},
+        'toTicker': {'type': 'string', 'default': 'AVUV'},
+        'toTier': {
+          'type': 'string',
+          'enum': [
+            'ultraLiquidEtf',
+            'largeEtfOrStock',
+            'midCap',
+            'smallOrNicheEtf',
+            'custom',
+          ],
+          'default': 'largeEtfOrStock',
+        },
+        'toHalfSpreadBps': {'type': 'number'},
+        'toSlippageBps': {'type': 'number'},
+        'toCommissionUsd': {'type': 'number', 'default': 0.0},
+        'expectedGrossEdgeDecimal': {'type': 'number', 'default': 0.015},
+        'horizonYears': {'type': 'number', 'default': 1.0},
+        'accountType': {
+          'type': 'string',
+          'enum': ['taxAdvantaged', 'taxable'],
+          'default': 'taxAdvantaged',
+        },
+        'unrealizedGainFraction': {'type': 'number', 'default': 0.0},
+        'isLongTermGain': {'type': 'boolean', 'default': true},
+        'shortTermTaxRate': {'type': 'number', 'default': 0.24},
+        'longTermTaxRate': {'type': 'number', 'default': 0.15},
+        'includeExitRoundTrip': {'type': 'boolean', 'default': false},
+        'marginalCushionBps': {'type': 'number', 'default': 10.0},
+        'portfolioValueUsd': {'type': 'number', 'default': 100000},
+        'currentWeights': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'targetWeights': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'defaultTier': {
+          'type': 'string',
+          'enum': [
+            'ultraLiquidEtf',
+            'largeEtfOrStock',
+            'midCap',
+            'smallOrNicheEtf',
+            'custom',
+          ],
+          'default': 'largeEtfOrStock',
+        },
+        'costByTicker': {
+          'type': 'object',
+          'additionalProperties': {'type': 'object'},
+        },
       },
     },
   ),

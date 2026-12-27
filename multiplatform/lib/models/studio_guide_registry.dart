@@ -780,4 +780,74 @@ const Map<String, StudioGuideContent> kStudioGuides = {
       'Editing thesis reasoning after outcomes arrive invalidates calibration statistics — append post-mortem reviews instead.',
     ],
   ),
+  'tax_location': StudioGuideContent(
+    toolId: 'tax_location',
+    title: 'Asset Location Optimizer',
+    summary:
+        'Places asset classes across Roth, Traditional, and Taxable accounts to minimize lifetime tax drag relative to a pro-rata baseline.',
+    howToRead: [
+      'Compare optimized after-tax wealth against pro-rata placement over your chosen horizon.',
+      'Check NIIT and state tax assumptions before shifting high-yield bonds or REITs into taxable.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Tax Drag',
+        meaning: 'Annualized compounding loss from taxes on dividends, interest, and realized capital gains.',
+      ),
+      GuideMetricEntry(
+        term: 'Location Alpha',
+        meaning: 'After-tax ending-wealth advantage of optimal placement over holding identical weights in every account.',
+      ),
+    ],
+    pitfalls: [
+      'Ignoring future RMD tax rates can over-allocate high-growth equities to Traditional rather than Roth space.',
+    ],
+  ),
+  'tax_phase2': StudioGuideContent(
+    toolId: 'tax_phase2',
+    title: 'Roth Conversion & TLH Simulator',
+    summary:
+        'Models multi-year Roth conversion ladders during low-income gap years and Tax-Loss Harvesting with IRS \$3k ordinary-income caps and loss carryforwards.',
+    howToRead: [
+      'Check breakeven tax-rate spread: conversions add value when conversion marginal rate is below future RMD rate.',
+      'Track harvested loss carryforwards separately from immediate \$3k ordinary-income deductions.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Conversion Spread',
+        meaning: 'Difference between future expected RMD tax rate and current Roth conversion tax rate.',
+      ),
+      GuideMetricEntry(
+        term: 'Carryforward Loss',
+        meaning: 'Realized capital losses exceeding annual gains plus the \$3k ordinary-income deduction, carried forward indefinitely.',
+      ),
+    ],
+    pitfalls: [
+      'Tax-Loss Harvesting defers taxes by lowering cost basis — it is not a permanent tax forgiveness if liquidated at higher rates later.',
+    ],
+  ),
+  'trading_friction': StudioGuideContent(
+    toolId: 'trading_friction',
+    title: 'Trading Friction & Swap Evaluator',
+    summary:
+        'Estimates real-world execution costs (half-spreads, market-impact slippage, commissions) and optional taxable gain drag for swap-vs-hold and rebalance decisions.',
+    howToRead: [
+      'Compare total friction in basis points against expected gross edge over your holding horizon.',
+      'Treat "Marginal" verdicts cautiously: estimation noise often exceeds a thin net cushion.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'One-Way Friction (bps)',
+        formula: 'halfSpreadBps + slippageBps',
+        meaning: 'Proportional execution cost incurred on each side (buy or sell) of a trade.',
+      ),
+      GuideMetricEntry(
+        term: 'Breakeven Edge',
+        meaning: 'Minimum cumulative gross outperformance required to recoup execution and realized capital gains drag.',
+      ),
+    ],
+    pitfalls: [
+      'Forgetting taxable unrealized gains on appreciated positions routinely turns a seemingly attractive factor swap negative.',
+    ],
+  ),
 };

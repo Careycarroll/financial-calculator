@@ -5,13 +5,17 @@ import 'package:financial_calculator/engine/adapters/capm_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/dca_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/factor_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/fixed_income_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/manager_performance_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/options_stress_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/pca_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_backtest_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_optimizer_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/retirement_fire_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/roth_traditional_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tactical_allocation_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_location_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_phase2_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/trading_friction_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tvm_loan_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/valuation_json_adapter.dart';
 import 'package:financial_calculator/engine/capm_engine.dart';
@@ -175,6 +179,32 @@ void main() {
     runTaxPhase2FromEnvelope(ToolIoEnvelope.now(tool: 'tax_phase2', inputs: const {}));
     runTvmLoanFromEnvelope(ToolIoEnvelope.now(tool: 'tvm_loan', inputs: const {}));
     runValuationFromEnvelope(ToolIoEnvelope.now(tool: 'valuation', inputs: const {}));
+    runPcaFromEnvelope(
+      ToolIoEnvelope.now(tool: 'pca', inputs: const {}),
+      funds: [fundA, fundB],
+    );
+    runTacticalAllocationFromEnvelope(
+      ToolIoEnvelope.now(tool: 'tactical_allocation', inputs: const {}),
+      riskFunds: [fundA, fundB],
+    );
+    runManagerPerformanceFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'manager_performance',
+        inputs: const {
+          'rollingMonths': 12,
+          'targetBetas': [1.0, 0.1],
+          'candidateBetas': [
+            [1.0, 0.0],
+            [0.2, 0.0],
+          ],
+        },
+      ),
+      manager: fundA,
+      benchmark: fundB,
+    );
+    runTradingFrictionFromEnvelope(
+      ToolIoEnvelope.now(tool: 'trading_friction', inputs: const {}),
+    );
 
     expect(violations, isEmpty);
   });

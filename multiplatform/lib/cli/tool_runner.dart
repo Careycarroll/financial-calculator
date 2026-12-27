@@ -9,14 +9,18 @@ import '../engine/adapters/capm_json_adapter.dart';
 import '../engine/adapters/dca_json_adapter.dart';
 import '../engine/adapters/factor_json_adapter.dart';
 import '../engine/adapters/fixed_income_json_adapter.dart';
+import '../engine/adapters/manager_performance_json_adapter.dart';
 import '../engine/adapters/monte_carlo_json_adapter.dart';
 import '../engine/adapters/options_stress_json_adapter.dart';
+import '../engine/adapters/pca_json_adapter.dart';
 import '../engine/adapters/portfolio_backtest_json_adapter.dart';
 import '../engine/adapters/portfolio_optimizer_json_adapter.dart';
 import '../engine/adapters/retirement_fire_json_adapter.dart';
 import '../engine/adapters/roth_traditional_json_adapter.dart';
+import '../engine/adapters/tactical_allocation_json_adapter.dart';
 import '../engine/adapters/tax_location_json_adapter.dart';
 import '../engine/adapters/tax_phase2_json_adapter.dart';
+import '../engine/adapters/trading_friction_json_adapter.dart';
 import '../engine/adapters/tvm_loan_json_adapter.dart';
 import '../engine/adapters/valuation_json_adapter.dart';
 import '../engine/capm_engine.dart';
@@ -507,6 +511,7 @@ class HeadlessToolRunner {
       case 'roth_traditional':
       case 'tax_location':
       case 'tax_phase2':
+      case 'trading_friction':
       case 'tvm_loan':
       case 'valuation':
         outputEnv = _runScalarAdapter(
@@ -526,6 +531,9 @@ class HeadlessToolRunner {
       case 'portfolio_optimizer':
       case 'capm':
       case 'factor_regression':
+      case 'pca':
+      case 'tactical_allocation':
+      case 'manager_performance':
         final ds = await loadDataset();
         final requestedTickers = _extractTickers(effectiveInputs, ds);
         final resolved = <FactorFund>[];
@@ -686,6 +694,22 @@ class HeadlessToolRunner {
             warnings: rawOut.warnings,
             errors: rawOut.errors,
           );
+        } else if (normalizedTool == 'pca' ||
+            normalizedTool == 'tactical_allocation' ||
+            normalizedTool == 'manager_performance') {
+          outputEnv = await _runWave4bSeriesAdapter(
+            normalizedTool,
+            resolved: resolved,
+            ds: ds,
+            inlineFunds: inlineFunds,
+            effectiveInputs: effectiveInputs,
+            dataSnapshotId: baseEnv.dataSnapshotId,
+            asOfDateRaw: asOfDateRaw,
+            asOfYm: asOfYm,
+            includePartialTrailingMonth: includePartialTrailingMonth,
+            notes: notes,
+            loaderWarnings: loaderWarnings,
+          );
         } else {
           // factor_regression
           final focus = resolved.first;
@@ -773,10 +797,103 @@ class HeadlessToolRunner {
         'roth_traditional' => runRothTraditionalFromEnvelope(env),
         'tax_location' => runTaxLocationFromEnvelope(env),
         'tax_phase2' => runTaxPhase2FromEnvelope(env),
+        'trading_friction' => runTradingFrictionFromEnvelope(env),
         'tvm_loan' => runTvmLoanFromEnvelope(env),
         'valuation' => runValuationFromEnvelope(env),
         _ => throw FormatException('Unknown scalar tool "$toolId".'),
       };
+
+  Future<ToolIoEnvelope> _runWave4bSeriesAdapter(
+    String toolId, {
+    required List<FactorFund> resolved,
+    required FactorDataset ds,
+    required Map<String, FactorFund> inlineFunds,
+    required Map<String, dynamic> effectiveInputs,
+    required String? dataSnapshotId,
+    required String? asOfDateRaw,
+    required String? asOfYm,
+    required bool includePartialTrailingMonth,
+    required List<String> notes,
+    required List<ToolWarning> loaderWarnings,
+  }) async {
+    Future<FactorFund?> resolveOpt(String? sym) async {
+      final cleaned = sym?.trim();
+      if (cleaned == null || cleaned.isEmpty) return null;
+      return _resolveOne(
+        cleaned,
+        ds: ds,
+        inlineFunds: inlineFunds,
+        asOfDateRaw: asOfDateRaw,
+        asOfYm: asOfYm,
+        includePartialTrailingMonth: includePartialTrailingMonth,
+        notes: notes,
+        loaderWarnings: loaderWarnings,
+      );
+    }
+
+    if (toolId == 'pca') {
+      if (resolved.length < 2) {
+        throw const FormatException(
+          'pca requires at least 2 resolved tickers.',
+        );
+      }
+      final snapId = dataSnapshotId ??
+          _computeSnapshotId(resolved, asOfYm: asOfYm);
+      final env = ToolIoEnvelope.now(
+        tool: 'pca',
+        dataSnapshotId: snapId,
+        asOfDate: asOfYm,
+        inputs: effectiveInputs,
+      );
+      return runPcaFromEnvelope(env, funds: resolved);
+    }
+
+    if (toolId == 'tactical_allocation') {
+      final safeHaven =
+          await resolveOpt(effectiveInputs['safeHavenTicker'] as String?);
+      final bench =
+          await resolveOpt(effectiveInputs['benchmarkTicker'] as String?);
+      final snapId = dataSnapshotId ??
+          _computeSnapshotId(
+            [...resolved, ?safeHaven, ?bench],
+            asOfYm: asOfYm,
+          );
+      final env = ToolIoEnvelope.now(
+        tool: 'tactical_allocation',
+        dataSnapshotId: snapId,
+        asOfDate: asOfYm,
+        inputs: effectiveInputs,
+      );
+      return runTacticalAllocationFromEnvelope(
+        env,
+        riskFunds: resolved,
+        safeHavenFund: safeHaven,
+        benchmark: bench,
+      );
+    }
+
+    // manager_performance
+    final manager = resolved.first;
+    final benchOpt =
+        await resolveOpt(effectiveInputs['benchmarkTicker'] as String?);
+    final bench = benchOpt ??
+        (resolved.length >= 2
+            ? resolved[1]
+            : trimFactorFundAsOf(_mktProxy(ds.factorSeries), asOfYm));
+    final snapId = dataSnapshotId ??
+        _computeSnapshotId([manager, bench], asOfYm: asOfYm);
+    final env = ToolIoEnvelope.now(
+      tool: 'manager_performance',
+      dataSnapshotId: snapId,
+      asOfDate: asOfYm,
+      inputs: effectiveInputs,
+    );
+    return runManagerPerformanceFromEnvelope(
+      env,
+      manager: manager,
+      benchmark: bench,
+    );
+  }
 
   List<String> _extractTickers(
     Map<String, dynamic> inputs,

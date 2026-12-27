@@ -3,14 +3,18 @@ import 'package:financial_calculator/engine/adapters/capm_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/dca_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/factor_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/fixed_income_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/manager_performance_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/monte_carlo_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/options_stress_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/pca_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_backtest_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_optimizer_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/retirement_fire_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/roth_traditional_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tactical_allocation_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_location_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_phase2_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/trading_friction_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tvm_loan_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/valuation_json_adapter.dart';
 import 'package:financial_calculator/engine/capm_engine.dart';
@@ -352,5 +356,94 @@ void main() {
       expect(replayed.runId, direct.runId, reason: '$toolId runId mismatch');
       expect(replayed.outputs, direct.outputs, reason: '$toolId outputs mismatch');
     }
+  });
+
+  test('Wave 4B adapters round-trip compact tokens with identical runId & outputs', () {
+    final pcaInput = ToolIoEnvelope.now(
+      tool: 'pca',
+      inputs: {'mode': 'covariance', 'maxMonths': 24},
+    );
+    final pcaDirect = runPcaFromEnvelope(pcaInput, funds: [eqA, eqB, bond]);
+    final pcaReplay = runPcaFromEnvelope(
+      roundTrip(pcaInput),
+      funds: [eqA, eqB, bond],
+    );
+    expect(pcaReplay.runId, pcaDirect.runId);
+    expect(pcaReplay.outputs, pcaDirect.outputs);
+    expect(pcaDirect.outputs!['sampleMonths'], 24);
+
+    final tacInput = ToolIoEnvelope.now(
+      tool: 'tactical_allocation',
+      inputs: {
+        'model': 'movingAverage',
+        'maType': 'ema',
+        'lookbackMonths': 6,
+        'compareAllModels': true,
+        'includeSeries': true,
+      },
+    );
+    final tacDirect = runTacticalAllocationFromEnvelope(
+      tacInput,
+      riskFunds: [eqA, eqB],
+      safeHavenFund: bond,
+      benchmark: eqA,
+    );
+    final tacReplay = runTacticalAllocationFromEnvelope(
+      roundTrip(tacInput),
+      riskFunds: [eqA, eqB],
+      safeHavenFund: bond,
+      benchmark: eqA,
+    );
+    expect(tacReplay.runId, tacDirect.runId);
+    expect(tacReplay.outputs, tacDirect.outputs);
+
+    final mgrInput = ToolIoEnvelope.now(
+      tool: 'manager_performance',
+      inputs: {
+        'annualRf': 0.03,
+        'rollingMonths': 12,
+        'includeSeries': true,
+        'targetBetas': [1.0, 0.2],
+        'candidateBetas': [
+          [1.0, 0.8, 0.0],
+          [0.0, 0.5, 0.1],
+        ],
+        'candidateTickers': ['VTI', 'AVUV', 'BND'],
+      },
+    );
+    final mgrDirect = runManagerPerformanceFromEnvelope(
+      mgrInput,
+      manager: eqA,
+      benchmark: eqB,
+    );
+    final mgrReplay = runManagerPerformanceFromEnvelope(
+      roundTrip(mgrInput),
+      manager: eqA,
+      benchmark: eqB,
+    );
+    expect(mgrReplay.runId, mgrDirect.runId);
+    expect(mgrReplay.outputs, mgrDirect.outputs);
+    expect(mgrDirect.outputs!['exposureMatch'], isNotNull);
+
+    final fricInput = ToolIoEnvelope.now(
+      tool: 'trading_friction',
+      inputs: {
+        'mode': 'both',
+        'notionalUsd': 100000.0,
+        'accountType': 'taxable',
+        'unrealizedGainFraction': 0.2,
+        'expectedGrossEdgeDecimal': 0.04,
+        'portfolioValueUsd': 100000.0,
+        'currentWeights': {'VTI': 0.65, 'BND': 0.35},
+        'targetWeights': {'VTI': 0.60, 'BND': 0.40},
+        'costByTicker': {
+          'VTI': {'tier': 'ultraLiquidEtf'},
+        },
+      },
+    );
+    final fricDirect = runTradingFrictionFromEnvelope(fricInput);
+    final fricReplay = runTradingFrictionFromEnvelope(roundTrip(fricInput));
+    expect(fricReplay.runId, fricDirect.runId);
+    expect(fricReplay.outputs, fricDirect.outputs);
   });
 }
