@@ -1,6 +1,6 @@
 # Master Manual QA Checklist
 
-All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, and Wave 1 `#289`, `#303`, `#305`, `#307`, `#311`).
+All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, Wave 1 `#289`, `#303`, `#305`, `#307`, `#311`, and Wave 2 `#286`, `#306`, `#312`, `#313`).
 Check off items as you go. Every Flutter studio in `multiplatform/` is grouped by its left-rail domain so you can test top-to-bottom in one pass or pick a domain per session.
 
 > **Legend**
@@ -38,7 +38,7 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
   4. Market DB (`TickerImportButton`)
   5. Portfolios (`PortfolioPickerButton`)
 - [ ] **Dual-panel Ticker Picker (`#227`):** On any ticker studio (plus **Monte Carlo → Holdings** and **Journal → New Thesis**), click `manage_search`. Confirm Market DB + loaded/imported multi-select search appears on the left (stays open as you add multiple tickers) and saved portfolios appear on the right.
-- [ ] **Portfolio Saver & persistence (`#194`):** Save a custom portfolio with weights + benchmark, restart the app, and confirm it persists and loads cleanly via **Portfolios** in `⋮` or the Ticker Picker.
+- [ ] **Portfolio Saver & persistence (`#194`, `#312`, `337b0b5`):** Save a custom portfolio with weights + benchmark, restart the app, and confirm it persists and loads cleanly via **Portfolios** in `⋮` or the Ticker Picker. Star a portfolio as base startup portfolio and confirm the star persists across restarts; then remove a ticker or load a different basket and confirm `_basePortfolioId` clears cleanly and stale removed-ticker weights do not linger in `SharedPreferences`.
 - [ ] **Multi-format Export Engine (`#195`):** Open `⋮ → Export` on a chart/table studio (e.g., **Backtest** or **Optimizer**) and verify CSV, JSON, XLSX, PNG, and PDF exports complete cleanly without errors.
 - [ ] **JSON I/O & compact replay tokens (`#228`, `#261`):** Open `⋮ → JSON I/O → Export JSON`. Click **Token** (copies compressed `z1:`/`j1:` token), **Min**, **Memo**, and **JSON**. Switch to **Import JSON**, paste the copied token, and click **Apply JSON / Token** — confirm it decodes and applies cleanly. Also test **Load Example**.
 - [ ] **Global Point-in-Time `As-Of` cutoff & data provenance (`#243`, `7e1be44`):**
@@ -65,7 +65,7 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
   - [ ] Confirm **Customize Grid** toolbar appears on all 22 chart screens (31 unique `storageKey`s across tabs/modes), while Scorecards, BLUF banners, and mode `SegmentedButton`s stay pinned above the grid.
   - [ ] Drag/resize chart cards shorter and taller (including with `#220` `ChartTypeSwitcher` pills visible) and confirm all 14 chart widgets scale cleanly via `DashboardCardSizeScope` without clipping or dead space.
   - [ ] Confirm table and heatmap cards (`AnalyticsTableCard`, `CorrelationHeatmapGrid`, `SensitivityHeatmapCard`) auto-fit cleanly, and switching `SegmentedButton` tabs loads independent layouts.
-- [ ] **Mobile / responsive smoke check (`#204`, optional):** If running on iOS/Android simulator or narrow window, verify layouts stack cleanly without horizontal overflow exceptions.
+- [ ] **`#243` / `#286` Run Journal storage & warnings (`337b0b5`):** Open **Journal → Runs & Diff**, confirm the storage-usage chip (e.g., `1.2 KB / 4 MB`) renders beside **Clear Unpinned**, existing `v1` pinned runs migrate transparently to `v2` (`z1:` compressed on macOS preserving `provenance`, `warnings`, `errors`, and `outputs`), and pinning a run shows a SnackBar error instead of falsely marking it pinned if storage rejects the write.
 
 ---
 
@@ -80,7 +80,7 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
 #### Dev Inspector (`#267`, `#233`, `#246`, `#249`, `#250`, `#251`)
 
 - [ ] Open **Home → Dev Inspector** (debug build or `--dart-define=DEV_TOOLS=true`).
-- [ ] **Logs / Perf tab:** Interact with a studio (e.g., Backtest or Optimizer), then return to Dev Inspector and confirm log filter chips (`ALL`, tag chips) and **Pause** / **Resume** work, and timing rows (`Label`, `Count`, `Min (ms)`, `Avg (ms)`, `Max (ms)`) populate.
+- [ ] **Logs / Perf tab (`#306`, `337b0b5`):** Interact with a studio (e.g., Backtest or Optimizer), then return to Dev Inspector and confirm log filter chips (`ALL`, tag chips) and **Pause** / **Resume** work, timing rows (`Label`, `Count`, `Min (ms)`, `Avg (ms)`, `Max (ms)`) populate, and any recoverable storage/decode/network failures now surface via `DiagnosticsLog.reportRecoverable` (without spamming `ERROR` on headless `MissingPluginException`).
 - [ ] **`Token / Audit` tab (`#233`, `#246`, `#261`):** Paste a `z1:`/`j1:` token or envelope JSON copied from any studio; verify it decodes, runs `AssumptionAuditor` flags, and previews the Markdown memo.
 - [ ] **Formula Inspector (`#249`):** Click the **Show Your Work** (`FormulaInspectorButton`) icon inside Dev Inspector and confirm step-by-step formula derivations render clearly.
 - [ ] **Built-In Golden Benchmarks (`#251`):** Open the Benchmarks tab and confirm `GoldenBenchmarks` reference datasets (CAPM textbook, Fama-French mini, 2-asset zero-corr) display expected metrics.
@@ -390,7 +390,9 @@ cd multiplatform && flutter test \
   test/market_snapshot_service_test.dart \
   test/mcp_server_test.dart \
   test/monthly_return_aggregator_test.dart \
+  test/numeric_watchdog_adapters_test.dart \
   test/run_diff_test.dart \
+  test/run_journal_service_test.dart \
   test/series_provenance_test.dart \
   test/studio_edge_cases_stress_test.dart \
   test/studio_guide_coverage_test.dart \
@@ -398,6 +400,7 @@ cd multiplatform && flutter test \
   test/sync_service_test.dart \
   test/tool_io_envelope_test.dart \
   test/tool_io_golden_test.dart \
+  test/workspace_context_test.dart \
   -r compact
 ```
 
@@ -408,6 +411,9 @@ cd multiplatform && flutter test \
 - [ ] **`#305`** Pure-Dart `aggregateDailyToMonthlyReturns` partial trailing-month guard across explicit mid-month `YYYY-MM-DD` cutoffs, month-end weekends, Good Friday 3-day gap, live/stale trailing months, and opt-in retention (`monthly_return_aggregator_test.dart`).
 - [ ] **`#289` & `#303`** `SyncService` `Retry-After` parsing, bounded retries (`429`/`5xx`/`SocketException`), no-retry `404`, `isCancelled` stop, `onlySymbols` targeted retry, 2-for-1 split & ex-dividend `range=max` auto-backfill, and unchanged-overlap fast path (`sync_service_test.dart`).
 - [ ] **`#311` & `#307`** SQLite `WAL` + `busy_timeout=5000` concurrent read/write safety, `invalidateMarketDbCache()`, synthetic restatement sync -> identical UI/CLI loaders -> ground-truth `portfolio_backtest` & OLS `factor_regression` outputs (`market_db_pipeline_e2e_test.dart`).
+- [ ] **`#313`** `NumericWatchdog.scanOutputs` nested `NaN`/`Infinity` detection, all 7 JSON engine adapters wired, and zero false-positive violations (`numeric_watchdog_adapters_test.dart`).
+- [ ] **`#312`** `WorkspaceContext` `basePortfolioId` removal on `null`/`resetDefaults()`/basket mutation, `preserveBasePortfolio`, and `_weightsPct` pruning (`workspace_context_test.dart`).
+- [ ] **`#286` & `#306`** `RunJournalService` `v1 -> v2` `z1:` migration preserving `provenance`/`warnings`, fault-isolated corrupt-entry skipping, write-failure surfacing, and `DiagnosticsLog.reportRecoverable` (`run_journal_service_test.dart`).
 
 ### Headless CLI & MCP Smoke Check (`#231`, `21de6a9` / `9953072`)
 
@@ -461,7 +467,7 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, and Wave 1 `#289`, `#303`, `#305`, `#307`, `#311` are shipped on `main` and ready to close after QA):
+Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, Wave 1 `#289`, `#303`, `#305`, `#307`, `#311`, and Wave 2 `#286`, `#306`, `#312`, `#313` are shipped on `main` and ready to close after QA):
 
 - `#230` — Natural-language scenario compiler for tool inputs
 - `#239` — Personal balance sheet integration
