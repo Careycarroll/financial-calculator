@@ -1684,3 +1684,41 @@ PortfolioOptimizationResult runMultiObjectiveOptimization({
     providedFactorReg: providedFactorReg,
   );
 }
+
+/// Public wrapper exposing Ledoit-Wolf shrinkage for [walk_forward_engine.dart]
+/// so out-of-sample validation shares the exact production estimator (#301).
+({List<List<double>> shrunkCov, double delta}) ledoitWolfShrinkMatrix(
+  List<List<double>> sampleCov,
+  List<double> vols,
+  int sampleMonths,
+) =>
+    _ledoitWolfShrink(sampleCov, vols, sampleMonths);
+
+/// Public wrapper exposing the production objective solver for
+/// [walk_forward_engine.dart] without duplicating solver equations (#301).
+List<double> solveGoalWeightsForWindow({
+  required OptimizationGoal goal,
+  required List<double> mu,
+  required List<List<double>> cov,
+  required List<List<double>> corr,
+  required List<List<double>> series,
+  required List<double> benchRets,
+  required double rf,
+  double riskAversion = 3.0,
+  double targetValue = 0.10,
+  required List<double> lower,
+  required List<double> upper,
+}) =>
+    _solveGoalWeights(
+      goal: goal,
+      mu: mu,
+      cov: cov,
+      corr: corr,
+      series: series,
+      benchRets: benchRets,
+      rf: rf,
+      riskAversion: riskAversion,
+      targetValue: targetValue,
+      lower: lower,
+      upper: upper,
+    );

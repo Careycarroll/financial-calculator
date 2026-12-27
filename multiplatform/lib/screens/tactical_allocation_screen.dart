@@ -16,6 +16,7 @@ import '../models/tool_io_envelope.dart';
 import '../services/market_snapshot_service.dart';
 import '../widgets/ticker_import_dialog.dart';
 import '../widgets/tool_json_io_dialog.dart';
+import '../widgets/walk_forward_validator_card.dart';
 
 class TacticalAllocationScreen extends StatefulWidget {
   const TacticalAllocationScreen({super.key});
@@ -391,6 +392,24 @@ class _TacticalAllocationScreenState extends State<TacticalAllocationScreen> {
                 defaultRows: 8,
                 canAutoFit: true,
                 child: _buildSignalLogTable(res),
+              ),
+              DashboardItem(
+                id: 'tac_walk_forward',
+                title: 'Out-of-Sample Walk-Forward Validator',
+                defaultFullWidth: true,
+                defaultRows: 16,
+                canAutoFit: true,
+                child: WalkForwardValidatorCard.tactical(
+                  funds: activeFunds,
+                  safeHavenFund: safeFund,
+                  benchmark: benchFund,
+                  annualRf: _ws.riskFreeRateAnnual,
+                  asOfDate: asOfYm,
+                  maType: _maType,
+                  lookbackMonths: _lookbackMonths,
+                  topN: _topN,
+                  targetVolPct: _targetVolPct,
+                ),
               ),
             ],
           ),

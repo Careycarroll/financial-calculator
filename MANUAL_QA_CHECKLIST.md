@@ -500,9 +500,10 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, P2 Waves 1–4 `#277`–`#285`, `#309`, `#314`–`#316`, and P3 Wave 1 `#317`–`#318` are shipped on `main` and ready to close after QA; `#288` FRED keychain migration remains deferred):
 
-### P3 Wave 1 Spot-Checks (`#317`, `#318`)
+### P3 Wave 1 & 2 Spot-Checks (`#317`, `#318`, `#301`)
 - [ ] **Declarative `run_pipeline` (`#318`):** Run `dart run bin/financial_calc_cli.dart pipeline --input <recipe.json> --memo` and verify combined Markdown summary, per-step `runId`s, `z1:` replay token, and audit halt behavior.
 - [ ] **Opt-in MCP writes (`#317`):** Verify `mcp` without `--allow-writes` omits/rejects `draft_hypothesis` and `pin_run`; with `--allow-writes --prefs-file <tmp.json>` verify critical audit flags block writes unless `overrideAudit: true` + `overrideReason` are passed, and drafts never overwrite immutable logged hypotheses.
+- [ ] **Out-of-Sample Walk-Forward Validator (`#301`):** Open **Portfolio Optimizer → History** and **Tactical Asset Allocation**, toggle Rolling vs. Expanding, Train/Hold windows, and Liquidity Tier friction, and verify IS vs. OOS Sharpe degradation, turnover, net CAGR, and cost drag update cleanly.
 
 - `#230` — Natural-language scenario compiler for tool inputs
 - `#239` — Personal balance sheet integration

@@ -354,6 +354,64 @@ double _trailingVol(List<double> rets, int idx, int lookback) {
   }
 }
 
+/// Pure helper exposing tactical signal evaluation strictly at [signalMonthIdx]
+/// so [walk_forward_engine.dart] can lag signals by 1 month (`t - 1`) for
+/// zero-look-ahead out-of-sample validation (#301).
+({
+  Map<String, double> weights,
+  String signalName,
+  bool isDefensive,
+  String details,
+}) evaluateTacticalSignalAt({
+  required TacticalModel model,
+  required int signalMonthIdx,
+  required List<String> riskTickers,
+  required Map<String, List<double>> retsMap,
+  required Map<String, List<double>> pricesMap,
+  required List<double> safeRets,
+  required String safeKey,
+  required double annualRf,
+  required int lookbackMonths,
+  required int topN,
+  required TacticalMaType maType,
+  required double targetVol,
+}) {
+  // Slice strictly through signalMonthIdx so future prices cannot leak into EMA/SMA.
+  final end = signalMonthIdx + 1;
+  final slicedPrices = <String, List<double>>{
+    for (final k in riskTickers) k: pricesMap[k]!.sublist(0, end),
+  };
+  final slicedRets = <String, List<double>>{
+    for (final k in riskTickers) k: retsMap[k]!.sublist(0, end),
+  };
+  final smaMap = <String, List<double>>{
+    for (final k in riskTickers) k: _calcSma(slicedPrices[k]!, lookbackMonths),
+  };
+  final emaMap = <String, List<double>>{
+    for (final k in riskTickers) k: _calcEma(slicedPrices[k]!, lookbackMonths),
+  };
+  final slicedSafeRets = safeRets.sublist(0, end);
+  final slicedSafePrices = _buildPrices(slicedSafeRets);
+
+  return _evalSignal(
+    model: model,
+    monthIdx: signalMonthIdx,
+    riskTickers: riskTickers,
+    retsMap: slicedRets,
+    pricesMap: slicedPrices,
+    smaMap: smaMap,
+    emaMap: emaMap,
+    safeRets: slicedSafeRets,
+    safePrices: slicedSafePrices,
+    safeKey: safeKey,
+    annualRf: annualRf,
+    lookbackMonths: lookbackMonths,
+    topN: topN,
+    maType: maType,
+    targetVol: targetVol,
+  );
+}
+
 TacticalBacktestResult runTacticalBacktest({
   required List<FactorFund> riskFunds,
   FactorFund? safeHavenFund,

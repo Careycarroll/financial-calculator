@@ -21,6 +21,7 @@ import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/quick_log_hypothesis_dialog.dart';
 import '../widgets/studio_templates.dart';
 import '../widgets/template_charts.dart';
+import '../widgets/walk_forward_validator_card.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/market_snapshot_service.dart';
 import '../widgets/ticker_import_dialog.dart';
@@ -466,6 +467,15 @@ class _PortfolioOptimizerScreenState extends State<PortfolioOptimizerScreen> {
                   ? _buildWalkForwardSection(res)
                   : const SizedBox.shrink(),
             ),
+            if (activeFunds.length >= 2) ...[
+              const SizedBox(height: 12),
+              WalkForwardValidatorCard.optimizer(
+                funds: activeFunds,
+                benchmark: benchFund,
+                annualRf: _ws.riskFreeRateAnnual,
+                asOfDate: asOfYm,
+              ),
+            ],
             _buildDrawdownAndRollingSection(res),
           ] else if (_activeTab == 2) ...[
             if (res.frontier.length >= 2) _buildFrontierSection(res),
