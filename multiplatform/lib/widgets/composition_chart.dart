@@ -54,36 +54,45 @@ class _CompositionChartState extends State<CompositionChart> {
   @override
   Widget build(BuildContext context) {
     final positive = widget.slices.where((s) => s.valuePct > 0).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: ChartTypeSwitcher(
-            shape: ChartDataShape.composition,
-            allowed: _allowed,
-            selected: _type,
-            onChanged: _select,
-          ),
-        ),
-        const SizedBox(height: 6),
-        if (positive.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: Center(
-              child: Text(
-                'No positive weights to plot.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-              ),
+    final semLabel = positive.isEmpty
+        ? 'Composition chart: no positive weights'
+        : 'Composition chart (${_type.label}): '
+            '${positive.take(6).map((s) => '${s.label} ${s.valuePct.toStringAsFixed(1)}%').join(', ')}'
+            '${positive.length > 6 ? ', and ${positive.length - 6} more' : ''}';
+    return Semantics(
+      container: true,
+      label: semLabel,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: ChartTypeSwitcher(
+              shape: ChartDataShape.composition,
+              allowed: _allowed,
+              selected: _type,
+              onChanged: _select,
             ),
-          )
-        else
-          switch (_type) {
-            ChartType.horizontalBar => _buildHorizontalBars(positive),
-            ChartType.compactList => _buildCompactList(positive),
-            _ => AllocationDonutChart(slices: positive),
-          },
-      ],
+          ),
+          const SizedBox(height: 6),
+          if (positive.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: Text(
+                  'No positive weights to plot.',
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                ),
+              ),
+            )
+          else
+            switch (_type) {
+              ChartType.horizontalBar => _buildHorizontalBars(positive),
+              ChartType.compactList => _buildCompactList(positive),
+              _ => AllocationDonutChart(slices: positive),
+            },
+        ],
+      ),
     );
   }
 

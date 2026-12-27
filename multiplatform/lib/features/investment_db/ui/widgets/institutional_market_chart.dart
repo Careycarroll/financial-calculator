@@ -1175,8 +1175,12 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                             clipBehavior: Clip.none,
                             children: [
                               Positioned.fill(
-                                child: RepaintBoundary(
-                                  child: CustomPaint(
+                                child: Semantics(
+                                  container: true,
+                                  image: true,
+                                  label: _chartSemanticsLabel(),
+                                  child: RepaintBoundary(
+                                    child: CustomPaint(
                                     painter: _InstitutionalChartPainter(
                                       viewport: _viewport,
                                       points: widget.fullPoints,
@@ -1216,6 +1220,7 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
                                     ),
                                   ),
                                 ),
+                              ),
                               ),
                               Positioned.fill(
                                 child: IgnorePointer(
@@ -1421,6 +1426,28 @@ class _InstitutionalMarketChartState extends State<InstitutionalMarketChart>
         ],
       ),
     );
+  }
+
+  String _chartSemanticsLabel() {
+    if (widget.fullPoints.isEmpty) {
+      return '${widget.ticker} price chart: no data';
+    }
+    final startIdx = _viewport.viewStart.round().clamp(0, widget.fullPoints.length - 1);
+    final endIdx = (_viewport.viewEnd.round() - 1).clamp(startIdx, widget.fullPoints.length - 1);
+    final slice = widget.fullPoints.sublist(startIdx, endIdx + 1);
+    final firstDate = slice.first.date;
+    final lastPt = slice.last;
+    double low = slice.first.low;
+    double high = slice.first.high;
+    for (final pt in slice) {
+      if (pt.low < low) low = pt.low;
+      if (pt.high > high) high = pt.high;
+    }
+    return '${widget.ticker} ${widget.prefs.priceMode.label} chart, '
+        '$firstDate to ${lastPt.date} (${slice.length} bars), '
+        'latest close ${lastPt.close.toStringAsFixed(2)}, '
+        'low ${low.toStringAsFixed(2)}, high ${high.toStringAsFixed(2)}'
+        '${widget.benchmarkTicker != null ? ', benchmark ${widget.benchmarkTicker}' : ''}';
   }
 
   Widget _buildTooltip({

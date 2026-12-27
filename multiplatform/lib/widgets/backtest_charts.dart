@@ -49,7 +49,14 @@ class AllocationDonutChart extends StatelessWidget {
             .clamp(88.0, 220.0)
         : 210.0;
 
-    return Wrap(
+    final semLabel =
+        'Allocation donut chart: ${positiveSlices.take(6).map((s) => '${s.label} ${s.valuePct.toStringAsFixed(1)}%').join(', ')}'
+        '${positiveSlices.length > 6 ? ', and ${positiveSlices.length - 6} more' : ''}';
+    return Semantics(
+      container: true,
+      image: true,
+      label: semLabel,
+      child: Wrap(
       spacing: 24,
       runSpacing: 16,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -142,6 +149,7 @@ class AllocationDonutChart extends StatelessWidget {
           }).toList(),
         ),
       ],
+    ),
     );
   }
 }
@@ -206,14 +214,24 @@ class AnnualComparisonBarChart extends StatelessWidget {
         ? math.max(100.0, DashboardCardSizeScope.maybeOf(context)!.height - 76.0)
         : 260.0;
 
-    return SwitchableChartHost(
-      shape: ChartDataShape.comparison,
-      allowed: const [
-        ChartType.groupedBar,
-        ChartType.divergingBar,
-        ChartType.dumbbell,
-      ],
-      defaultType: ChartType.groupedBar,
+    final firstYr = rows.first.year;
+    final lastYr = rows.last.year;
+    final lastP = (rows.last.portfolioReturn * 100).toStringAsFixed(1);
+    final lastB = (rows.last.benchmarkReturn * 100).toStringAsFixed(1);
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'Annual returns comparison: $portfolioLabel vs $benchmarkLabel, '
+          '$firstYr to $lastYr, latest $lastYr: $portfolioLabel $lastP%, $benchmarkLabel $lastB%',
+      child: SwitchableChartHost(
+        shape: ChartDataShape.comparison,
+        allowed: const [
+          ChartType.groupedBar,
+          ChartType.divergingBar,
+          ChartType.dumbbell,
+        ],
+        defaultType: ChartType.groupedBar,
       storageId: storageId,
       showSwitcher: showTypeSwitcher,
       headerSpacing: 10,
@@ -277,6 +295,7 @@ class AnnualComparisonBarChart extends StatelessWidget {
           );
         },
       ),
+    ),
     );
   }
 
@@ -577,14 +596,23 @@ class ReturnHistogramChart extends StatelessWidget {
     final histHeight = scope != null
         ? math.max(120.0, scope.height - 70.0)
         : 240.0;
-    return SwitchableChartHost(
-      shape: ChartDataShape.distribution,
-      allowed: const [
-        ChartType.histogram,
-        ChartType.histogramAndCurve,
-        ChartType.boxWhisker,
-      ],
-      defaultType: ChartType.histogram,
+    final semLabel = stats == null
+        ? 'Return histogram chart: ${bins.length} bins'
+        : 'Return distribution histogram: ${stats.totalCount} observations, '
+            'min ${stats.min.toStringAsFixed(1)}%, median ${stats.median.toStringAsFixed(1)}%, '
+            'max ${stats.max.toStringAsFixed(1)}%';
+    return Semantics(
+      container: true,
+      image: true,
+      label: semLabel,
+      child: SwitchableChartHost(
+        shape: ChartDataShape.distribution,
+        allowed: const [
+          ChartType.histogram,
+          ChartType.histogramAndCurve,
+          ChartType.boxWhisker,
+        ],
+        defaultType: ChartType.histogram,
       storageId: storageId,
       showSwitcher: showTypeSwitcher,
       headerSpacing: 6,
@@ -671,6 +699,7 @@ class ReturnHistogramChart extends StatelessWidget {
           },
         );
       },
+    ),
     );
   }
 }
@@ -967,7 +996,13 @@ class FrontierTransitionChart extends StatelessWidget {
     if (frontier.length < 2 || tickers.isEmpty) {
       return const SizedBox(height: 220);
     }
-    return Column(
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'Frontier weight transition chart across ${frontier.length} portfolios '
+          'for ${tickers.join(', ')}',
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
@@ -1042,6 +1077,7 @@ class FrontierTransitionChart extends StatelessWidget {
           },
         ),
       ],
+    ),
     );
   }
 }

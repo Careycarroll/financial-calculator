@@ -45,14 +45,20 @@ class FactorLoadingsChart extends StatelessWidget {
         ? math.max(160.0, scope.height - 72.0)
         : 260.0;
 
-    return SwitchableChartHost(
-      shape: ChartDataShape.comparison,
-      allowed: allowed,
-      defaultType: ChartType.divergingBar,
-      storageId: storageId,
-      showSwitcher: showTypeSwitcher,
-      headerSpacing: 6,
-      builder: (_, type) {
+    final semLabel =
+        'Factor loadings chart: ${loadings.map((l) => '${l.symbol} ${l.beta.toStringAsFixed(2)}').join(', ')}';
+    return Semantics(
+      container: true,
+      image: true,
+      label: semLabel,
+      child: SwitchableChartHost(
+        shape: ChartDataShape.comparison,
+        allowed: allowed,
+        defaultType: ChartType.divergingBar,
+        storageId: storageId,
+        showSwitcher: showTypeSwitcher,
+        headerSpacing: 6,
+        builder: (_, type) {
         if (type == ChartType.radar && loadings.length >= 3) {
           return InteractiveChartFrame(
             height: radarHeight,
@@ -134,6 +140,7 @@ class FactorLoadingsChart extends StatelessWidget {
           },
         );
       },
+    ),
     );
   }
 }
@@ -313,17 +320,23 @@ class RollingLoadingsChart extends StatelessWidget {
       );
     }
 
-    return SwitchableChartHost(
-      shape: ChartDataShape.timeSeries,
-      allowed: const [
-        ChartType.line,
-        ChartType.area,
-        ChartType.steppedLine,
-      ],
-      defaultType: ChartType.line,
-      storageId: storageId,
-      showSwitcher: showTypeSwitcher,
-      headerSpacing: 12,
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'Rolling factor loadings chart: ${points.length} periods '
+          'for ${factorMeta.map((f) => f.symbol).join(', ')}',
+      child: SwitchableChartHost(
+        shape: ChartDataShape.timeSeries,
+        allowed: const [
+          ChartType.line,
+          ChartType.area,
+          ChartType.steppedLine,
+        ],
+        defaultType: ChartType.line,
+        storageId: storageId,
+        showSwitcher: showTypeSwitcher,
+        headerSpacing: 12,
       leadingHeader: Wrap(
         spacing: 14,
         runSpacing: 6,
@@ -367,6 +380,7 @@ class RollingLoadingsChart extends StatelessWidget {
           );
         },
       ),
+    ),
     );
   }
 }
@@ -580,17 +594,25 @@ class ResidualsTimeSeriesChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (residuals.length < 2) return const SizedBox(height: 160);
-    return SwitchableChartHost(
-      shape: ChartDataShape.timeSeries,
-      allowed: const [
-        ChartType.column,
-        ChartType.line,
-        ChartType.area,
-      ],
-      defaultType: ChartType.column,
-      storageId: storageId,
-      showSwitcher: showTypeSwitcher,
-      headerSpacing: 6,
+    final rMin = residuals.reduce(math.min) * 100.0;
+    final rMax = residuals.reduce(math.max) * 100.0;
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'Monthly residuals chart: ${residuals.length} periods '
+          '(${dates.first} to ${dates.last}), range ${rMin.toStringAsFixed(1)}% to ${rMax.toStringAsFixed(1)}%',
+      child: SwitchableChartHost(
+        shape: ChartDataShape.timeSeries,
+        allowed: const [
+          ChartType.column,
+          ChartType.line,
+          ChartType.area,
+        ],
+        defaultType: ChartType.column,
+        storageId: storageId,
+        showSwitcher: showTypeSwitcher,
+        headerSpacing: 6,
       builder: (_, type) => InteractiveChartFrame(
         height: DashboardCardSizeScope.maybeOf(context) != null
             ? math.max(110.0, DashboardCardSizeScope.maybeOf(context)!.height - 72.0)
@@ -623,6 +645,7 @@ class ResidualsTimeSeriesChart extends StatelessWidget {
           );
         },
       ),
+    ),
     );
   }
 }
@@ -772,17 +795,25 @@ class RollingAlphaR2Chart extends StatelessWidget {
         ),
       );
     }
-    return SwitchableChartHost(
-      shape: ChartDataShape.combo,
-      allowed: const [
-        ChartType.line,
-        ChartType.areaAndLine,
-        ChartType.barAndLine,
-      ],
-      defaultType: ChartType.line,
-      storageId: storageId,
-      showSwitcher: showTypeSwitcher,
-      headerSpacing: 12,
+    final latest = points.last;
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'Rolling alpha and R-squared chart: ${points.length} periods, '
+          'latest alpha ${(latest.alphaAnnualized * 100).toStringAsFixed(2)}%, '
+          'R-squared ${(latest.rSquared * 100).toStringAsFixed(1)}%',
+      child: SwitchableChartHost(
+        shape: ChartDataShape.combo,
+        allowed: const [
+          ChartType.line,
+          ChartType.areaAndLine,
+          ChartType.barAndLine,
+        ],
+        defaultType: ChartType.line,
+        storageId: storageId,
+        showSwitcher: showTypeSwitcher,
+        headerSpacing: 12,
       leadingHeader: const Wrap(
         spacing: 16,
         runSpacing: 6,
@@ -827,6 +858,7 @@ class RollingAlphaR2Chart extends StatelessWidget {
           );
         },
       ),
+    ),
     );
   }
 }
@@ -1014,8 +1046,14 @@ class ActualVsPredictedChart extends StatelessWidget {
   Widget build(BuildContext context) {
     if (actualExcess.length < 3) return const SizedBox(height: 200);
     final scope = DashboardCardSizeScope.maybeOf(context);
-    return InteractiveChartFrame(
-      height: scope != null ? math.max(120.0, scope.height - 62.0) : 280,
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'Actual versus predicted excess return scatter plot: '
+          '${actualExcess.length} observations',
+      child: InteractiveChartFrame(
+        height: scope != null ? math.max(120.0, scope.height - 62.0) : 280,
       painterBuilder: (hoverPos) =>
           _ActualVsPredictedPainter(actualExcess, fitted, hoverPos),
       hitTest: (pos, size) {
@@ -1067,6 +1105,7 @@ class ActualVsPredictedChart extends StatelessWidget {
           ],
         );
       },
+    ),
     );
   }
 }
@@ -1234,18 +1273,31 @@ class MultiSeriesLineChart extends StatelessWidget {
         ? math.max(100.0, DashboardCardSizeScope.maybeOf(context)!.height - 78.0)
         : height;
 
-    return SwitchableChartHost(
-      shape: ChartDataShape.timeSeries,
-      allowed: const [
-        ChartType.line,
-        ChartType.area,
-        ChartType.steppedLine,
-        ChartType.column,
-      ],
-      defaultType: ChartType.line,
-      storageId: storageId,
-      showSwitcher: showTypeSwitcher,
-      headerSpacing: 12,
+    final latestSummaries = [
+      for (final s in valid.take(4))
+        '${s.label} $unitPrefix${s.values.last.toStringAsFixed(1)}$unitSuffix',
+    ].join(', ');
+    final dateRange = allDates.length >= 2
+        ? '${allDates.first} to ${allDates.last}'
+        : '';
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'Time series chart (${valid.length} series${dateRange.isNotEmpty ? ', $dateRange' : ''}): '
+          '$latestSummaries',
+      child: SwitchableChartHost(
+        shape: ChartDataShape.timeSeries,
+        allowed: const [
+          ChartType.line,
+          ChartType.area,
+          ChartType.steppedLine,
+          ChartType.column,
+        ],
+        defaultType: ChartType.line,
+        storageId: storageId,
+        showSwitcher: showTypeSwitcher,
+        headerSpacing: 12,
       leadingHeader: Wrap(
         spacing: 14,
         runSpacing: 6,
@@ -1303,6 +1355,7 @@ class MultiSeriesLineChart extends StatelessWidget {
           );
         },
       ),
+    ),
     );
   }
 }
@@ -1501,13 +1554,19 @@ class GroupedExposureChart extends StatelessWidget {
     final dumbbellHeight = scope != null
         ? math.max(130.0, scope.height - 78.0)
         : math.max(180.0, factors.length * 38.0 + 32.0);
-    return SwitchableChartHost(
-      shape: ChartDataShape.comparison,
-      allowed: allowed,
-      defaultType: ChartType.groupedBar,
-      storageId: storageId,
-      showSwitcher: showTypeSwitcher,
-      headerSpacing: 10,
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'Grouped factor exposure chart: ${funds.map((f) => f.ticker).join(', ')} '
+          'across ${factors.map((f) => f.symbol).join(', ')}',
+      child: SwitchableChartHost(
+        shape: ChartDataShape.comparison,
+        allowed: allowed,
+        defaultType: ChartType.groupedBar,
+        storageId: storageId,
+        showSwitcher: showTypeSwitcher,
+        headerSpacing: 10,
       leadingHeader: Wrap(
         spacing: 14,
         runSpacing: 6,
@@ -1585,6 +1644,7 @@ class GroupedExposureChart extends StatelessWidget {
           },
         );
       },
+    ),
     );
   }
 }

@@ -48,7 +48,14 @@ class SmlScatterChart extends StatelessWidget {
       maxRet = math.max(maxRet, a.risk.cagr * 100 + 2.0);
     }
 
-    return Column(
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'Security Market Line scatter chart vs $benchmarkTicker: '
+          '${analyses.length} asset(s), beta ${minBeta.toStringAsFixed(2)} to ${maxBeta.toStringAsFixed(2)}, '
+          'focus $focusTicker',
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
@@ -143,6 +150,7 @@ class SmlScatterChart extends StatelessWidget {
           },
         ),
       ],
+    ),
     );
   }
 

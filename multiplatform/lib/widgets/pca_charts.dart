@@ -27,7 +27,17 @@ class ScreePlotChart extends StatelessWidget {
       return const SizedBox(height: 200);
     }
 
-    return SwitchableChartHost(
+    final topPct = (varianceRatios.first * 100).toStringAsFixed(1);
+    final cumPct = cumulativeRatios.isEmpty
+        ? '0.0'
+        : (cumulativeRatios.last * 100).toStringAsFixed(1);
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'PCA scree plot: ${varianceRatios.length} components, '
+          'PC1 explains $topPct%, cumulative variance $cumPct%',
+      child: SwitchableChartHost(
       shape: ChartDataShape.combo,
       allowed: const [
         ChartType.barAndLine,
@@ -85,6 +95,7 @@ class ScreePlotChart extends StatelessWidget {
           );
         },
       ),
+    ),
     );
   }
 }

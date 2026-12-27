@@ -58,7 +58,14 @@ class EfficientFrontierChart extends StatelessWidget {
         ? math.max(110.0, scope.height - 56.0)
         : 320.0;
 
-    return InteractiveChartFrame(
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'Efficient frontier chart: ${frontierCurve.length} frontier points, '
+          '${assets.length} asset(s), volatility ${minX.toStringAsFixed(1)}% to ${maxX.toStringAsFixed(1)}%, '
+          'return ${minY.toStringAsFixed(1)}% to ${maxY.toStringAsFixed(1)}%',
+      child: InteractiveChartFrame(
       height: chartHeight,
       painterBuilder: (_) =>
           _FrontierPainter(frontierCurve, assets, minX, maxX, minY, maxY),
@@ -104,6 +111,7 @@ class EfficientFrontierChart extends StatelessWidget {
           ],
         );
       },
+    ),
     );
   }
 }
@@ -244,10 +252,20 @@ class PercentileFanChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 280,
-      width: double.infinity,
-      child: CustomPaint(painter: _FanChartPainter(points)),
+    final semLabel = points.isEmpty
+        ? 'Percentile fan chart: no data'
+        : 'Percentile fan chart across ${points.length} periods (Year ${points.first.year} to ${points.last.year}), '
+            'final median \$${points.last.p50.toStringAsFixed(0)}, '
+            'p10 \$${points.last.p10.toStringAsFixed(0)} to p90 \$${points.last.p90.toStringAsFixed(0)}';
+    return Semantics(
+      container: true,
+      image: true,
+      label: semLabel,
+      child: SizedBox(
+        height: 280,
+        width: double.infinity,
+        child: CustomPaint(painter: _FanChartPainter(points)),
+      ),
     );
   }
 }
@@ -378,7 +396,24 @@ class CorrelationHeatmapGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
+    double? minOff;
+    double? maxOff;
+    for (int r = 0; r < matrix.length; r++) {
+      for (int c = 0; c < matrix[r].length; c++) {
+        if (r == c) continue;
+        final v = matrix[r][c];
+        minOff = minOff == null ? v : math.min(minOff, v);
+        maxOff = maxOff == null ? v : math.max(maxOff, v);
+      }
+    }
+    final semLabel = minOff == null
+        ? 'Correlation heatmap: ${labels.join(', ')}'
+        : 'Correlation heatmap for ${labels.join(', ')}, '
+            'off-diagonal range ${minOff.toStringAsFixed(2)} to ${maxOff!.toStringAsFixed(2)}';
+    return Semantics(
+      container: true,
+      label: semLabel,
+      child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -444,6 +479,7 @@ class CorrelationHeatmapGrid extends StatelessWidget {
             ),
         ],
       ),
+    ),
     );
   }
 }

@@ -1434,58 +1434,62 @@ class _EdgeCollapseHandleState extends State<_EdgeCollapseHandle> {
   @override
   Widget build(BuildContext context) {
     final tooltip = widget.isCollapsed ? 'Show controls' : 'Hide controls';
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: widget.onTap,
-        child: SizedBox(
-          width: widget.isCollapsed ? 16 : 24,
-          child: Align(
-            alignment: widget.isCollapsed
-                ? Alignment.topLeft
-                : Alignment.topRight,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 9),
-              child: Tooltip(
-                message: tooltip,
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 140),
-                  opacity: _hovered
-                      ? 1.0
-                      : (widget.isCollapsed ? 0.55 : 0.0),
-                  child: AnimatedContainer(
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: widget.onTap,
+          child: SizedBox(
+            width: widget.isCollapsed ? 16 : 24,
+            child: Align(
+              alignment: widget.isCollapsed
+                  ? Alignment.topLeft
+                  : Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 9),
+                child: Tooltip(
+                  message: tooltip,
+                  child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 140),
-                    width: _hovered
-                        ? 20
-                        : (widget.isCollapsed ? 14 : 14),
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceElevated,
-                      borderRadius: widget.isCollapsed
-                          ? const BorderRadius.horizontal(
-                              right: Radius.circular(6),
-                            )
-                          : const BorderRadius.horizontal(
-                              left: Radius.circular(6),
-                            ),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x33000000),
-                          blurRadius: 6,
-                          offset: Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Icon(
-                      widget.isCollapsed
-                          ? Icons.chevron_right
-                          : Icons.chevron_left,
-                      size: 16,
-                      color: AppColors.textPrimary,
+                    opacity: _hovered
+                        ? 1.0
+                        : (widget.isCollapsed ? 0.55 : 0.0),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      width: _hovered
+                          ? 20
+                          : (widget.isCollapsed ? 14 : 14),
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceElevated,
+                        borderRadius: widget.isCollapsed
+                            ? const BorderRadius.horizontal(
+                                right: Radius.circular(6),
+                              )
+                            : const BorderRadius.horizontal(
+                                left: Radius.circular(6),
+                              ),
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x33000000),
+                            blurRadius: 6,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        widget.isCollapsed
+                            ? Icons.chevron_right
+                            : Icons.chevron_left,
+                        size: 16,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                 ),

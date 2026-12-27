@@ -55,7 +55,17 @@ class SensitivityHeatmapCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final flat = [for (final row in grid.matrix) ...row];
+    final minVal = flat.isEmpty ? 0.0 : flat.reduce((a, b) => a < b ? a : b);
+    final maxVal = flat.isEmpty ? 0.0 : flat.reduce((a, b) => a > b ? a : b);
+    final semLabel =
+        '${grid.metricLabel} heatmap, ${grid.yLabel} by ${grid.xLabel}, '
+        '${grid.totalCellCount} cells, range ${formatValue(minVal)} to ${formatValue(maxVal)}'
+        '${grid.threshold != null ? ', ${grid.passRatePct.toStringAsFixed(0)}% pass rate' : ''}';
+    return Semantics(
+      container: true,
+      label: semLabel,
+      child: Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -189,6 +199,7 @@ class SensitivityHeatmapCard extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -202,29 +213,37 @@ class SensitivityHeatmapCard extends StatelessWidget {
             ? Colors.white70
             : Colors.transparent;
 
-    return GestureDetector(
-      onTap: onCellTap == null
-          ? null
-          : () => onCellTap!(r, c, grid.xValues[c], grid.yValues[r], val),
-      child: Container(
-        width: 92,
-        height: 44,
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        decoration: BoxDecoration(
-          color: _cellColor(val),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: borderColor,
-            width: isSelected ? 2.2 : isBase ? 1.5 : 0,
+    return Semantics(
+      button: onCellTap != null,
+      label:
+          '${grid.yLabel} ${formatY(grid.yValues[r])}, '
+          '${grid.xLabel} ${formatX(grid.xValues[c])}: ${formatValue(val)}'
+          '${isBase ? ' (baseline)' : ''}'
+          '${isSelected ? ' (selected)' : ''}',
+      child: GestureDetector(
+        onTap: onCellTap == null
+            ? null
+            : () => onCellTap!(r, c, grid.xValues[c], grid.yValues[r], val),
+        child: Container(
+          width: 92,
+          height: 44,
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          decoration: BoxDecoration(
+            color: _cellColor(val),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: borderColor,
+              width: isSelected ? 2.2 : isBase ? 1.5 : 0,
+            ),
           ),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          formatValue(val),
-          style: const TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFFE6EDF3),
+          alignment: Alignment.center,
+          child: Text(
+            formatValue(val),
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFFE6EDF3),
+            ),
           ),
         ),
       ),
