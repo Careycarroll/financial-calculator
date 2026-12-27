@@ -46,20 +46,27 @@ class EngineResultCache<T> {
     _misses = 0;
   }
 
-  /// Fast 64-bit FNV-1a hex fingerprint over arbitrary scalar/iterable parts,
-  /// used by engine adapters so cached results never serve stale data when
-  /// underlying series change between calls (#309).
+  /// Fast dual 32-bit FNV-1a hex fingerprint (JS/`dart2js`-safe) over
+  /// arbitrary scalar/iterable parts, used by engine adapters so cached
+  /// results never serve stale data when underlying series change (#309).
   static String fingerprint(Iterable<Object?> parts) {
-    var hash = 0xcbf29ce484222325;
-    const prime = 0x100000001b3;
+    var h1 = 0x811c9dc5;
+    var h2 = 0x050c5d1f;
+
+    void feedCodeUnit(int code) {
+      h1 ^= code;
+      h1 = (h1 + (h1 << 1) + (h1 << 4) + (h1 << 7) + (h1 << 8) + (h1 << 24)) &
+          0xffffffff;
+      h2 ^= (code * 31) & 0xffffffff;
+      h2 = (h2 + (h2 << 1) + (h2 << 4) + (h2 << 7) + (h2 << 8) + (h2 << 24)) &
+          0xffffffff;
+    }
 
     void feedString(String s) {
       for (var i = 0; i < s.length; i++) {
-        hash ^= s.codeUnitAt(i);
-        hash = (hash * prime) & 0xffffffffffffffff;
+        feedCodeUnit(s.codeUnitAt(i));
       }
-      hash ^= 0x1f; // field separator
-      hash = (hash * prime) & 0xffffffffffffffff;
+      feedCodeUnit(0x1f); // field separator
     }
 
     void feedObject(Object? obj) {
@@ -81,6 +88,7 @@ class EngineResultCache<T> {
     for (final p in parts) {
       feedObject(p);
     }
-    return hash.toRadixString(16).padLeft(16, '0');
+    return '${h1.toRadixString(16).padLeft(8, '0')}'
+        '${h2.toRadixString(16).padLeft(8, '0')}';
   }
 }
