@@ -204,6 +204,58 @@ const Map<String, Map<String, dynamic>> kToolExampleInputs = {
     'targetWeights': {'VTI': 0.60, 'BND': 0.40},
     'defaultTier': 'largeEtfOrStock',
   },
+  'dynamic_withdrawal': {
+    'initialBalance': 1000000,
+    'horizonYears': 30,
+    'simulations': 500,
+    'meanRealReturn': 0.055,
+    'volAnnual': 0.13,
+    'useFatTails': true,
+    'fatTailDf': 6.0,
+    'strategy': 'guytonKlinger',
+    'initialWithdrawalRate': 0.04,
+    'startAge': 65,
+    'mortalityTable': 'unisex',
+    'compareAllStrategies': true,
+    'includeSequenceOfReturns': false,
+    'seed': 42,
+  },
+  'regime_switching': {
+    'initialBalance': 100000,
+    'equityWeight': 0.60,
+    'bondWeight': 0.30,
+    'cashWeight': 0.10,
+    'horizonMonths': 120,
+    'simulations': 500,
+    'initialRegime': 'disinflation',
+    'useFatTails': true,
+    'seed': 42,
+  },
+  'tail_risk': {
+    'tickers': ['IJS', 'IWN', 'VTV'],
+    'confidence': 0.95,
+    'bootstrapIterations': 500,
+    'includeCopula': true,
+    'copulaType': 'studentT',
+    'degreesOfFreedom': 4.0,
+    'copulaSimulations': 1000,
+    'seed': 42,
+  },
+  'synthetic_benchmark': {
+    'id': 'SYNTH_EW_BASKET',
+    'name': 'Equal-Weight Value Basket',
+    'kind': 'weightedBasket',
+    'tickers': ['IJS', 'IWN', 'VTV'],
+    'weightingScheme': 'equalWeight',
+    'missingHistoryPolicy': 'commonWindow',
+    'rebalance': 'quarterly',
+    'rebalanceCostBps': 5.0,
+    'annualFeeBps': 10.0,
+  },
+  'factor_xray': {
+    'tickers': ['IJS', 'IWN', 'VTV'],
+    'includeInvestmentFactor': true,
+  },
   'efficient_frontier': {
     'tickers': ['VTI', 'VXUS', 'BND', 'VNQ'],
   },
@@ -926,7 +978,280 @@ const List<HeadlessToolSpec> kHeadlessToolSpecs = [
       },
     },
   ),
+  HeadlessToolSpec(
+    toolId: 'dynamic_withdrawal',
+    mcpName: 'calc_dynamic_withdrawal',
+    description:
+        'Evaluate Fixed Real, Guyton-Klinger guardrails, VPW, and CAPE-based dynamic retirement withdrawals with Gompertz-Makeham mortality-weighted survival and optional sequence-of-returns analysis (decimal rates).',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'initialBalance': {'type': 'number', 'default': 1000000},
+        'horizonYears': {'type': 'integer', 'default': 30},
+        'simulations': {'type': 'integer', 'default': 1000},
+        'meanRealReturn': {'type': 'number', 'default': 0.055},
+        'volAnnual': {'type': 'number', 'default': 0.13},
+        'useFatTails': {'type': 'boolean', 'default': true},
+        'fatTailDf': {'type': 'number', 'default': 6.0},
+        'strategy': {
+          'type': 'string',
+          'enum': ['fixedReal', 'guytonKlinger', 'vpw', 'capeBased'],
+          'default': 'guytonKlinger',
+        },
+        'initialWithdrawalRate': {'type': 'number', 'default': 0.04},
+        'guardrailBandFraction': {'type': 'number', 'default': 0.20},
+        'guardrailAdjustmentFraction': {'type': 'number', 'default': 0.10},
+        'gkSunsetYears': {'type': 'integer', 'default': 15},
+        'vpwExpectedRealReturn': {'type': 'number', 'default': 0.045},
+        'vpwTargetResidualFraction': {'type': 'number', 'default': 0.0},
+        'capeIntercept': {'type': 'number', 'default': 0.0175},
+        'capeSlope': {'type': 'number', 'default': 0.50},
+        'initialCape': {'type': 'number', 'default': 28.0},
+        'longRunCape': {'type': 'number', 'default': 20.0},
+        'capeMeanReversionSpeed': {'type': 'number', 'default': 0.12},
+        'minSpendFloorFraction': {'type': 'number'},
+        'maxSpendCeilingFraction': {'type': 'number'},
+        'startAge': {'type': 'integer', 'default': 65},
+        'secondStartAge': {'type': 'integer'},
+        'mortalityTable': {
+          'type': 'string',
+          'enum': ['male', 'female', 'unisex', 'jointLastSurvivor'],
+          'default': 'unisex',
+        },
+        'compareAllStrategies': {'type': 'boolean', 'default': true},
+        'includeSequenceOfReturns': {'type': 'boolean', 'default': false},
+        'realReturns': {
+          'type': 'array',
+          'items': {'type': 'number'},
+        },
+        'seed': {'type': 'integer', 'default': 42},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'regime_switching',
+    mcpName: 'calc_regime_switching',
+    description:
+        'Run a 4-state Markov regime-switching portfolio stress test with Student-t fat tails, stationary distribution/durations, Gaussian baseline comparison, and optional deterministic scripted stress path (decimal weights/rates).',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'initialBalance': {'type': 'number', 'default': 100000},
+        'equityWeight': {'type': 'number', 'default': 0.60},
+        'bondWeight': {'type': 'number', 'default': 0.30},
+        'cashWeight': {'type': 'number', 'default': 0.10},
+        'horizonMonths': {'type': 'integer', 'default': 120},
+        'simulations': {'type': 'integer', 'default': 1000},
+        'initialRegime': {
+          'type': 'string',
+          'enum': [
+            'disinflation',
+            'zeroRateMeltUp',
+            'stagflation',
+            'liquidityCrunch',
+          ],
+          'default': 'disinflation',
+        },
+        'useFatTails': {'type': 'boolean', 'default': true},
+        'regimes': {'type': 'array', 'items': {'type': 'object'}},
+        'transitionMatrix': {
+          'type': 'array',
+          'items': {
+            'type': 'array',
+            'items': {'type': 'number'},
+          },
+        },
+        'scriptedPhases': {'type': 'array', 'items': {'type': 'object'}},
+        'includeScriptedSeries': {'type': 'boolean', 'default': false},
+        'seed': {'type': 'integer', 'default': 42},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'tail_risk',
+    mcpName: 'calc_tail_risk',
+    description:
+        'Compute distribution moments, Gaussian/Cornish-Fisher/historical VaR & CVaR, IID vs. circular block bootstrap, and optional multivariate Gaussian/Student-t copula crash co-exceedance across resolved monthly series.',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'tickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'weightsPct': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'weights': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'confidence': {'type': 'number', 'default': 0.95},
+        'bootstrapIterations': {'type': 'integer', 'default': 1000},
+        'blockLength': {'type': 'integer'},
+        'horizonLength': {'type': 'integer'},
+        'includeCopula': {'type': 'boolean', 'default': true},
+        'copulaType': {
+          'type': 'string',
+          'enum': ['gaussian', 'studentT'],
+          'default': 'studentT',
+        },
+        'degreesOfFreedom': {'type': 'number', 'default': 4.0},
+        'copulaSimulations': {'type': 'integer', 'default': 2000},
+        'maxMonths': {'type': 'integer'},
+        'seed': {'type': 'integer', 'default': 42},
+        'asOfDate': {'type': 'string', 'description': 'YYYY-MM or YYYY-MM-DD'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'synthetic_benchmark',
+    mcpName: 'calc_synthetic_benchmark',
+    description:
+        'Build a reusable synthetic benchmark (weighted basket with optional Mag-7 exclusion, CPI/inflation + spread, risk-free + spread, or composite blend) with turnover, cost drag, and fee drag.',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'id': {'type': 'string', 'default': 'SYNTH_BENCH'},
+        'name': {'type': 'string'},
+        'kind': {
+          'type': 'string',
+          'enum': [
+            'weightedBasket',
+            'inflationPlusSpread',
+            'riskFreePlusSpread',
+            'compositeBlend',
+          ],
+          'default': 'weightedBasket',
+        },
+        'spec': {'type': 'object'},
+        'tickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'weights': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'weightsPct': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'excludedTickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'excludeMag7': {'type': 'boolean', 'default': false},
+        'weightingScheme': {
+          'type': 'string',
+          'enum': ['custom', 'equalWeight'],
+          'default': 'equalWeight',
+        },
+        'missingHistoryPolicy': {
+          'type': 'string',
+          'enum': ['commonWindow', 'dynamicAvailable'],
+          'default': 'commonWindow',
+        },
+        'rebalance': {
+          'type': 'string',
+          'enum': ['none', 'monthly', 'quarterly', 'semiAnnual', 'annual', 'bands5'],
+          'default': 'quarterly',
+        },
+        'rebalanceCostBps': {'type': 'number', 'default': 0.0},
+        'annualFeeBps': {'type': 'number', 'default': 0.0},
+        'spreadAnnual': {'type': 'number', 'default': 0.04},
+        'spreadCompounding': {
+          'type': 'string',
+          'enum': ['geometric', 'additive'],
+          'default': 'geometric',
+        },
+        'lagMonths': {'type': 'integer', 'default': 0},
+        'defaultAnnualInflation': {'type': 'number'},
+        'inflationSeries': {'type': 'array', 'items': {'type': 'object'}},
+        'indexLevels': {'type': 'array', 'items': {'type': 'object'}},
+        'riskFreeSeries': {'type': 'array', 'items': {'type': 'object'}},
+        'childSpecs': {'type': 'array', 'items': {'type': 'object'}},
+        'normalizeWeights': {'type': 'boolean', 'default': true},
+        'includeSeries': {'type': 'boolean', 'default': false},
+        'startDate': {'type': 'string'},
+        'endDate': {'type': 'string'},
+        'asOfDate': {'type': 'string', 'description': 'YYYY-MM or YYYY-MM-DD'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'factor_xray',
+    mcpName: 'calc_factor_xray',
+    description:
+        'Run portfolio multi-factor OLS X-ray (Fama-French + optional duration/credit proxies) plus optional look-through ETF holdings overlap, duplicate exposure flags, effective holdings (1/HHI), and benchmark active comparison.',
+    requiresSeriesData: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'tickers': {
+          'type': 'array',
+          'items': {'type': 'string'},
+        },
+        'weightsPct': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'weights': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'benchmarkWeightsPct': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'benchmarkWeights': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+        'normalizeWeights': {'type': 'boolean', 'default': true},
+        'includeInvestmentFactor': {'type': 'boolean', 'default': true},
+        'holdings': {'type': 'object'},
+        'tickerAliases': {
+          'type': 'object',
+          'additionalProperties': {'type': 'string'},
+        },
+        'fundCharacteristics': {'type': 'object'},
+        'durationCreditSeries': {'type': 'array', 'items': {'type': 'object'}},
+        'yieldSpreadSeries': {'type': 'array', 'items': {'type': 'object'}},
+        'treasuryDurationYears': {'type': 'number', 'default': 7.5},
+        'treasuryConvexity': {'type': 'number', 'default': 65.0},
+        'spreadDurationYears': {'type': 'number', 'default': 4.0},
+        'useHighYieldSpread': {'type': 'boolean', 'default': true},
+        'duplicateHoldingThreshold': {'type': 'number', 'default': 0.05},
+        'concentrationThreshold': {'type': 'number', 'default': 0.10},
+        'maxMonths': {'type': 'integer'},
+        'startDate': {'type': 'string'},
+        'endDate': {'type': 'string'},
+        'asOfDate': {'type': 'string', 'description': 'YYYY-MM or YYYY-MM-DD'},
+        'inlineSeries': _inlineSeriesSchema,
+      },
+    },
+  ),
 ];
+
+/// Internal / library-only `*_engine.dart` modules intentionally without a
+/// standalone MCP adapter (`24` adapters + `5` internal = `29` engines):
+/// - `econ_cost_engine.dart`: classroom microeconomics (`econ_cost_screen.dart`).
+/// - `hypothesis_evaluation_engine.dart`: internal daily-series evaluator
+///   (due-review access already exposed via `get_due_hypotheses`).
+/// - `optimization_engine.dart`: shared math library imported by
+///   `black_litterman_engine.dart`, `portfolio_optimizer_engine.dart`, and
+///   `efficient_frontier_screen.dart` (revisit walk-forward in P3 `#301`).
+/// - `screener_engine.dart`: UI-only universe ranking & correlation helper.
+/// - `timeseries_engine.dart`: UI-only lightweight summary helper (tail/risk
+///   diagnostics are exposed by `tail_risk`).
 
 /// Utility MCP tool specs (non-engine verification helpers).
 const List<HeadlessToolSpec> kMcpUtilityToolSpecs = [

@@ -3,16 +3,21 @@ import 'dart:io';
 import 'package:financial_calculator/engine/adapters/black_litterman_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/capm_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/dca_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/dynamic_withdrawal_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/factor_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/factor_xray_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/fixed_income_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/manager_performance_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/options_stress_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/pca_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_backtest_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_optimizer_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/regime_switching_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/retirement_fire_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/roth_traditional_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/synthetic_benchmark_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tactical_allocation_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tail_risk_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_location_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_phase2_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/trading_friction_json_adapter.dart';
@@ -204,6 +209,70 @@ void main() {
     );
     runTradingFrictionFromEnvelope(
       ToolIoEnvelope.now(tool: 'trading_friction', inputs: const {}),
+    );
+    runDynamicWithdrawalFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'dynamic_withdrawal',
+        inputs: const {'simulations': 150, 'includeSequenceOfReturns': true},
+      ),
+    );
+    runRegimeSwitchingFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'regime_switching',
+        inputs: const {
+          'simulations': 150,
+          'horizonMonths': 60,
+          'transitionMatrix': [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.04, 0.93, 0.02, 0.01],
+            [0.08, 0.02, 0.85, 0.05],
+            [0.12, 0.03, 0.10, 0.75],
+          ],
+        },
+      ),
+    );
+    runTailRiskFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'tail_risk',
+        inputs: const {
+          'bootstrapIterations': 150,
+          'copulaType': 'gaussian',
+          'copulaSimulations': 200,
+        },
+      ),
+      funds: [fundA, fundB],
+    );
+    final ffObs = [
+      for (var i = 0; i < 24; i++)
+        FactorObservation(
+          date: fundA.returns[i].date,
+          mktRf: ((i * 5) % 11 - 5) * 0.006,
+          smb: ((i * 7) % 13 - 6) * 0.003,
+          hml: ((i * 3) % 7 - 3) * 0.004,
+          rmw: ((i * 2) % 5 - 2) * 0.003,
+          cma: ((i * 4) % 9 - 4) * 0.002,
+          mom: ((i * 11) % 17 - 8) * 0.002,
+          rf: 0.002,
+        ),
+    ];
+    runSyntheticBenchmarkFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'synthetic_benchmark',
+        inputs: const {
+          'kind': 'weightedBasket',
+          'weightingScheme': 'equalWeight',
+        },
+      ),
+      universeFunds: [fundA, fundB],
+      factorSeries: ffObs,
+    );
+    runFactorXrayFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'factor_xray',
+        inputs: const {'includeInvestmentFactor': true},
+      ),
+      funds: [fundA, fundB],
+      factorSeries: ffObs,
     );
 
     expect(violations, isEmpty);

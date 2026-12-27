@@ -850,4 +850,98 @@ const Map<String, StudioGuideContent> kStudioGuides = {
       'Forgetting taxable unrealized gains on appreciated positions routinely turns a seemingly attractive factor swap negative.',
     ],
   ),
+  'dynamic_withdrawal': StudioGuideContent(
+    toolId: 'dynamic_withdrawal',
+    title: 'Dynamic Retirement Withdrawals',
+    summary:
+        'Compares Fixed Real, Guyton-Klinger guardrails, Variable Percentage Withdrawal (VPW), and CAPE-based spending rules across identical fat-tailed return paths with Gompertz-Makeham mortality-weighted survival.',
+    howToRead: [
+      'Compare mortality-weighted survival alongside fixed-horizon survival to reflect actual longevity probabilities.',
+      'Weigh higher survival rates against spending volatility and worst-5% annual spending.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Mortality-Weighted Survival',
+        meaning: 'Probability that the portfolio remains funded until death under the chosen SSA-style mortality curve.',
+      ),
+      GuideMetricEntry(
+        term: 'VPW (Variable Percentage Withdrawal)',
+        meaning: 'Annuity-due payout rate recalculated each year from remaining horizon and expected real return.',
+      ),
+    ],
+    pitfalls: [
+      'Flexible spending rules protect portfolios from ruin by shifting market risk onto retiree lifestyle volatility.',
+    ],
+  ),
+  'regime_switching': StudioGuideContent(
+    toolId: 'regime_switching',
+    title: 'Markov Regime-Switching Stress',
+    summary:
+        'Simulates correlated equity, bond, and cash returns across four persistent macro regimes (Disinflation, Zero-Rate Melt-Up, Stagflation, Liquidity Crunch) with Student-t fat tails and a single-Gaussian baseline.',
+    howToRead: [
+      'Check regime tail penalty: positive values show how much deeper crisis losses run compared to a stationary normal model.',
+      'Inspect stationary shares and expected sojourn durations to verify transition matrix realism.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Regime Tail Penalty',
+        meaning: 'Difference between Gaussian baseline 95% terminal VaR and regime-switching 95% terminal VaR.',
+      ),
+      GuideMetricEntry(
+        term: 'Expected Duration',
+        formula: '1 / (1 − P_ii)',
+        meaning: 'Average consecutive months spent inside a macro regime before transitioning.',
+      ),
+    ],
+    pitfalls: [
+      'Equity-bond correlations flip positive during stagflation, eroding traditional 60/40 diversification.',
+    ],
+  ),
+  'tail_risk': StudioGuideContent(
+    toolId: 'tail_risk',
+    title: 'Tail Risk & Copula Diagnostics',
+    summary:
+        'Compares Gaussian, Cornish-Fisher, historical, IID bootstrap, and circular block bootstrap VaR/CVaR alongside Gaussian vs. Student-t copula joint crash co-exceedance.',
+    howToRead: [
+      'Watch for Cornish-Fisher non-monotonicity warnings when skewness or excess kurtosis is extreme; prefer historical or bootstrap CVaR.',
+      'Compare IID vs. block bootstrap cumulative tails to detect volatility clustering.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Non-Normal Tail Penalty',
+        meaning: 'Gap between Gaussian VaR and Cornish-Fisher modified VaR caused by skewness and fat tails.',
+      ),
+      GuideMetricEntry(
+        term: 'Lower-Tail Co-Exceedance (5%)',
+        meaning: 'Average empirical probability that two assets simultaneously fall inside their worst 5% tail.',
+      ),
+    ],
+    pitfalls: [
+      'Bootstrap estimates remain bounded by historical extremes observed in the sample window.',
+    ],
+  ),
+  'synthetic_benchmark': StudioGuideContent(
+    toolId: 'synthetic_benchmark',
+    title: 'Synthetic Benchmark Builder',
+    summary:
+        'Constructs custom benchmarks — weighted baskets (including Mag-7 exclusions), CPI/inflation + spread, risk-free + spread, or composite blends — net of rebalance costs and annual fees.',
+    howToRead: [
+      'Check dynamicAvailable vs. commonWindow policy warnings when constituents have staggered inception dates.',
+      'Track totalCostDrag and totalFeeDrag alongside annualized turnover to confirm implementability.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'One-Way Turnover',
+        formula: '0.5 · Σ |w_target − w_pre|',
+        meaning: 'Fraction of portfolio value traded per rebalance event.',
+      ),
+      GuideMetricEntry(
+        term: 'Cost & Fee Drag',
+        meaning: 'Cumulative multiplicative return reduction from rebalance transaction bps and annual fees.',
+      ),
+    ],
+    pitfalls: [
+      'Equal-weight exclusions renormalize remaining constituents and can introduce unintended small-cap or sector tilts.',
+    ],
+  ),
 };

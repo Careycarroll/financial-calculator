@@ -1,7 +1,9 @@
 import 'package:financial_calculator/engine/adapters/black_litterman_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/capm_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/dca_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/dynamic_withdrawal_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/factor_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/factor_xray_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/fixed_income_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/manager_performance_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/monte_carlo_json_adapter.dart';
@@ -9,9 +11,12 @@ import 'package:financial_calculator/engine/adapters/options_stress_json_adapter
 import 'package:financial_calculator/engine/adapters/pca_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_backtest_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_optimizer_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/regime_switching_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/retirement_fire_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/roth_traditional_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/synthetic_benchmark_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tactical_allocation_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tail_risk_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_location_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_phase2_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/trading_friction_json_adapter.dart';
@@ -445,5 +450,172 @@ void main() {
     final fricReplay = runTradingFrictionFromEnvelope(roundTrip(fricInput));
     expect(fricReplay.runId, fricDirect.runId);
     expect(fricReplay.outputs, fricDirect.outputs);
+  });
+
+  test('Wave 4C adapters round-trip compact tokens with identical runId & outputs', () {
+    final dwInput = ToolIoEnvelope.now(
+      tool: 'dynamic_withdrawal',
+      seed: 99,
+      inputs: {
+        'initialBalance': 1000000.0,
+        'horizonYears': 20,
+        'simulations': 150,
+        'strategy': 'guytonKlinger',
+        'mortalityTable': 'jointLastSurvivor',
+        'secondStartAge': 63,
+        'compareAllStrategies': true,
+        'includeSequenceOfReturns': true,
+      },
+    );
+    final dwDirect = runDynamicWithdrawalFromEnvelope(dwInput);
+    final dwReplay = runDynamicWithdrawalFromEnvelope(roundTrip(dwInput));
+    expect(dwReplay.runId, dwDirect.runId);
+    expect(dwReplay.outputs, dwDirect.outputs);
+    expect(dwDirect.outputs!['sequenceOfReturns'], isNotNull);
+
+    final rsInput = ToolIoEnvelope.now(
+      tool: 'regime_switching',
+      seed: 55,
+      inputs: {
+        'initialBalance': 250000.0,
+        'equityWeight': 0.60,
+        'bondWeight': 0.30,
+        'cashWeight': 0.10,
+        'horizonMonths': 60,
+        'simulations': 150,
+        'scriptedPhases': [
+          {'regime': 'liquidityCrunch', 'months': 6, 'equityShockZ': -1.0},
+          {'regime': 'stagflation', 'months': 12},
+        ],
+        'includeScriptedSeries': true,
+      },
+    );
+    final rsDirect = runRegimeSwitchingFromEnvelope(rsInput);
+    final rsReplay = runRegimeSwitchingFromEnvelope(roundTrip(rsInput));
+    expect(rsReplay.runId, rsDirect.runId);
+    expect(rsReplay.outputs, rsDirect.outputs);
+    expect(rsDirect.outputs!['deterministicStress'], isNotNull);
+
+    final trInput = ToolIoEnvelope.now(
+      tool: 'tail_risk',
+      seed: 31,
+      inputs: {
+        'weightsPct': {'VTI': 60.0, 'BND': 40.0},
+        'bootstrapIterations': 200,
+        'includeCopula': true,
+        'copulaType': 'gaussian',
+        'copulaSimulations': 300,
+      },
+    );
+    final trDirect = runTailRiskFromEnvelope(trInput, funds: [eqA, bond]);
+    final trReplay = runTailRiskFromEnvelope(
+      roundTrip(trInput),
+      funds: [eqA, bond],
+    );
+    expect(trReplay.runId, trDirect.runId);
+    expect(trReplay.outputs, trDirect.outputs);
+    // Gaussian copula infinity df must be omitted cleanly.
+    expect(
+      (trDirect.outputs!['copula'] as Map).containsKey('degreesOfFreedom'),
+      isFalse,
+    );
+
+    final ffSeries = [
+      for (var i = 0; i < dates.length; i++)
+        FactorObservation(
+          date: dates[i],
+          mktRf: ((i * 5) % 11 - 5) * 0.006,
+          smb: ((i * 7) % 13 - 6) * 0.003,
+          hml: ((i * 3) % 7 - 3) * 0.004,
+          rmw: ((i * 2) % 5 - 2) * 0.002,
+          cma: ((i * 4) % 9 - 4) * 0.002,
+          mom: ((i * 3) % 11 - 5) * 0.003,
+          rf: 0.002,
+        ),
+    ];
+
+    final sbBasketInput = ToolIoEnvelope.now(
+      tool: 'synthetic_benchmark',
+      inputs: {
+        'id': 'SYNTH_EX',
+        'kind': 'weightedBasket',
+        'weightingScheme': 'equalWeight',
+        'excludeMag7': true,
+        'rebalance': 'quarterly',
+        'rebalanceCostBps': 5.0,
+        'annualFeeBps': 10.0,
+        'includeSeries': true,
+      },
+    );
+    final sbDirect = runSyntheticBenchmarkFromEnvelope(
+      sbBasketInput,
+      universeFunds: [eqA, eqB, bond],
+      factorSeries: ffSeries,
+    );
+    final sbReplay = runSyntheticBenchmarkFromEnvelope(
+      roundTrip(sbBasketInput),
+      universeFunds: [eqA, eqB, bond],
+      factorSeries: ffSeries,
+    );
+    expect(sbReplay.runId, sbDirect.runId);
+    expect(sbReplay.outputs, sbDirect.outputs);
+
+    final sbCpiFallback = runSyntheticBenchmarkFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'synthetic_benchmark',
+        inputs: {
+          'id': 'CPI_PLUS_4',
+          'kind': 'inflationPlusSpread',
+          'spreadAnnual': 0.04,
+          'defaultAnnualInflation': 0.025,
+        },
+      ),
+      factorSeries: ffSeries,
+    );
+    expect(
+      sbCpiFallback.warnings.any((w) => w.code == 'synthetic_inflation_fallback'),
+      isTrue,
+    );
+
+    final fxInput = ToolIoEnvelope.now(
+      tool: 'factor_xray',
+      inputs: {
+        'weightsPct': {'VTI': 60.0, 'VXUS': 40.0},
+        'benchmarkWeightsPct': {'VTI': 100.0},
+        'holdings': {
+          'VTI': {
+            'source': 'Sample / Illustrative Holdings',
+            'holdings': [
+              {'ticker': 'AAPL', 'name': 'Apple', 'weight': 0.25, 'sector': 'Tech'},
+              {'ticker': 'MSFT', 'name': 'Microsoft', 'weight': 0.20, 'sector': 'Tech'},
+            ],
+          },
+          'VXUS': {
+            'source': 'Sample / Illustrative Holdings',
+            'holdings': [
+              {'ticker': 'AAPL', 'name': 'Apple', 'weight': 0.15, 'sector': 'Tech'},
+              {'ticker': 'NESN', 'name': 'Nestle', 'weight': 0.20, 'sector': 'Staples'},
+            ],
+          },
+        },
+      },
+    );
+    final fxDirect = runFactorXrayFromEnvelope(
+      fxInput,
+      funds: [eqA, eqB],
+      factorSeries: ffSeries,
+    );
+    final fxReplay = runFactorXrayFromEnvelope(
+      roundTrip(fxInput),
+      funds: [eqA, eqB],
+      factorSeries: ffSeries,
+    );
+    expect(fxReplay.runId, fxDirect.runId);
+    expect(fxReplay.outputs, fxDirect.outputs);
+    expect(
+      fxDirect.warnings.any((w) => w.code == 'partialDisclosure'),
+      isTrue,
+    );
+    expect(fxDirect.outputs!['benchmarkComparison'], isNotNull);
   });
 }

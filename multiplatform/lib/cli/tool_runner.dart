@@ -7,7 +7,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../engine/adapters/black_litterman_json_adapter.dart';
 import '../engine/adapters/capm_json_adapter.dart';
 import '../engine/adapters/dca_json_adapter.dart';
+import '../engine/adapters/dynamic_withdrawal_json_adapter.dart';
 import '../engine/adapters/factor_json_adapter.dart';
+import '../engine/adapters/factor_xray_json_adapter.dart';
 import '../engine/adapters/fixed_income_json_adapter.dart';
 import '../engine/adapters/manager_performance_json_adapter.dart';
 import '../engine/adapters/monte_carlo_json_adapter.dart';
@@ -15,9 +17,12 @@ import '../engine/adapters/options_stress_json_adapter.dart';
 import '../engine/adapters/pca_json_adapter.dart';
 import '../engine/adapters/portfolio_backtest_json_adapter.dart';
 import '../engine/adapters/portfolio_optimizer_json_adapter.dart';
+import '../engine/adapters/regime_switching_json_adapter.dart';
 import '../engine/adapters/retirement_fire_json_adapter.dart';
 import '../engine/adapters/roth_traditional_json_adapter.dart';
+import '../engine/adapters/synthetic_benchmark_json_adapter.dart';
 import '../engine/adapters/tactical_allocation_json_adapter.dart';
+import '../engine/adapters/tail_risk_json_adapter.dart';
 import '../engine/adapters/tax_location_json_adapter.dart';
 import '../engine/adapters/tax_phase2_json_adapter.dart';
 import '../engine/adapters/trading_friction_json_adapter.dart';
@@ -462,7 +467,7 @@ class HeadlessToolRunner {
         : null;
   }
 
-  /// Executes one of the 7 registered deterministic calculation adapters.
+  /// Executes one of the 24 registered deterministic calculation adapters.
   Future<HeadlessRunResult> run(
     String toolId, {
     Map<String, dynamic>? inputs,
@@ -505,8 +510,10 @@ class HeadlessToolRunner {
         outputEnv = runMonteCarloFromEnvelope(env);
         break;
 
+      case 'dynamic_withdrawal':
       case 'fixed_income':
       case 'options_stress':
+      case 'regime_switching':
       case 'retirement_fire':
       case 'roth_traditional':
       case 'tax_location':
@@ -518,10 +525,67 @@ class HeadlessToolRunner {
           normalizedTool,
           ToolIoEnvelope.now(
             tool: normalizedTool,
+            seed: (normalizedTool == 'dynamic_withdrawal' ||
+                    normalizedTool == 'regime_switching')
+                ? (baseEnv.seed ??
+                    (effectiveInputs['seed'] as num?)?.toInt() ??
+                    42)
+                : baseEnv.seed,
             dataSnapshotId: baseEnv.dataSnapshotId,
             asOfDate: asOfYm,
             inputs: effectiveInputs,
           ),
+        );
+        break;
+
+      case 'synthetic_benchmark':
+        final kindStr = (effectiveInputs['kind'] as String?) ??
+            ((effectiveInputs['spec'] is Map)
+                ? ((effectiveInputs['spec'] as Map)['kind'] as String?)
+                : null);
+        final needsUniverse = kindStr != 'inflationPlusSpread' &&
+            kindStr != 'riskFreePlusSpread';
+        final ds = await loadDataset();
+        final resolved = <FactorFund>[];
+        if (needsUniverse ||
+            (effectiveInputs['tickers'] is List &&
+                (effectiveInputs['tickers'] as List).isNotEmpty)) {
+          final requestedTickers = _extractTickers(effectiveInputs, ds);
+          final missing = <String>[];
+          for (final t in requestedTickers) {
+            final f = await _resolveOne(
+              t,
+              ds: ds,
+              inlineFunds: inlineFunds,
+              asOfDateRaw: asOfDateRaw,
+              asOfYm: asOfYm,
+              includePartialTrailingMonth: includePartialTrailingMonth,
+              notes: notes,
+              loaderWarnings: loaderWarnings,
+            );
+            if (f != null) {
+              resolved.add(f);
+            } else {
+              missing.add(t);
+            }
+          }
+          if (missing.isNotEmpty) {
+            notes.add('Unresolved tickers skipped: ${missing.join(', ')}');
+          }
+          if (needsUniverse && resolved.isEmpty) {
+            throw FormatException(
+              'No tickers could be resolved from requested list ${requestedTickers.join(', ')}.',
+            );
+          }
+        }
+        outputEnv = _runWave4cSeriesAdapter(
+          normalizedTool,
+          resolved: resolved,
+          ds: ds,
+          effectiveInputs: effectiveInputs,
+          dataSnapshotId: baseEnv.dataSnapshotId,
+          seed: baseEnv.seed,
+          asOfYm: asOfYm,
         );
         break;
 
@@ -534,6 +598,8 @@ class HeadlessToolRunner {
       case 'pca':
       case 'tactical_allocation':
       case 'manager_performance':
+      case 'tail_risk':
+      case 'factor_xray':
         final ds = await loadDataset();
         final requestedTickers = _extractTickers(effectiveInputs, ds);
         final resolved = <FactorFund>[];
@@ -710,6 +776,17 @@ class HeadlessToolRunner {
             notes: notes,
             loaderWarnings: loaderWarnings,
           );
+        } else if (normalizedTool == 'tail_risk' ||
+            normalizedTool == 'factor_xray') {
+          outputEnv = _runWave4cSeriesAdapter(
+            normalizedTool,
+            resolved: resolved,
+            ds: ds,
+            effectiveInputs: effectiveInputs,
+            dataSnapshotId: baseEnv.dataSnapshotId,
+            seed: baseEnv.seed,
+            asOfYm: asOfYm,
+          );
         } else {
           // factor_regression
           final focus = resolved.first;
@@ -791,8 +868,10 @@ class HeadlessToolRunner {
 
   ToolIoEnvelope _runScalarAdapter(String toolId, ToolIoEnvelope env) =>
       switch (toolId) {
+        'dynamic_withdrawal' => runDynamicWithdrawalFromEnvelope(env),
         'fixed_income' => runFixedIncomeFromEnvelope(env),
         'options_stress' => runOptionsStressFromEnvelope(env),
+        'regime_switching' => runRegimeSwitchingFromEnvelope(env),
         'retirement_fire' => runRetirementFireFromEnvelope(env),
         'roth_traditional' => runRothTraditionalFromEnvelope(env),
         'tax_location' => runTaxLocationFromEnvelope(env),
@@ -802,6 +881,70 @@ class HeadlessToolRunner {
         'valuation' => runValuationFromEnvelope(env),
         _ => throw FormatException('Unknown scalar tool "$toolId".'),
       };
+
+  ToolIoEnvelope _runWave4cSeriesAdapter(
+    String toolId, {
+    required List<FactorFund> resolved,
+    required FactorDataset ds,
+    required Map<String, dynamic> effectiveInputs,
+    required String? dataSnapshotId,
+    required int? seed,
+    required String? asOfYm,
+  }) {
+    final effFactors = trimFactorSeriesAsOf(ds.factorSeries, asOfYm);
+    if (toolId == 'tail_risk') {
+      final snapId = dataSnapshotId ??
+          _computeSnapshotId(resolved, asOfYm: asOfYm);
+      final env = ToolIoEnvelope.now(
+        tool: 'tail_risk',
+        seed: seed ?? (effectiveInputs['seed'] as num?)?.toInt() ?? 42,
+        dataSnapshotId: snapId,
+        asOfDate: asOfYm,
+        inputs: effectiveInputs,
+      );
+      return runTailRiskFromEnvelope(env, funds: resolved);
+    }
+
+    if (toolId == 'synthetic_benchmark') {
+      final snapId = dataSnapshotId ??
+          _computeSnapshotId(
+            resolved,
+            factorSeries: effFactors,
+            asOfYm: asOfYm,
+          );
+      final env = ToolIoEnvelope.now(
+        tool: 'synthetic_benchmark',
+        dataSnapshotId: snapId,
+        asOfDate: asOfYm,
+        inputs: effectiveInputs,
+      );
+      return runSyntheticBenchmarkFromEnvelope(
+        env,
+        universeFunds: resolved,
+        factorSeries: effFactors,
+      );
+    }
+
+    // factor_xray
+    final snapId = dataSnapshotId ??
+        _computeSnapshotId(
+          resolved,
+          factorSeries: effFactors,
+          asOfYm: asOfYm,
+        );
+    final env = ToolIoEnvelope.now(
+      tool: 'factor_xray',
+      dataSnapshotId: snapId,
+      asOfDate: asOfYm,
+      inputs: effectiveInputs,
+    );
+    return runFactorXrayFromEnvelope(
+      env,
+      funds: resolved,
+      factorSeries: effFactors,
+      definitions: ds.definitions,
+    );
+  }
 
   Future<ToolIoEnvelope> _runWave4bSeriesAdapter(
     String toolId, {

@@ -6,8 +6,8 @@ import '../models/tool_schema_registry.dart';
 import 'tool_runner.dart';
 
 /// Zero-dependency pure-Dart MCP stdio server (JSON-RPC 2.0 newline framing)
-/// exposing the 7 deterministic calculation engines plus `audit_envelope` and
-/// `diff_runs` utilities (#231).
+/// exposing all 24 deterministic calculation engine adapters plus the
+/// read-only verification, Market DB, and workspace utility tools (#231, #284).
 class McpStdioServer {
   final HeadlessToolRunner runner;
   final String serverName;

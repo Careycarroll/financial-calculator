@@ -444,6 +444,7 @@ cd multiplatform && flutter test \
 - [ ] **`#285`** `compute_runner` parity, error propagation, and `LatestRequestToken` stale-result cancellation (`compute_runner_test.dart`).
 - [ ] **`#277`, `#279`, `#281`** Wave 3A widget tests: Cornish-Fisher non-monotonic warning banner, 4-strategy dynamic withdrawal + `O(1)` scaling, `classifyMacroSleeves`, and 4-regime Markov card (`wave3a_engine_widgets_test.dart`).
 - [ ] **`#278`, `#280`** Wave 3B tests: `SyntheticBenchmarkStore` CRUD/fault isolation, `SyntheticBenchmarkDialog` Mag-7 exclusion, CSV/JSON holdings parser, `partialDisclosure` / `redundantFundPair` banners, and `FactorXrayScreen` 1.35× mount (`wave3b_benchmark_and_xray_test.dart`).
+- [ ] **`#284` (Waves 4A–4C)** All 24 pure-Dart JSON adapters (`fixed_income`, `options_stress`, `retirement_fire`, `roth_traditional`, `tax_location`, `tax_phase2`, `tvm_loan`, `valuation`, `pca`, `tactical_allocation`, `manager_performance`, `trading_friction`, `dynamic_withdrawal`, `regime_switching`, `tail_risk`, `synthetic_benchmark`, `factor_xray` + original 7) wired into `kHeadlessToolSpecs`, `kStudioGuides`, `HeadlessToolRunner`, compact-token roundtrip parity, `NumericWatchdog`, and in-process MCP contract tests (`envelope_adapter_roundtrip_test.dart`, `numeric_watchdog_adapters_test.dart`, `mcp_contract_test.dart`, `headless_tool_runner_test.dart`, `studio_guide_coverage_test.dart`). Verify 5 internal/library-only engines remain documented (`econ_cost`, `hypothesis_evaluation`, `optimization`, `screener`, `timeseries`).
 
 ### Headless CLI & MCP Smoke Check (`#231`, `21de6a9` / `9953072`)
 
@@ -453,7 +454,7 @@ cd multiplatform && dart run bin/financial_calc_cli.dart run portfolio_backtest 
 cd multiplatform && dart build cli -t bin/financial_calc_cli.dart
 ```
 
-- [ ] `list` prints all 7 calculation tools + `audit_envelope` and `diff_runs` utilities with zero Flutter imports.
+- [ ] `list` prints all 24 calculation tools + 13 utility tools with zero Flutter imports.
 - [ ] `run portfolio_backtest --as-of 2022-12 --memo` outputs Markdown with `| As-Of Cutoff | \`2022-12\` |`, `## Data Provenance`, and a real `snap_...` ID.
 - [ ] `dart build cli -t bin/financial_calc_cli.dart` produces `build/cli/macos_arm64/bundle/bin/financial_calc_cli` alongside `bundle/lib/` (keep them together).
 - [ ] *(Optional)* Wire `mcp` subcommand into an MCP client config (see `multiplatform/README.md`) and verify `tools/list` and a `calc_monte_carlo` call.
@@ -497,7 +498,7 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, P2 Wave 1 `#282`, `#309`, `#314`, `#316`, P2 Wave 2 `#283`, `#285`, `#315`, and P2 Wave 3 `#277`–`#281` are shipped on `main` and ready to close after QA; `#288` FRED keychain migration remains deferred):
+Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, and P2 Waves 1–4 `#277`–`#285`, `#309`, `#314`–`#316` are shipped on `main` and ready to close after QA; `#288` FRED keychain migration remains deferred):
 
 - `#230` — Natural-language scenario compiler for tool inputs
 - `#239` — Personal balance sheet integration
