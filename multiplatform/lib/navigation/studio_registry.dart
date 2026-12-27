@@ -18,6 +18,7 @@ import '../screens/dca_comparator_screen.dart';
 import '../screens/econ_cost_screen.dart';
 import '../screens/efficient_frontier_screen.dart';
 import '../screens/factor_regression_screen.dart';
+import '../screens/factor_xray_screen.dart';
 import '../screens/fixed_income_screen.dart';
 import '../screens/fund_screener_screen.dart';
 import '../screens/hypothesis_journal_screen.dart';
@@ -151,6 +152,16 @@ List<StudioTool> buildStudioTools() => [
     milestone: 'M1',
     isReady: true,
     builder: (_) => const FactorRegressionScreen(),
+  ),
+  StudioTool(
+    id: 'factor-xray',
+    title: 'Factor X-Ray & ETF Overlap',
+    shortTitle: 'Factor X-Ray',
+    description: 'Multi-factor OLS decomposition, pairwise ETF overlap & look-through holdings.',
+    domain: StudioDomain.factors,
+    milestone: 'M2',
+    isReady: true,
+    builder: (_) => const FactorXrayScreen(),
   ),
   StudioTool(
     id: 'capm-sml',

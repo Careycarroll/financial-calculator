@@ -720,6 +720,38 @@ const Map<String, StudioGuideContent> kStudioGuides = {
       'Over-weighting a single optimistic branch hides severe tail losses in stress branches.',
     ],
   ),
+  'factor_xray': StudioGuideContent(
+    toolId: 'factor_xray',
+    title: 'Factor X-Ray & ETF Overlap',
+    summary:
+        'Combines return-based multi-factor OLS decomposition with look-through ETF constituent overlap, duplicate exposure flags, and effective holdings (1 / HHI).',
+    howToRead: [
+      'Factor beta bars show portfolio excess-return sensitivity and variance contribution alongside statistical significance (* / ** / ***).',
+      'Weighted overlap measures the sum of min(w_A, w_B) across shared holdings; >= 60% flags redundant fund pairs.',
+      'Use "Paste Custom Holdings" to replace built-in illustrative sample ETF disclosures with exact CSV/JSON constituents.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Weighted Overlap',
+        formula: 'sum min(w_A,i, w_B,i)',
+        meaning: 'Fraction of two funds invested in identical underlying securities at the same weights.',
+      ),
+      GuideMetricEntry(
+        term: 'Effective Holdings (1 / HHI)',
+        meaning: 'Diversification-adjusted count of underlying stocks; falls quickly when funds share mega-cap weights.',
+      ),
+      GuideMetricEntry(
+        term: 'Factor Variance Share',
+        meaning: 'Share of excess-return variance explained by active Fama-French/Carhart factors vs. idiosyncratic residual risk.',
+      ),
+    ],
+    pitfalls: [
+      'Holding 3–4 broad US ETFs often looks diversified by fund count while concentrating heavily in the same top 10 stocks.',
+      'Built-in sample ETF profiles are illustrative approximations until replaced with live or pasted constituent disclosures.',
+    ],
+    limitations:
+        'Return regressions require aligned monthly history; missing duration/credit factor series are marked unavailable instead of zero-filled.',
+  ),
   'hypothesis_journal': StudioGuideContent(
     toolId: 'hypothesis_journal',
     title: 'Hypothesis Journal & Calibration',

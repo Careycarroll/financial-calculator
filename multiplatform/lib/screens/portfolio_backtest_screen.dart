@@ -5,6 +5,7 @@ import '../engine/factor_engine.dart';
 import '../services/factor_dataset_loader.dart';
 import '../engine/manager_matching_engine.dart';
 import '../engine/portfolio_backtest_engine.dart';
+import '../engine/synthetic_benchmark_engine.dart';
 import '../engine/trading_friction_engine.dart';
 import '../models/formula_trace.dart';
 import '../models/market_hypothesis.dart';
@@ -12,6 +13,7 @@ import '../models/saved_portfolio.dart';
 import '../models/series_provenance.dart';
 import '../services/hypothesis_context_service.dart';
 import '../services/market_snapshot_service.dart';
+import '../services/synthetic_benchmark_store.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
@@ -22,6 +24,7 @@ import '../widgets/factor_charts.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/quick_log_hypothesis_dialog.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/synthetic_benchmark_dialog.dart';
 import '../widgets/template_charts.dart';
 import '../models/tool_io_envelope.dart';
 import '../widgets/ticker_import_dialog.dart';
@@ -91,6 +94,8 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
   void initState() {
     super.initState();
     _ws.addListener(_onWorkspaceChanged);
+    SyntheticBenchmarkStore.instance.addListener(_onWorkspaceChanged);
+    SyntheticBenchmarkStore.instance.ensureLoaded();
     _loadData();
   }
 
@@ -101,6 +106,7 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
   @override
   void dispose() {
     _ws.removeListener(_onWorkspaceChanged);
+    SyntheticBenchmarkStore.instance.removeListener(_onWorkspaceChanged);
     _initialAmtCtrl.dispose();
     _bulkController.dispose();
     super.dispose();
@@ -187,13 +193,49 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
       ],
     );
 
-    final allFunds = trimFactorFundsAsOf(<FactorFund>[
+    final baseFunds = trimFactorFundsAsOf(<FactorFund>[
       mktProxy,
       ...ds.preloadedFunds,
       ...TickerUniverseStore.instance.importedFunds.where(
         (imp) => !ds.preloadedFunds.any((p) => p.ticker == imp.ticker),
       ),
     ], asOfYm);
+    final syntheticFunds = <FactorFund>[];
+    for (final spec in SyntheticBenchmarkStore.instance.specs) {
+      try {
+        final effectiveSpec =
+            spec.kind == SyntheticBenchmarkKind.weightedBasket &&
+                    spec.weightingScheme == BasketWeightingScheme.equalWeight &&
+                    spec.tickers.isEmpty &&
+                    spec.weights.isEmpty
+                ? SyntheticBenchmarkSpec(
+                    id: spec.id,
+                    name: spec.name,
+                    kind: spec.kind,
+                    tickers: [
+                      for (final f in baseFunds)
+                        if (f.ticker != 'MKT') f.ticker,
+                    ],
+                    excludedTickers: spec.excludedTickers,
+                    weightingScheme: spec.weightingScheme,
+                    missingHistoryPolicy: spec.missingHistoryPolicy,
+                    rebalance: spec.rebalance,
+                    rebalanceCostBps: spec.rebalanceCostBps,
+                    annualFeeBps: spec.annualFeeBps,
+                  )
+                : spec;
+        final built = buildSyntheticBenchmark(
+          spec: effectiveSpec,
+          universeFunds: baseFunds,
+          factorSeries: effFactorSeries,
+          normalizeWeights: true,
+        );
+        syntheticFunds.add(built.fund);
+      } catch (_) {
+        // Skip specs lacking required constituents or external CPI series.
+      }
+    }
+    final allFunds = <FactorFund>[...baseFunds, ...syntheticFunds];
     final fundMap = {for (final f in allFunds) f.ticker: f};
 
     final benchFund = fundMap[_ws.benchmarkTicker] ?? mktProxy;
@@ -970,13 +1012,43 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                 effectiveEndYear,
               )
             else ...[
-              const Text(
-                'Benchmark',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Benchmark',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                    onPressed: () async {
+                      final pickedId = await showSyntheticBenchmarkDialog(
+                        context: context,
+                        availableTickers: [
+                          for (final f in allFunds)
+                            if (!f.ticker.startsWith('SYNTH_') &&
+                                f.ticker != 'MKT')
+                              f.ticker,
+                        ],
+                      );
+                      if (pickedId != null && mounted) {
+                        _ws.setBenchmarkTicker(pickedId);
+                      }
+                    },
+                    icon: const Icon(Icons.tune, size: 13),
+                    label: const Text(
+                      'Synthetic...',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
