@@ -2,9 +2,17 @@ import 'package:financial_calculator/engine/adapters/black_litterman_json_adapte
 import 'package:financial_calculator/engine/adapters/capm_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/dca_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/factor_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/fixed_income_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/monte_carlo_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/options_stress_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_backtest_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_optimizer_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/retirement_fire_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/roth_traditional_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tax_location_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tax_phase2_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tvm_loan_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/valuation_json_adapter.dart';
 import 'package:financial_calculator/engine/capm_engine.dart';
 import 'package:financial_calculator/engine/factor_engine.dart';
 import 'package:financial_calculator/models/tool_io_envelope.dart';
@@ -323,5 +331,26 @@ void main() {
     expect(replayed.asOfDate, '2019-12');
     expect(replayed.outputs!['months'], 24);
     expect(replayed.outputs, direct.outputs);
+  });
+
+  test('Wave 4A scalar adapters round-trip compact tokens with identical runId & outputs', () {
+    final cases = <(String, Map<String, dynamic>, ToolIoEnvelope Function(ToolIoEnvelope))>[
+      ('fixed_income', {'faceValue': 1000.0, 'couponRate': 0.045, 'ytm': 0.048, 'ladderPreset': 'ladder1_5_10'}, runFixedIncomeFromEnvelope),
+      ('options_stress', {'strategy': 'ironCondor', 'spot': 100.0, 'strike': 100.0, 'spreadWidth': 5.0, 'daysToExpiry': 45.0, 'ivPct': 24.0}, runOptionsStressFromEnvelope),
+      ('retirement_fire', {'currentAge': 35, 'retirementAge': 60, 'simulations': 200, 'swrPct': 4.0}, runRetirementFireFromEnvelope),
+      ('roth_traditional', {'yearsToRetirement': 25, 'annualContribution': 15000.0, 'grossIncome': 140000.0, 'filingStatus': 'marriedJoint'}, runRothTraditionalFromEnvelope),
+      ('tax_location', {'rothDollars': 100000.0, 'traditionalDollars': 300000.0, 'taxableDollars': 200000.0, 'includeNiit': true}, runTaxLocationFromEnvelope),
+      ('tax_phase2', {'mode': 'both', 'startingTraditional': 500000.0, 'gapYears': 5, 'horizonYears': 10}, runTaxPhase2FromEnvelope),
+      ('tvm_loan', {'mode': 'all', 'cashFlows': [-100000.0, 30000.0, 40000.0, 50000.0], 'principal': 350000.0}, runTvmLoanFromEnvelope),
+      ('valuation', {'mode': 'both', 'sharePrice': 150.0, 'fcfPerShare': 7.5, 'revenue': 1000.0}, runValuationFromEnvelope),
+    ];
+
+    for (final (toolId, inputs, runFn) in cases) {
+      final env = ToolIoEnvelope.now(tool: toolId, inputs: inputs);
+      final direct = runFn(env);
+      final replayed = runFn(roundTrip(env));
+      expect(replayed.runId, direct.runId, reason: '$toolId runId mismatch');
+      expect(replayed.outputs, direct.outputs, reason: '$toolId outputs mismatch');
+    }
   });
 }

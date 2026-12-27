@@ -4,8 +4,16 @@ import 'package:financial_calculator/engine/adapters/black_litterman_json_adapte
 import 'package:financial_calculator/engine/adapters/capm_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/dca_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/factor_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/fixed_income_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/options_stress_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_backtest_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/portfolio_optimizer_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/retirement_fire_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/roth_traditional_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tax_location_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tax_phase2_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tvm_loan_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/valuation_json_adapter.dart';
 import 'package:financial_calculator/engine/capm_engine.dart';
 import 'package:financial_calculator/engine/factor_engine.dart';
 import 'package:financial_calculator/models/tool_io_envelope.dart';
@@ -159,6 +167,14 @@ void main() {
       funds: [fundA, fundB],
       benchmark: fundB,
     );
+    runFixedIncomeFromEnvelope(ToolIoEnvelope.now(tool: 'fixed_income', inputs: const {}));
+    runOptionsStressFromEnvelope(ToolIoEnvelope.now(tool: 'options_stress', inputs: const {}));
+    runRetirementFireFromEnvelope(ToolIoEnvelope.now(tool: 'retirement_fire', inputs: const {'simulations': 100}));
+    runRothTraditionalFromEnvelope(ToolIoEnvelope.now(tool: 'roth_traditional', inputs: const {}));
+    runTaxLocationFromEnvelope(ToolIoEnvelope.now(tool: 'tax_location', inputs: const {}));
+    runTaxPhase2FromEnvelope(ToolIoEnvelope.now(tool: 'tax_phase2', inputs: const {}));
+    runTvmLoanFromEnvelope(ToolIoEnvelope.now(tool: 'tvm_loan', inputs: const {}));
+    runValuationFromEnvelope(ToolIoEnvelope.now(tool: 'valuation', inputs: const {}));
 
     expect(violations, isEmpty);
   });

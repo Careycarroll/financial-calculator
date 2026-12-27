@@ -8,9 +8,17 @@ import '../engine/adapters/black_litterman_json_adapter.dart';
 import '../engine/adapters/capm_json_adapter.dart';
 import '../engine/adapters/dca_json_adapter.dart';
 import '../engine/adapters/factor_json_adapter.dart';
+import '../engine/adapters/fixed_income_json_adapter.dart';
 import '../engine/adapters/monte_carlo_json_adapter.dart';
+import '../engine/adapters/options_stress_json_adapter.dart';
 import '../engine/adapters/portfolio_backtest_json_adapter.dart';
 import '../engine/adapters/portfolio_optimizer_json_adapter.dart';
+import '../engine/adapters/retirement_fire_json_adapter.dart';
+import '../engine/adapters/roth_traditional_json_adapter.dart';
+import '../engine/adapters/tax_location_json_adapter.dart';
+import '../engine/adapters/tax_phase2_json_adapter.dart';
+import '../engine/adapters/tvm_loan_json_adapter.dart';
+import '../engine/adapters/valuation_json_adapter.dart';
 import '../engine/capm_engine.dart';
 import '../engine/csv_ticker_parser.dart';
 import '../engine/factor_engine.dart';
@@ -493,6 +501,25 @@ class HeadlessToolRunner {
         outputEnv = runMonteCarloFromEnvelope(env);
         break;
 
+      case 'fixed_income':
+      case 'options_stress':
+      case 'retirement_fire':
+      case 'roth_traditional':
+      case 'tax_location':
+      case 'tax_phase2':
+      case 'tvm_loan':
+      case 'valuation':
+        outputEnv = _runScalarAdapter(
+          normalizedTool,
+          ToolIoEnvelope.now(
+            tool: normalizedTool,
+            dataSnapshotId: baseEnv.dataSnapshotId,
+            asOfDate: asOfYm,
+            inputs: effectiveInputs,
+          ),
+        );
+        break;
+
       case 'dca':
       case 'portfolio_backtest':
       case 'black_litterman':
@@ -737,6 +764,19 @@ class HeadlessToolRunner {
       loaderNotes: notes,
     );
   }
+
+  ToolIoEnvelope _runScalarAdapter(String toolId, ToolIoEnvelope env) =>
+      switch (toolId) {
+        'fixed_income' => runFixedIncomeFromEnvelope(env),
+        'options_stress' => runOptionsStressFromEnvelope(env),
+        'retirement_fire' => runRetirementFireFromEnvelope(env),
+        'roth_traditional' => runRothTraditionalFromEnvelope(env),
+        'tax_location' => runTaxLocationFromEnvelope(env),
+        'tax_phase2' => runTaxPhase2FromEnvelope(env),
+        'tvm_loan' => runTvmLoanFromEnvelope(env),
+        'valuation' => runValuationFromEnvelope(env),
+        _ => throw FormatException('Unknown scalar tool "$toolId".'),
+      };
 
   List<String> _extractTickers(
     Map<String, dynamic> inputs,
