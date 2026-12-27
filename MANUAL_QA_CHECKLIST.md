@@ -1,6 +1,6 @@
 # Master Manual QA Checklist
 
-All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, P1 Waves 1–3, and P2 Wave 1 `#282`, `#309`, `#314`, `#316`).
+All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, P1 Waves 1–3, P2 Wave 1 `#282`, `#309`, `#314`, `#316`, and P2 Wave 2 `#283`, `#285`, `#315`).
 Check off items as you go. Every Flutter studio in `multiplatform/` is grouped by its left-rail domain so you can test top-to-bottom in one pass or pick a domain per session.
 
 > **Legend**
@@ -67,6 +67,8 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
   - [ ] Drag/resize chart cards shorter and taller (including with `#220` `ChartTypeSwitcher` pills visible) and confirm all 14 chart widgets scale cleanly via `DashboardCardSizeScope` without clipping or dead space.
   - [ ] Confirm table and heatmap cards (`AnalyticsTableCard`, `CorrelationHeatmapGrid`, `SensitivityHeatmapCard`) auto-fit cleanly, and switching `SegmentedButton` tabs loads independent layouts.
 - [ ] **`#243` / `#286` / `#282` Run Journal storage, Cross-Engine Sanity & warnings (`337b0b5`, `128b35e`):** Open **Journal → Runs & Diff**, confirm the storage-usage chip (e.g., `1.2 KB / 4 MB`) renders beside **Clear Unpinned**, existing `v1` pinned runs migrate transparently to `v2` (`z1:` compressed on macOS preserving `provenance`, `warnings`, `errors`, and `outputs`), and pinning a run shows a SnackBar error instead of falsely marking it pinned if storage rejects the write. Select two runs from different tools (e.g., **Backtest** vs **CAPM** or **Factor Lab**) and confirm the **Cross-Engine Sanity** pass/mismatch banner checks overlapping metrics (`annualReturn`, `volatility`, `sharpe`, `maxDrawdown`, `alpha`, `beta`).
+- [ ] **Formula Inspector on flagship KPIs (`#283`, `9728530`):** On **Backtest**, **CAPM / SML**, **Factor Lab**, **Optimizer**, **Fixed Income**, **Monte Carlo**, and **Valuation**, tap the compact `fx` (**Show your work**) icon inside key `ScorecardMetric` cards and confirm `FormulaInspectorDialog` opens with exact formula and live runtime terms.
+- [ ] **Heavy Monte Carlo isolate offload (`#285`, `9728530`):** In **Monte Carlo**, raise trials to `>= 2000` and drag sliders rapidly; confirm UI stays responsive with no freeze, stale runs are discarded, and **Sensitivity Heatmaps** keeps its fast `O(1)` closed-form lognormal shortcut.
 
 ---
 
@@ -378,6 +380,7 @@ cd multiplatform && flutter test \
   test/adapter_cache_and_sanity_test.dart \
   test/assumption_auditor_test.dart \
   test/chart_type_switcher_test.dart \
+  test/compute_runner_test.dart \
   test/cross_engine_sanity_test.dart \
   test/customizable_dashboard_grid_test.dart \
   test/engine_result_cache_test.dart \
@@ -391,11 +394,13 @@ cd multiplatform && flutter test \
   test/market_db_pipeline_e2e_test.dart \
   test/market_snapshot_service_test.dart \
   test/mcp_contract_test.dart \
+  test/mcp_resources_prompts_test.dart \
   test/mcp_server_test.dart \
   test/monthly_return_aggregator_test.dart \
   test/numeric_watchdog_adapters_test.dart \
   test/run_diff_test.dart \
   test/run_journal_service_test.dart \
+  test/scorecard_formula_trace_test.dart \
   test/series_provenance_test.dart \
   test/studio_chrome_switch_test.dart \
   test/studio_edge_cases_stress_test.dart \
@@ -423,6 +428,9 @@ cd multiplatform && flutter test \
 - [ ] **`#309` & `#282`** Bounded `EngineResultCache` hit/miss + series-change invalidation across all 6 remaining adapters and canonical nested `CrossEngineSanity` metric comparisons (`adapter_cache_and_sanity_test.dart`).
 - [ ] **`#314`** Schema vs example input validation, full in-process MCP JSON-RPC round-trips across all 7 calc tools + 3 utilities (incl. `cross_engine_sanity`), notification silence, `asOfDate` look-ahead guard, `safeForAutomation` critical flag, and `NumericWatchdog` adapter coverage (`mcp_contract_test.dart`).
 - [ ] **`#316`** `buildToolAiPrompt` output, **Copy AI Prompt** clipboard action, and 2-step **Preview Import → Back → Confirm & Apply** flow (`tool_json_io_dialog_test.dart`).
+- [ ] **`#315`** Read-only MCP utilities (`render_memo`, `encode_token`, `decode_token`), Market DB tools (`list_tickers`, `get_series_provenance`, `get_fred_series`, `get_events`), Workspace tools (`list_saved_portfolios`, `get_due_hypotheses`, `get_run_journal`), `resources/list`+`read`, and `prompts/list`+`get` (`mcp_resources_prompts_test.dart`).
+- [ ] **`#283`** Lazy `ScorecardGrid` `traceBuilder` invoked only on tap (`scorecard_formula_trace_test.dart`).
+- [ ] **`#285`** `compute_runner` parity, error propagation, and `LatestRequestToken` stale-result cancellation (`compute_runner_test.dart`).
 
 ### Headless CLI & MCP Smoke Check (`#231`, `21de6a9` / `9953072`)
 
@@ -476,7 +484,7 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, and P2 Wave 1 `#282`, `#309`, `#314`, `#316` are shipped on `main` and ready to close after QA; `#288` FRED keychain migration remains deferred):
+Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, P2 Wave 1 `#282`, `#309`, `#314`, `#316`, and P2 Wave 2 `#283`, `#285`, `#315` are shipped on `main` and ready to close after QA; `#288` FRED keychain migration remains deferred):
 
 - `#230` — Natural-language scenario compiler for tool inputs
 - `#239` — Personal balance sheet integration
