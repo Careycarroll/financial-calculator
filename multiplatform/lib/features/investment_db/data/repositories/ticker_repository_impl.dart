@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../domain/models/company.dart';
 import '../../domain/repositories/ticker_repository.dart';
+import '../../../../services/diagnostics_log.dart';
 import '../cache/research_cache.dart';
 import '../sources/bundled_tickers.dart';
 import '../sources/sec_edgar_ticker_source.dart';
@@ -91,8 +92,13 @@ class TickerRepositoryImpl implements TickerRepository {
         await _cache?.writeTickers(remote);
         return remote;
       }
-    } catch (_) {
-      // Fall back to cached or bundled tickers when offline or CORS-blocked.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'TickerRepo',
+        'Remote SEC ticker refresh failed; using cached/bundled list',
+        e,
+        isError: false,
+      );
     }
     return _cachedCompanies ?? _fallbackTickers;
   }

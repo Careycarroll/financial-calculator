@@ -1,6 +1,7 @@
 import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
 import '../../models/tool_validation.dart';
+import '../../services/numeric_watchdog.dart';
 import '../black_litterman_engine.dart';
 import '../factor_engine.dart';
 
@@ -107,7 +108,7 @@ ToolIoEnvelope runBlackLittermanFromEnvelope(
   }
 
   final provenance = buildFundsProvenanceSummary(effFunds, asOfDate: asOfYm);
-  return ToolIoEnvelope.now(
+  final outEnv = ToolIoEnvelope.now(
     tool: 'black_litterman',
     dataSnapshotId: envelope.dataSnapshotId,
     asOfDate: asOfYm,
@@ -133,4 +134,10 @@ ToolIoEnvelope runBlackLittermanFromEnvelope(
       ],
     },
   );
+  NumericWatchdog.scanOutputs(
+    tool: outEnv.tool,
+    runId: outEnv.runId,
+    outputs: outEnv.outputs,
+  );
+  return outEnv;
 }

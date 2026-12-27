@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../services/diagnostics_log.dart';
 import 'market_db.dart';
 
 /// Verified Federal Reserve scheduled FOMC statement dates (2022–2026).
@@ -279,7 +280,14 @@ RulerMeasurement? measureRulerWindow(
     final d0 = DateTime.parse(start.date);
     final d1 = DateTime.parse(end.date);
     calDays = d1.difference(d0).inDays;
-  } catch (_) {}
+  } catch (e) {
+    DiagnosticsLog.reportRecoverable(
+      'ChartMath',
+      'Invalid ruler date range (${start.date}..${end.date})',
+      e,
+      isError: false,
+    );
+  }
 
   double? cagrPct;
   if (calDays >= 1 && start.value > 0 && end.value > 0) {

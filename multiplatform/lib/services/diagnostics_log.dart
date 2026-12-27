@@ -53,6 +53,30 @@ class DiagnosticsLog extends ChangeNotifier {
   bool get hasErrors =>
       _entries.any((e) => e.isError || e.tag == DiagnosticTag.error);
 
+  /// Records a recoverable persistence, decode, or I/O error without throwing.
+  ///
+  /// Headless test missing-plugin exceptions are downgraded to [DiagnosticTag.info]
+  /// so real storage/corruption failures remain high-signal in Dev Inspector.
+  static void reportRecoverable(
+    String source,
+    String operation,
+    Object error, {
+    bool isError = true,
+  }) {
+    final msg = error.toString();
+    final isMissingPlugin =
+        msg.contains('MissingPluginException') || error is UnimplementedError;
+    final tag = isMissingPlugin
+        ? DiagnosticTag.info
+        : (isError ? DiagnosticTag.error : DiagnosticTag.warn);
+    instance.log(
+      source,
+      '$operation: $msg',
+      tag: tag,
+      isError: !isMissingPlugin && isError,
+    );
+  }
+
   void log(
     String source,
     String message, {
@@ -81,7 +105,14 @@ class DiagnosticsLog extends ChangeNotifier {
   bool _notifyScheduled = false;
 
   void _notifySafely() {
-    final phase = SchedulerBinding.instance.schedulerPhase;
+    SchedulerPhase? phase;
+    try {
+      phase = SchedulerBinding.instance.schedulerPhase;
+    } catch (_) {
+      // Headless unit test without Flutter bindings initialized.
+      notifyListeners();
+      return;
+    }
     if (phase == SchedulerPhase.persistentCallbacks ||
         phase == SchedulerPhase.midFrameMicrotasks) {
       if (_notifyScheduled) return;

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'diagnostics_log.dart';
 
 /// Persistent local workspace storage for Retirement Guided Flow inputs.
 class RetirementPlanStore extends ChangeNotifier {
@@ -64,8 +65,12 @@ class RetirementPlanStore extends ChangeNotifier {
             (m['guardrailBandPct'] as num?)?.toDouble() ?? guardrailBandPct;
         notifyListeners();
       }
-    } catch (_) {
-      // Ignore storage errors in headless/test environments.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'RetirementPlan',
+        'Failed to load saved retirement plan',
+        e,
+      );
     }
   }
 
@@ -96,7 +101,13 @@ class RetirementPlanStore extends ChangeNotifier {
           'guardrailBandPct': guardrailBandPct,
         }),
       );
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'RetirementPlan',
+        'Failed to save retirement plan',
+        e,
+      );
+    }
   }
 
   Future<void> resetToDefaults() async {

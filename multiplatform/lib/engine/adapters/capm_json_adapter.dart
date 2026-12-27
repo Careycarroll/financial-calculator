@@ -1,5 +1,6 @@
 import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
+import '../../services/numeric_watchdog.dart';
 import '../capm_engine.dart';
 
 /// Executes [runCapmRegression] from a [ToolIoEnvelope] input payload and
@@ -44,7 +45,7 @@ ToolIoEnvelope runCapmFromEnvelope(
   final annualRf = (inp['annualRf'] as num?)?.toDouble() ?? 0.0;
   final stats = runCapmRegression(effPairs, annualRf: annualRf);
 
-  return ToolIoEnvelope.now(
+  final outEnv = ToolIoEnvelope.now(
     tool: 'capm',
     dataSnapshotId: envelope.dataSnapshotId,
     asOfDate: asOfYm,
@@ -61,4 +62,10 @@ ToolIoEnvelope runCapmFromEnvelope(
     },
     warnings: warnings,
   );
+  NumericWatchdog.scanOutputs(
+    tool: outEnv.tool,
+    runId: outEnv.runId,
+    outputs: outEnv.outputs,
+  );
+  return outEnv;
 }

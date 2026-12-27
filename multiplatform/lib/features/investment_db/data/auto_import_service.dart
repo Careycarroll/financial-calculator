@@ -38,7 +38,12 @@ class AutoImportService extends ChangeNotifier {
       _lastUpdatedAt = await ApiKeys.getLastAutoImportAt();
       _lastStatus = await ApiKeys.getLastAutoImportStatus();
       notifyListeners();
-    } catch (_) {
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'AutoImport',
+        'Failed to load auto-import settings',
+        e,
+      );
       return;
     }
 
@@ -63,7 +68,13 @@ class AutoImportService extends ChangeNotifier {
     notifyListeners();
     try {
       await ApiKeys.setAutoImportOnStartup(value);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'AutoImport',
+        'Failed to save auto-import toggle',
+        e,
+      );
+    }
   }
 
   void cancel() {

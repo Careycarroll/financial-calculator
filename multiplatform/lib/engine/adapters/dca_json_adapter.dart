@@ -1,6 +1,7 @@
 import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
 import '../../models/tool_validation.dart';
+import '../../services/numeric_watchdog.dart';
 import '../dca_engine.dart';
 import '../factor_engine.dart';
 
@@ -100,7 +101,7 @@ ToolIoEnvelope runDcaFromEnvelope(
   }
 
   final provenance = buildFundsProvenanceSummary(effFunds, asOfDate: asOfYm);
-  return ToolIoEnvelope.now(
+  final outEnv = ToolIoEnvelope.now(
     tool: 'dca',
     dataSnapshotId: envelope.dataSnapshotId,
     asOfDate: asOfYm,
@@ -123,4 +124,10 @@ ToolIoEnvelope runDcaFromEnvelope(
       'cashInterestEarned': res.cashInterestEarned,
     },
   );
+  NumericWatchdog.scanOutputs(
+    tool: outEnv.tool,
+    runId: outEnv.runId,
+    outputs: outEnv.outputs,
+  );
+  return outEnv;
 }

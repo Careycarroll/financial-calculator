@@ -2752,6 +2752,20 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
                   onSelected: (v) => _runJournal.setAutoLogEnabled(v),
                   visualDensity: VisualDensity.compact,
                 ),
+                Chip(
+                  avatar: Icon(
+                    Icons.storage_outlined,
+                    size: 14,
+                    color: _runJournal.isNearQuota
+                        ? AppColors.warning
+                        : AppColors.textMuted,
+                  ),
+                  label: Text(
+                    '${RunJournalService.formatBytes(_runJournal.estimatedBytes)} / ${RunJournalService.formatBytes(RunJournalService.softQuotaBytes)}',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -2770,6 +2784,59 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
             ),
           ),
         ),
+        if (_runJournal.lastPersistError != null ||
+            _runJournal.isNearQuota ||
+            _runJournal.skippedCorruptCount > 0) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: (_runJournal.lastPersistError != null
+                      ? AppColors.negative
+                      : AppColors.warning)
+                  .withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: (_runJournal.lastPersistError != null
+                        ? AppColors.negative
+                        : AppColors.warning)
+                    .withValues(alpha: 0.4),
+              ),
+            ),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 16,
+                  color: _runJournal.lastPersistError != null
+                      ? AppColors.negative
+                      : AppColors.warning,
+                ),
+                Text(
+                  _runJournal.lastPersistError ??
+                      (_runJournal.skippedCorruptCount > 0
+                          ? 'Skipped ${_runJournal.skippedCorruptCount} unreadable journal entry(ies) during load.'
+                          : 'Run journal storage is above 50% of the 4 MB local budget. Consider clearing unpinned runs.'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                if (_runJournal.lastPersistError != null)
+                  TextButton(
+                    onPressed: _runJournal.clearLastPersistError,
+                    child: const Text('Dismiss'),
+                  ),
+                if (_runJournal.lastPersistError == null &&
+                    _runJournal.skippedCorruptCount > 0)
+                  TextButton(
+                    onPressed: _runJournal.dismissCorruptWarning,
+                    child: const Text('Dismiss'),
+                  ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         if (allEntries.isEmpty)
           const Card(

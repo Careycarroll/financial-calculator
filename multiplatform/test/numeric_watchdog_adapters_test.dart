@@ -1,0 +1,165 @@
+import 'dart:io';
+
+import 'package:financial_calculator/engine/adapters/black_litterman_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/capm_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/dca_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/factor_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/portfolio_backtest_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/portfolio_optimizer_json_adapter.dart';
+import 'package:financial_calculator/engine/capm_engine.dart';
+import 'package:financial_calculator/engine/factor_engine.dart';
+import 'package:financial_calculator/models/tool_io_envelope.dart';
+import 'package:financial_calculator/services/numeric_watchdog.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+FactorFund _syntheticFund(String ticker, List<double> rets) {
+  return FactorFund(
+    ticker: ticker,
+    name: ticker,
+    returns: [
+      for (var i = 0; i < rets.length; i++)
+        MonthlyReturnPoint(
+          date:
+              '${2023 + (i ~/ 12)}-${((i % 12) + 1).toString().padLeft(2, '0')}',
+          ret: rets[i],
+        ),
+    ],
+  );
+}
+
+void main() {
+  tearDown(() {
+    NumericWatchdog.onViolation = null;
+  });
+
+  test('NumericWatchdog.scanOutputs detects nested NaN/Infinity and reports onViolation (#313)', () {
+    final reports = <(String, String?, List<String>)>[];
+    NumericWatchdog.onViolation = (tool, runId, paths) {
+      reports.add((tool, runId, paths));
+    };
+
+    final bad = NumericWatchdog.scanOutputs(
+      tool: 'capm',
+      runId: 'run_test_1',
+      outputs: {
+        'beta': double.nan,
+        'nested': {
+          'ratio': double.infinity,
+          'items': [
+            1.0,
+            {'val': double.negativeInfinity},
+          ],
+        },
+        'clean': 42.0,
+      },
+    );
+
+    expect(bad, [
+      'beta=NaN',
+      'nested.ratio=Infinity',
+      'nested.items[1].val=-Infinity',
+    ]);
+    expect(reports, hasLength(1));
+    expect(reports.first.$1, 'capm');
+    expect(reports.first.$2, 'run_test_1');
+    expect(reports.first.$3, bad);
+  });
+
+  test('every JSON engine adapter file invokes NumericWatchdog.scanOutputs (#313)', () {
+    final adapterDir = Directory('lib/engine/adapters');
+    final files = adapterDir
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+
+    expect(files.length, greaterThanOrEqualTo(7));
+    for (final file in files) {
+      final src = file.readAsStringSync();
+      expect(
+        src.contains('NumericWatchdog.scanOutputs('),
+        isTrue,
+        reason: '${file.path} must call NumericWatchdog.scanOutputs(...)',
+      );
+    }
+  });
+
+  test('all 6 newly wired adapters run cleanly with zero non-finite violations (#313)', () {
+    final violations = <String>[];
+    NumericWatchdog.onViolation = (tool, _, paths) {
+      violations.add('$tool: ${paths.join(', ')}');
+    };
+
+    final retsA = [for (var i = 0; i < 24; i++) 0.01 + ((i % 5) - 2) * 0.012];
+    final retsB = [for (var i = 0; i < 24; i++) 0.006 + ((i % 3) - 1) * 0.008];
+    final fundA = _syntheticFund('AAA', retsA);
+    final fundB = _syntheticFund('BBB', retsB);
+
+    runBlackLittermanFromEnvelope(
+      ToolIoEnvelope.now(tool: 'black_litterman', inputs: const {}),
+      funds: [fundA, fundB],
+    );
+    runCapmFromEnvelope(
+      ToolIoEnvelope.now(tool: 'capm', inputs: const {'annualRf': 0.03}),
+      pairs: [
+        for (var i = 0; i < 24; i++)
+          AlignedReturnPair(
+            date: fundA.returns[i].date,
+            rFund: retsA[i],
+            rBench: retsB[i],
+          ),
+      ],
+    );
+    runDcaFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'dca',
+        inputs: const {'totalCapital': 50000, 'dcaMonths': 6},
+      ),
+      funds: [fundA, fundB],
+    );
+    runFactorRegressionFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'factor_regression',
+        inputs: const {'factorKeys': ['mkt_rf']},
+      ),
+      alignedData: [
+        for (var i = 0; i < 24; i++)
+          AlignedFactorPoint(
+            date: fundA.returns[i].date,
+            fundReturn: retsA[i],
+            rf: 0.002,
+            fundExcess: retsA[i] - 0.002,
+            factors: FactorObservation(
+              date: fundA.returns[i].date,
+              mktRf: retsB[i] - 0.002,
+              smb: 0.0,
+              hml: 0.0,
+              rmw: 0.0,
+              cma: 0.0,
+              mom: 0.0,
+              rf: 0.002,
+            ),
+          ),
+      ],
+    );
+    runPortfolioBacktestFromEnvelope(
+      ToolIoEnvelope.now(
+        tool: 'portfolio_backtest',
+        inputs: const {
+          'initialBalance': 10000,
+          'weightsPct': {'AAA': 60, 'BBB': 40},
+        },
+      ),
+      holdings: [fundA, fundB],
+      benchmark: fundB,
+    );
+    runPortfolioOptimizerFromEnvelope(
+      ToolIoEnvelope.now(tool: 'portfolio_optimizer', inputs: const {}),
+      funds: [fundA, fundB],
+      benchmark: fundB,
+    );
+
+    expect(violations, isEmpty);
+  });
+}

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'diagnostics_log.dart';
 
 class AppThemePreset {
   final String id;
@@ -162,8 +163,12 @@ class DisplaySettings extends ChangeNotifier {
       if (savedCols != null) _gridColumns = savedCols.clamp(6, 48);
       if (savedRowH != null) _gridRowHeight = savedRowH.clamp(16.0, 64.0);
       notifyListeners();
-    } catch (_) {
-      // Ignore storage errors in headless/test environments.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'DisplaySettings',
+        'Failed to load display settings',
+        e,
+      );
     }
   }
 
@@ -176,7 +181,13 @@ class DisplaySettings extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_presetKey, _presetId);
       await prefs.remove(_accentKey);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'DisplaySettings',
+        'Failed to save preset',
+        e,
+      );
+    }
   }
 
   Future<void> setGridColumns(int cols) async {
@@ -187,7 +198,13 @@ class DisplaySettings extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_gridColsKey, _gridColumns);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'DisplaySettings',
+        'Failed to save grid columns',
+        e,
+      );
+    }
   }
 
   Future<void> setGridRowHeight(double rowH) async {
@@ -198,7 +215,13 @@ class DisplaySettings extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setDouble(_gridRowKey, _gridRowHeight);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'DisplaySettings',
+        'Failed to save grid row height',
+        e,
+      );
+    }
   }
 
   Future<void> setCustomAccent(Color? color) async {
@@ -213,7 +236,13 @@ class DisplaySettings extends ChangeNotifier {
       } else {
         await prefs.setInt(_accentKey, val);
       }
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'DisplaySettings',
+        'Failed to save custom accent',
+        e,
+      );
+    }
   }
 
   Future<void> setTextScale(double scale) async {
@@ -224,7 +253,13 @@ class DisplaySettings extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setDouble(_scaleKey, _textScale);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'DisplaySettings',
+        'Failed to save text scale',
+        e,
+      );
+    }
   }
 
   Future<void> setHighContrast(bool enabled) async {
@@ -234,7 +269,13 @@ class DisplaySettings extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_contrastKey, _highContrast);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'DisplaySettings',
+        'Failed to save high contrast setting',
+        e,
+      );
+    }
   }
 
   Future<void> applyNightComfort() async {
@@ -245,7 +286,13 @@ class DisplaySettings extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setDouble(_scaleKey, _textScale);
       await prefs.setBool(_contrastKey, _highContrast);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'DisplaySettings',
+        'Failed to save night comfort preset',
+        e,
+      );
+    }
   }
 
   Future<void> resetToDayDefault() async {
@@ -256,6 +303,12 @@ class DisplaySettings extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setDouble(_scaleKey, _textScale);
       await prefs.setBool(_contrastKey, _highContrast);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'DisplaySettings',
+        'Failed to save day default preset',
+        e,
+      );
+    }
   }
 }

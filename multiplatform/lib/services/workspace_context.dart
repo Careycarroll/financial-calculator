@@ -163,7 +163,13 @@ class WorkspaceContext extends ChangeNotifier {
             for (final e in decoded.entries)
               e.key: (e.value as num).toDouble(),
           };
-        } catch (_) {}
+        } catch (e) {
+          DiagnosticsLog.reportRecoverable(
+            'Workspace',
+            'Failed to decode saved weights',
+            e,
+          );
+        }
       }
       _basePortfolioId = prefs.getString('${_prefsKey}_base_pf_id');
       _focusTicker = prefs.getString('${_prefsKey}_focus') ?? _activeTickers.first;
@@ -196,6 +202,8 @@ class WorkspaceContext extends ChangeNotifier {
       await prefs.setString('${_prefsKey}_weights', jsonEncode(_weightsPct));
       if (_basePortfolioId != null) {
         await prefs.setString('${_prefsKey}_base_pf_id', _basePortfolioId!);
+      } else {
+        await prefs.remove('${_prefsKey}_base_pf_id');
       }
       await prefs.setString('${_prefsKey}_focus', _focusTicker);
       await prefs.setString('${_prefsKey}_bench', _benchmarkTicker);
@@ -206,21 +214,35 @@ class WorkspaceContext extends ChangeNotifier {
       } else {
         await prefs.remove('${_prefsKey}_as_of');
       }
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'Workspace',
+        'Failed to save workspace preferences',
+        e,
+      );
+    }
   }
 
   void setActiveTickers(
     List<String> tickers, {
     String? focus,
     Map<String, double>? weightsPct,
+    bool preserveBasePortfolio = false,
   }) {
     if (tickers.isEmpty) return;
     _activeTickers = List.from(tickers);
+    final activeSet = _activeTickers.toSet();
     if (weightsPct != null) {
-      _weightsPct = Map.from(weightsPct);
+      _weightsPct = {
+        for (final e in weightsPct.entries)
+          if (activeSet.contains(e.key)) e.key: e.value,
+      };
     } else {
       final eq = 100.0 / _activeTickers.length;
       _weightsPct = {for (final t in _activeTickers) t: eq};
+    }
+    if (!preserveBasePortfolio) {
+      _basePortfolioId = null;
     }
     if (focus != null && _activeTickers.contains(focus)) {
       _focusTicker = focus;
@@ -243,6 +265,8 @@ class WorkspaceContext extends ChangeNotifier {
   void removeActiveTicker(String ticker) {
     if (_activeTickers.length <= 1) return;
     _activeTickers = _activeTickers.where((t) => t != ticker).toList();
+    _weightsPct = Map<String, double>.from(_weightsPct)..remove(ticker);
+    _basePortfolioId = null;
     if (_focusTicker == ticker) {
       _focusTicker = _activeTickers.first;
     }
@@ -331,6 +355,7 @@ class WorkspaceContext extends ChangeNotifier {
     _riskFreeRateAnnual = 0.03;
     _dateWindow = DateWindowPreset.max;
     _asOfDate = null;
+    _basePortfolioId = null;
     _savePrefs();
     notifyListeners();
   }

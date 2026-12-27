@@ -4,6 +4,7 @@ import '../engine/monthly_return_aggregator.dart';
 import '../features/investment_db/data/market_db.dart';
 import '../models/market_hypothesis.dart';
 import '../models/series_provenance.dart';
+import 'diagnostics_log.dart';
 
 MarketDb? _sharedDb;
 List<String>? _cachedSymbols;
@@ -17,7 +18,14 @@ Future<void> invalidateMarketDbCache({bool closeDb = false}) async {
     _sharedDb = null;
     try {
       await old.rawDb.close();
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'MarketDbLoader',
+        'Failed to close cached Market DB handle',
+        e,
+        isError: false,
+      );
+    }
   }
 }
 

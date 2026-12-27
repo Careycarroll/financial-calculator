@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../services/diagnostics_log.dart';
+
 /// Persisted user-adjustable cache retention settings.
 class CacheSettings extends ChangeNotifier {
   CacheSettings({
@@ -58,8 +60,12 @@ class CacheSettings extends ChangeNotifier {
         changed = true;
       }
       if (changed) notifyListeners();
-    } catch (_) {
-      // Keep defaults if storage is unavailable.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'CacheSettings',
+        'Failed to load cache settings',
+        e,
+      );
     }
   }
 
@@ -88,8 +94,12 @@ class CacheSettings extends ChangeNotifier {
     try {
       final prefs = _prefs ??= await SharedPreferences.getInstance();
       await prefs.setInt(key, value);
-    } catch (_) {
-      // Ignore storage errors.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'CacheSettings',
+        'Failed to save cache setting "$key"',
+        e,
+      );
     }
   }
 

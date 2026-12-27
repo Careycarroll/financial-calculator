@@ -1,5 +1,6 @@
 import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
+import '../../services/numeric_watchdog.dart';
 import '../factor_engine.dart';
 import '../portfolio_backtest_engine.dart';
 
@@ -154,7 +155,7 @@ ToolIoEnvelope runPortfolioBacktestFromEnvelope(
         'worstYear': {'year': s.worstYear.year, 'ret': s.worstYear.ret},
       };
 
-  return ToolIoEnvelope.now(
+  final outEnv = ToolIoEnvelope.now(
     tool: 'portfolio_backtest',
     dataSnapshotId: envelope.dataSnapshotId,
     asOfDate: asOfYm,
@@ -169,4 +170,10 @@ ToolIoEnvelope runPortfolioBacktestFromEnvelope(
     },
     warnings: warnings,
   );
+  NumericWatchdog.scanOutputs(
+    tool: outEnv.tool,
+    runId: outEnv.runId,
+    outputs: outEnv.outputs,
+  );
+  return outEnv;
 }

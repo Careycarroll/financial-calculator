@@ -2,6 +2,7 @@ import '../engine/factor_engine.dart';
 import '../engine/hypothesis_evaluation_engine.dart';
 import '../models/market_data_snapshot.dart';
 import '../models/series_provenance.dart';
+import 'diagnostics_log.dart';
 import 'market_db_loader_stub.dart'
     if (dart.library.io) 'market_db_loader_io.dart'
     as market_db;
@@ -203,7 +204,13 @@ abstract final class MarketSnapshotService {
         if (pts.isNotEmpty) map[sym] = pts;
       }
       return idForDailySeries(map, asOfDate: asOfDate);
-    } catch (_) {
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'MarketSnapshot',
+        'Failed to load daily series for snapshot ($asOfDate)',
+        e,
+        isError: false,
+      );
       return null;
     }
   }

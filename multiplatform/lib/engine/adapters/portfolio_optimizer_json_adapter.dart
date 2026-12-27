@@ -1,5 +1,6 @@
 import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
+import '../../services/numeric_watchdog.dart';
 import '../factor_engine.dart';
 import '../portfolio_optimizer_engine.dart';
 
@@ -93,7 +94,7 @@ ToolIoEnvelope runPortfolioOptimizerFromEnvelope(
     asOfDate: asOfYm,
   );
 
-  return ToolIoEnvelope.now(
+  final outEnv = ToolIoEnvelope.now(
     tool: 'portfolio_optimizer',
     dataSnapshotId: envelope.dataSnapshotId,
     asOfDate: asOfYm,
@@ -113,4 +114,10 @@ ToolIoEnvelope runPortfolioOptimizerFromEnvelope(
     },
     warnings: warnings,
   );
+  NumericWatchdog.scanOutputs(
+    tool: outEnv.tool,
+    runId: outEnv.runId,
+    outputs: outEnv.outputs,
+  );
+  return outEnv;
 }

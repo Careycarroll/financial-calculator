@@ -1,5 +1,6 @@
 import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
+import '../../services/numeric_watchdog.dart';
 import '../factor_engine.dart';
 
 /// Executes [runMultivariateRegression] from a [ToolIoEnvelope] input payload
@@ -86,7 +87,7 @@ ToolIoEnvelope runFactorRegressionFromEnvelope(
     },
   };
 
-  return ToolIoEnvelope.now(
+  final outEnv = ToolIoEnvelope.now(
     tool: 'factor_regression',
     dataSnapshotId: envelope.dataSnapshotId,
     asOfDate: asOfYm,
@@ -117,4 +118,10 @@ ToolIoEnvelope runFactorRegressionFromEnvelope(
       ],
     },
   );
+  NumericWatchdog.scanOutputs(
+    tool: outEnv.tool,
+    runId: outEnv.runId,
+    outputs: outEnv.outputs,
+  );
+  return outEnv;
 }

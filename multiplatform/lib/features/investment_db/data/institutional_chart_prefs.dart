@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../services/diagnostics_log.dart';
+
 enum InstitutionalPriceMode {
   line('Line'),
   candlestick('Candles'),
@@ -157,7 +159,13 @@ class InstitutionalChartPrefs {
       if (raw == null || raw.isEmpty) return const InstitutionalChartPrefs();
       final decoded = jsonDecode(raw);
       if (decoded is Map<String, dynamic>) return fromJson(decoded);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'ChartPrefs',
+        'Failed to load institutional chart prefs',
+        e,
+      );
+    }
     return const InstitutionalChartPrefs();
   }
 
@@ -165,6 +173,12 @@ class InstitutionalChartPrefs {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_storageKey, jsonEncode(value.toJson()));
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'ChartPrefs',
+        'Failed to save institutional chart prefs',
+        e,
+      );
+    }
   }
 }

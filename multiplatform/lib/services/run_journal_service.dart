@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/compact_token_codec.dart';
 import '../models/tool_io_envelope.dart';
+import 'diagnostics_log.dart';
 
 /// Persisted journal entry wrapping a reproducible [ToolIoEnvelope]
 /// with an optional thesis note and pin status.
@@ -38,10 +40,32 @@ class RunJournalEntry {
         'savedAt': savedAt,
       };
 
-  factory RunJournalEntry.fromJson(Map<String, dynamic> json) {
-    final env = ToolIoEnvelope.fromJson(
-      Map<String, dynamic>.from(json['envelope'] as Map),
+  /// Serializes for local storage using lossless zlib compression (`z1:`) on
+  /// native platforms while falling back to plain JSON on Web (avoiding `j1:`
+  /// Base64url +33% expansion inside `localStorage`).
+  Map<String, dynamic> toStorageJson() {
+    final encoded = encodeCompactTokenPayload(
+      ToolIoEnvelope.canonicalJsonEncode(envelope.toJson()),
     );
+    if (encoded.startsWith('z1:')) {
+      return {
+        'runId': runId,
+        'token': encoded,
+        'note': note,
+        'pinned': pinned,
+        'savedAt': savedAt,
+      };
+    }
+    return toJson();
+  }
+
+  factory RunJournalEntry.fromJson(Map<String, dynamic> json) {
+    final token = json['token'];
+    final env = token is String && token.isNotEmpty
+        ? ToolIoEnvelope.parse(decodeCompactTokenPayload(token))
+        : ToolIoEnvelope.fromJson(
+            Map<String, dynamic>.from(json['envelope'] as Map),
+          );
     return RunJournalEntry(
       runId: (json['runId'] as String?) ?? env.runId ?? '',
       envelope: env,
@@ -60,20 +84,91 @@ class RunJournalService extends ChangeNotifier {
   RunJournalService._internal();
   static final RunJournalService instance = RunJournalService._internal();
 
-  static const String _entriesKey = 'fc_run_journal_entries_v1';
+  static const String _legacyEntriesKey = 'fc_run_journal_entries_v1';
+  static const String _entriesKey = 'fc_run_journal_entries_v2';
   static const String _autoLogKey = 'fc_run_journal_auto_log_v1';
   static const int maxUnpinnedEntries = 200;
+  static const int softQuotaBytes = 4 * 1024 * 1024;
+  static const int warnQuotaBytes = 2 * 1024 * 1024;
 
   bool _loaded = false;
   bool _autoLogEnabled = false;
+  int _estimatedBytes = 0;
+  int _skippedCorruptCount = 0;
+  String? _lastPersistError;
   final Map<String, RunJournalEntry> _entries = {};
 
+  /// Optional test seam for simulating `SharedPreferences.setString` failures.
+  @visibleForTesting
+  Future<bool> Function(String key, String value)? stringWriterOverride;
+
   bool get autoLogEnabled => _autoLogEnabled;
+  int get estimatedBytes => _estimatedBytes;
+  int get skippedCorruptCount => _skippedCorruptCount;
+  String? get lastPersistError => _lastPersistError;
+  bool get isNearQuota => _estimatedBytes >= warnQuotaBytes;
+  double get quotaRatio => (_estimatedBytes / softQuotaBytes).clamp(0.0, 1.0);
+
   List<RunJournalEntry> get entries => _entries.values.toList()
     ..sort((a, b) => b.savedAt.compareTo(a.savedAt));
 
   List<RunJournalEntry> entriesForTool(String tool) =>
       entries.where((e) => e.envelope.tool == tool).toList();
+
+  static String formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(bytes < 10240 ? 1 : 0)} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+  }
+
+  void clearLastPersistError() {
+    if (_lastPersistError == null) return;
+    _lastPersistError = null;
+    notifyListeners();
+  }
+
+  void dismissCorruptWarning() {
+    if (_skippedCorruptCount == 0) return;
+    _skippedCorruptCount = 0;
+    notifyListeners();
+  }
+
+  @visibleForTesting
+  void resetForTesting() {
+    _loaded = false;
+    _autoLogEnabled = false;
+    _estimatedBytes = 0;
+    _skippedCorruptCount = 0;
+    _lastPersistError = null;
+    _entries.clear();
+    stringWriterOverride = null;
+  }
+
+  void _decodeEntriesFaultIsolated(String raw) {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List<dynamic>) {
+      throw const FormatException('Run journal payload is not a JSON list.');
+    }
+    for (final item in decoded) {
+      try {
+        final entry = RunJournalEntry.fromJson(
+          Map<String, dynamic>.from(item as Map),
+        );
+        if (entry.runId.isNotEmpty) {
+          _entries[entry.runId] = entry;
+        }
+      } catch (e) {
+        _skippedCorruptCount++;
+        DiagnosticsLog.reportRecoverable(
+          'RunJournal',
+          'Skipped corrupt journal entry during load',
+          e,
+        );
+      }
+    }
+  }
 
   Future<void> ensureLoaded() async {
     if (_loaded) return;
@@ -81,21 +176,27 @@ class RunJournalService extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       _autoLogEnabled = prefs.getBool(_autoLogKey) ?? false;
-      final raw = prefs.getString(_entriesKey);
-      if (raw != null && raw.isNotEmpty) {
-        final decoded = jsonDecode(raw) as List<dynamic>;
-        for (final item in decoded) {
-          final entry = RunJournalEntry.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          );
-          if (entry.runId.isNotEmpty) {
-            _entries[entry.runId] = entry;
+      final rawV2 = prefs.getString(_entriesKey);
+      if (rawV2 != null && rawV2.isNotEmpty) {
+        _estimatedBytes = utf8.encode(rawV2).length;
+        _decodeEntriesFaultIsolated(rawV2);
+      } else {
+        final rawLegacy = prefs.getString(_legacyEntriesKey);
+        if (rawLegacy != null && rawLegacy.isNotEmpty) {
+          _decodeEntriesFaultIsolated(rawLegacy);
+          final migrated = await _persist();
+          if (migrated) {
+            await prefs.remove(_legacyEntriesKey);
           }
         }
       }
       notifyListeners();
-    } catch (_) {
-      // Keep empty state in headless/test environments.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'RunJournal',
+        'Failed to load persisted run journal',
+        e,
+      );
     }
   }
 
@@ -106,7 +207,13 @@ class RunJournalService extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_autoLogKey, enabled);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'RunJournal',
+        'Failed to save auto-log setting',
+        e,
+      );
+    }
   }
 
   /// Manually pins a run permanently with an optional thesis [note].
@@ -121,6 +228,7 @@ class RunJournalService extends ChangeNotifier {
           tool: envelope.tool,
           inputs: envelope.inputs,
           dataSnapshotId: envelope.dataSnapshotId,
+          asOfDate: envelope.asOfDate,
           seed: envelope.seed,
         );
     final entry = RunJournalEntry(
@@ -147,6 +255,7 @@ class RunJournalService extends ChangeNotifier {
           tool: envelope.tool,
           inputs: envelope.inputs,
           dataSnapshotId: envelope.dataSnapshotId,
+          asOfDate: envelope.asOfDate,
           seed: envelope.seed,
         );
     if (_entries[id]?.pinned == true) return;
@@ -190,13 +299,41 @@ class RunJournalService extends ChangeNotifier {
     }
   }
 
-  Future<void> _persist() async {
+  Future<bool> _persist() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
       final encoded = jsonEncode(
-        _entries.values.map((e) => e.toJson()).toList(),
+        _entries.values.map((e) => e.toStorageJson()).toList(),
       );
-      await prefs.setString(_entriesKey, encoded);
-    } catch (_) {}
+      _estimatedBytes = utf8.encode(encoded).length;
+      final ok = stringWriterOverride != null
+          ? await stringWriterOverride!(_entriesKey, encoded)
+          : await (await SharedPreferences.getInstance())
+              .setString(_entriesKey, encoded);
+      if (!ok) {
+        _lastPersistError =
+            'Storage rejected run journal write (${formatBytes(_estimatedBytes)}). Clear unpinned runs to free space.';
+        DiagnosticsLog.instance.log(
+          'RunJournal',
+          _lastPersistError!,
+          tag: DiagnosticTag.error,
+          isError: true,
+        );
+        notifyListeners();
+        return false;
+      }
+      _lastPersistError = null;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _lastPersistError =
+          'Could not persist run journal (${formatBytes(_estimatedBytes)}): $e';
+      DiagnosticsLog.reportRecoverable(
+        'RunJournal',
+        'Failed to persist run journal (${formatBytes(_estimatedBytes)})',
+        e,
+      );
+      notifyListeners();
+      return false;
+    }
   }
 }

@@ -142,11 +142,19 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
         note: _pinNoteCtrl.text.trim(),
       );
       if (!mounted) return;
+      final persistErr = journal.lastPersistError;
       setState(() {
-        _isPinned = true;
-        _pinnedRunId = entry.runId;
+        _isPinned = persistErr == null;
+        _pinnedRunId = persistErr == null ? entry.runId : _pinnedRunId;
         _pinning = false;
       });
+      if (persistErr != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(persistErr)),
+          );
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _pinning = false);

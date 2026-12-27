@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../services/diagnostics_log.dart';
 import '../../domain/models/company.dart';
 import '../../domain/models/feed_item.dart';
 import '../../domain/models/financial_snapshot.dart';
@@ -55,7 +56,12 @@ class SharedPrefsResearchCache implements ResearchCache {
       return itemsRaw
           .map((e) => FeedItem.fromJson(e as Map<String, dynamic>))
           .toList(growable: false);
-    } catch (_) {
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'ResearchCache',
+        'Failed to read cached feed "$cacheKey"',
+        e,
+      );
       return null;
     }
   }
@@ -69,8 +75,12 @@ class SharedPrefsResearchCache implements ResearchCache {
         'items': items.map((e) => e.toJson()).toList(growable: false),
       });
       await prefs.setString('$_feedPrefix$cacheKey', payload);
-    } catch (_) {
-      // Ignore storage quota or serialization failures.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'ResearchCache',
+        'Failed to write cached feed "$cacheKey"',
+        e,
+      );
     }
   }
 
@@ -88,7 +98,12 @@ class SharedPrefsResearchCache implements ResearchCache {
       final data = decoded['snapshot'] as Map<String, dynamic>?;
       if (data == null) return null;
       return FinancialSnapshot.fromJson(data);
-    } catch (_) {
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'ResearchCache',
+        'Failed to read cached snapshot "$cik10"',
+        e,
+      );
       return null;
     }
   }
@@ -102,8 +117,12 @@ class SharedPrefsResearchCache implements ResearchCache {
         'snapshot': snapshot.toJson(),
       });
       await prefs.setString('$_snapshotPrefix$cik10', payload);
-    } catch (_) {
-      // Ignore storage quota or serialization failures.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'ResearchCache',
+        'Failed to write cached snapshot "$cik10"',
+        e,
+      );
     }
   }
 
@@ -122,7 +141,12 @@ class SharedPrefsResearchCache implements ResearchCache {
       return listRaw
           .map((e) => Company.fromSecJson(e as Map<String, dynamic>))
           .toList(growable: false);
-    } catch (_) {
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'ResearchCache',
+        'Failed to read cached SEC tickers',
+        e,
+      );
       return null;
     }
   }
@@ -136,8 +160,12 @@ class SharedPrefsResearchCache implements ResearchCache {
         'companies': companies.map((c) => c.toJson()).toList(growable: false),
       });
       await prefs.setString(_tickersKey, payload);
-    } catch (_) {
-      // Ignore storage quota or serialization failures.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'ResearchCache',
+        'Failed to write cached SEC tickers',
+        e,
+      );
     }
   }
 
@@ -154,8 +182,12 @@ class SharedPrefsResearchCache implements ResearchCache {
       for (final key in keys.toList(growable: false)) {
         await prefs.remove(key);
       }
-    } catch (_) {
-      // Ignore storage errors.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'ResearchCache',
+        'Failed to clear research cache',
+        e,
+      );
     }
   }
 }

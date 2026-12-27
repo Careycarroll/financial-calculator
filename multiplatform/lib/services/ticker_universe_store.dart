@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/csv_ticker_parser.dart';
 import '../engine/factor_engine.dart';
 import '../models/series_provenance.dart';
+import 'diagnostics_log.dart';
 import 'local_folder_scanner_stub.dart'
     if (dart.library.io) 'local_folder_scanner_io.dart' as scanner;
 import 'market_db_loader_stub.dart'
@@ -50,7 +51,13 @@ class TickerUniverseStore extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_folderPrefsKey, clean);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'TickerUniverse',
+        'Failed to save local folder path',
+        e,
+      );
+    }
     notifyListeners();
     return index.length;
   }
@@ -70,7 +77,13 @@ class TickerUniverseStore extends ChangeNotifier {
           _folderPath = savedPath.trim();
           _folderIndex = await scanner.scanLocalTickerFolder(_folderPath!);
         }
-      } catch (_) {}
+      } catch (e) {
+        DiagnosticsLog.reportRecoverable(
+          'TickerUniverse',
+          'Failed to restore local folder path',
+          e,
+        );
+      }
     }
     if (_folderIndex.isNotEmpty && tickers.isNotEmpty) {
       await resolveTickers(tickers, const []);
@@ -167,8 +180,13 @@ class TickerUniverseStore extends ChangeNotifier {
           found.add(fund);
           addedNew = true;
           continue;
-        } catch (_) {
-          // Fall through to missing if file failed to parse
+        } catch (e) {
+          DiagnosticsLog.reportRecoverable(
+            'TickerUniverse',
+            'Failed to parse local file for $sym',
+            e,
+            isError: false,
+          );
         }
       }
 

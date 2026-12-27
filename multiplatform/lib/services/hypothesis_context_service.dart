@@ -7,6 +7,7 @@ import '../features/investment_db/data/sources/sec_edgar_feed_source.dart';
 import '../features/investment_db/data/sources/sec_edgar_ticker_source.dart';
 import '../features/investment_db/domain/models/company.dart';
 import '../models/market_hypothesis.dart';
+import 'diagnostics_log.dart';
 import 'market_db_loader_stub.dart'
     if (dart.library.io) 'market_db_loader_io.dart'
     as market_db;
@@ -180,7 +181,13 @@ ${const JsonEncoder.withIndent('  ').convert(template)}
         _companyCache = {
           for (final c in list) c.ticker.toUpperCase(): c,
         };
-      } catch (_) {
+      } catch (e) {
+        DiagnosticsLog.reportRecoverable(
+          'HypothesisContext',
+          'Failed to load SEC EDGAR ticker directory',
+          e,
+          isError: false,
+        );
         _companyCache = const {};
       }
     }
@@ -203,7 +210,14 @@ ${const JsonEncoder.withIndent('  ').convert(template)}
     HypothesisMacroContext? macro;
     try {
       macro = await market_db.loadMarketDbMacroSnapshot(asOfDate);
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'HypothesisContext',
+        'Failed to load macro snapshot for $asOfDate',
+        e,
+        isError: false,
+      );
+    }
 
     final allowLive = forceLiveNews || isRecentAsOfDate(asOfDate);
     if (!allowLive) {
@@ -253,8 +267,13 @@ ${const JsonEncoder.withIndent('  ').convert(template)}
             );
             if (existingArticleCount + pulled.length >= maxTotalArticles) break;
           }
-        } catch (_) {
-          // Offline or CORS on Web — continue gracefully.
+        } catch (e) {
+          DiagnosticsLog.reportRecoverable(
+            'HypothesisContext',
+            'Google News fetch skipped for $sym',
+            e,
+            isError: false,
+          );
         }
 
         // 2. Recent SEC filings (8-K / 10-Q / 10-K only) when CIK is known.
@@ -291,8 +310,13 @@ ${const JsonEncoder.withIndent('  ').convert(template)}
                 break;
               }
             }
-          } catch (_) {
-            // SEC unavailable or CORS — keep news results.
+          } catch (e) {
+            DiagnosticsLog.reportRecoverable(
+              'HypothesisContext',
+              'SEC feed fetch skipped for $sym',
+              e,
+              isError: false,
+            );
           }
         }
       }

@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../services/diagnostics_log.dart';
 import 'event_attribution_service.dart';
 import 'spike_attribution_service.dart';
 
@@ -128,14 +129,24 @@ class MarketDb {
   }) async {
     try {
       await db.rawQuery('PRAGMA busy_timeout = 5000');
-    } catch (_) {
-      // Best-effort: older/restricted SQLite builds may reject pragma tuning.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'MarketDb',
+        'PRAGMA busy_timeout failed',
+        e,
+        isError: false,
+      );
     }
     if (!writable) return;
     try {
       await db.rawQuery('PRAGMA journal_mode = WAL');
-    } catch (_) {
-      // Best-effort: read-only volumes or virtual FS may reject WAL.
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'MarketDb',
+        'PRAGMA journal_mode=WAL unavailable',
+        e,
+        isError: false,
+      );
     }
   }
 
@@ -150,7 +161,14 @@ class MarketDb {
           return line.substring('FRED_API_KEY='.length).trim();
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'MarketDb',
+        'Failed to read FRED_API_KEY from .env',
+        e,
+        isError: false,
+      );
+    }
     return '';
   }
 
@@ -159,13 +177,27 @@ class MarketDb {
     try {
       final docs = await getApplicationDocumentsDirectory();
       candidates.add(p.join(docs.path, 'market_data.db'));
-    } catch (_) {}
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'MarketDb',
+        'Documents directory lookup failed',
+        e,
+        isError: false,
+      );
+    }
 
     if (Platform.isAndroid) {
       try {
         final ext = await getExternalStorageDirectory();
         if (ext != null) candidates.add(p.join(ext.path, 'market_data.db'));
-      } catch (_) {}
+      } catch (e) {
+        DiagnosticsLog.reportRecoverable(
+          'MarketDb',
+          'External storage lookup failed',
+          e,
+          isError: false,
+        );
+      }
     }
 
     for (final c in candidates) {
@@ -192,7 +224,13 @@ class MarketDb {
     } else {
       try {
         _db = await sqflite.openDatabase(found, readOnly: false);
-      } catch (_) {
+      } catch (e) {
+        DiagnosticsLog.reportRecoverable(
+          'MarketDb',
+          'Writable DB open failed; falling back to read-only',
+          e,
+          isError: false,
+        );
         writable = false;
         _db = await sqflite.openDatabase(found, readOnly: true);
       }
@@ -244,8 +282,14 @@ class MarketDb {
         );
       }
       _hasAdjFallbackCol = true;
-    } catch (_) {
+    } catch (e) {
       // Read-only DB or older SQLite: leave schema untouched.
+      DiagnosticsLog.reportRecoverable(
+        'MarketDb',
+        'Provenance column check skipped',
+        e,
+        isError: false,
+      );
       _hasAdjFallbackCol ??= false;
     }
   }
@@ -670,7 +714,13 @@ class MarketDb {
         final cols = await db.rawQuery('PRAGMA table_info(daily_prices)');
         _hasAdjFallbackCol =
             cols.any((r) => r['name']?.toString() == 'adj_fallback');
-      } catch (_) {
+      } catch (e) {
+        DiagnosticsLog.reportRecoverable(
+          'MarketDb',
+          'table_info(daily_prices) failed',
+          e,
+          isError: false,
+        );
         _hasAdjFallbackCol = false;
       }
     }

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+import '../../../services/diagnostics_log.dart';
+
 class YahooTickerInfo {
   final String? longName;
   final String? sector;
@@ -129,7 +131,13 @@ class YahooInfoService {
       );
       _cache[key] = info;
       return info;
-    } catch (_) {
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'YahooInfo',
+        'Failed to load info for $key',
+        e,
+        isError: false,
+      );
       return null;
     } finally {
       client.close();

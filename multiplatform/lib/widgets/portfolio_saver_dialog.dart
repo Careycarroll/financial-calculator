@@ -624,8 +624,8 @@ class _PortfolioManagerDialogState extends State<_PortfolioManagerDialog> {
                             : AppColors.textSecondary,
                       ),
                       onPressed: () {
-                        WorkspaceContext.instance.setBasePortfolioId(p.id);
                         widget.onLoadPortfolio?.call(p);
+                        WorkspaceContext.instance.setBasePortfolioId(p.id);
                         Navigator.of(context).pop();
                       },
                     ),
