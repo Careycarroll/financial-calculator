@@ -14,6 +14,7 @@ import '../engine/adapters/portfolio_optimizer_json_adapter.dart';
 import '../engine/capm_engine.dart';
 import '../engine/csv_ticker_parser.dart';
 import '../engine/factor_engine.dart';
+import '../engine/monthly_return_aggregator.dart';
 import '../models/assumption_auditor.dart';
 import '../models/market_data_snapshot.dart';
 import '../models/run_diff.dart';
@@ -81,18 +82,24 @@ class HeadlessRunResult {
 /// server (#231). Has zero Flutter or `path_provider` dependencies.
 class HeadlessToolRunner {
   final HeadlessDataConfig config;
+  final DateTime? referenceNowUtc;
   FactorDataset? _dataset;
   Database? _db;
+  bool? _hasFallbackCol;
   bool _dbInitAttempted = false;
   String? _dbUnavailableReason;
 
-  HeadlessToolRunner({this.config = const HeadlessDataConfig()});
+  HeadlessToolRunner({
+    this.config = const HeadlessDataConfig(),
+    this.referenceNowUtc,
+  });
 
   Future<void> close() async {
     try {
       await _db?.close();
     } catch (_) {}
     _db = null;
+    _hasFallbackCol = null;
   }
 
   /// Resolves and parses the bundled `factor_data.json` dataset.
@@ -150,6 +157,10 @@ class HeadlessToolRunner {
         path,
         options: OpenDatabaseOptions(readOnly: true),
       );
+      _hasFallbackCol = null;
+      try {
+        await _db!.rawQuery('PRAGMA busy_timeout = 5000');
+      } catch (_) {}
       return _db;
     } catch (e) {
       _dbUnavailableReason =
@@ -162,20 +173,26 @@ class HeadlessToolRunner {
   Future<FactorFund?> _loadFundFromDb(
     String symbol, {
     String? asOfDate,
+    bool includePartialTrailingMonth = false,
     required List<String> notes,
+    required List<ToolWarning> loaderWarnings,
   }) async {
     final db = await _openDbIfConfigured(notes);
     if (db == null) return null;
     final sym = symbol.trim().toUpperCase();
     final cutoff = normalizeAsOfDailyCutoff(asOfDate);
 
-    bool hasFallbackCol = false;
-    try {
-      final cols = await db.rawQuery('PRAGMA table_info(daily_prices)');
-      hasFallbackCol = cols.any((r) => r['name']?.toString() == 'adj_fallback');
-    } catch (_) {}
+    if (_hasFallbackCol == null) {
+      try {
+        final cols = await db.rawQuery('PRAGMA table_info(daily_prices)');
+        _hasFallbackCol =
+            cols.any((r) => r['name']?.toString() == 'adj_fallback');
+      } catch (_) {
+        _hasFallbackCol = false;
+      }
+    }
     final selectFallback =
-        hasFallbackCol ? 'adj_fallback' : '0 AS adj_fallback';
+        _hasFallbackCol! ? 'adj_fallback' : '0 AS adj_fallback';
 
     final rows = await db.rawQuery(
       cutoff == null
@@ -185,16 +202,14 @@ class HeadlessToolRunner {
     );
     if (rows.length < 2) return null;
 
-    final monthClose = <String, double>{};
+    final bars = <({String date, double value})>[];
     final sources = <String>{};
     String? maxUpdated;
     var fallbackCount = 0;
     for (final r in rows) {
       final d = r['date'] as String;
       final v = (r['v'] as num).toDouble();
-      if (d.length >= 7 && v > 0) {
-        monthClose[d.substring(0, 7)] = v;
-      }
+      bars.add((date: d, value: v));
       final s = r['source'] as String?;
       if (s != null && s.trim().isNotEmpty) sources.add(s.trim());
       final u = r['updated_at'] as String?;
@@ -203,24 +218,51 @@ class HeadlessToolRunner {
       }
       if (((r['adj_fallback'] as num?)?.toInt() ?? 0) != 0) fallbackCount++;
     }
-    final months = monthClose.keys.toList()..sort();
-    if (months.length < 2) return null;
 
-    final returns = <MonthlyReturnPoint>[];
-    for (var i = 1; i < months.length; i++) {
-      final prev = monthClose[months[i - 1]]!;
-      final cur = monthClose[months[i]]!;
-      if (prev > 0) {
-        returns.add(MonthlyReturnPoint(date: months[i], ret: (cur / prev) - 1.0));
-      }
-    }
+    final agg = aggregateDailyToMonthlyReturns(
+      bars,
+      asOfDate: asOfDate,
+      includePartialTrailingMonth: includePartialTrailingMonth,
+      referenceNowUtc: referenceNowUtc,
+    );
+    final returns = agg.returns;
     if (returns.isEmpty) return null;
+
+    if (agg.droppedPartialMonth != null) {
+      final msg =
+          '$sym: dropped incomplete trailing month ${agg.droppedPartialMonth}.';
+      notes.add(msg);
+      loaderWarnings.add(
+        ToolWarning(
+          code: ToolWarningCodes.partialMonthDropped,
+          message: msg,
+          field: sym,
+        ),
+      );
+    } else if (agg.usedPartialTrailingMonth &&
+        agg.partialTrailingMonth != null) {
+      final msg =
+          '$sym: includes incomplete trailing month ${agg.partialTrailingMonth} (opt-in).';
+      notes.add(msg);
+      loaderWarnings.add(
+        ToolWarning(
+          code: ToolWarningCodes.partialMonthIncluded,
+          message: msg,
+          field: sym,
+        ),
+      );
+    }
 
     final src = sources.isEmpty
         ? 'unknown'
         : (sources.length == 1
             ? sources.first
             : (sources.toList()..sort()).join('+'));
+    final note = buildMarketDbProvenanceNote(
+      source: src,
+      adjFallbackCount: fallbackCount,
+      aggregation: agg,
+    );
     return FactorFund(
       ticker: sym,
       name: '$sym (Market DB)',
@@ -235,6 +277,7 @@ class HeadlessToolRunner {
         observationCount: returns.length,
         hasAdjustmentFallback: fallbackCount > 0,
         vintageStatus: DataVintageStatus.latestRevised,
+        note: note,
       ),
     );
   }
@@ -330,8 +373,11 @@ class HeadlessToolRunner {
     String rawSymbol, {
     required FactorDataset ds,
     required Map<String, FactorFund> inlineFunds,
+    required String? asOfDateRaw,
     required String? asOfYm,
+    required bool includePartialTrailingMonth,
     required List<String> notes,
+    required List<ToolWarning> loaderWarnings,
   }) async {
     final sym = rawSymbol.trim().toUpperCase();
     if (sym.isEmpty) return null;
@@ -341,7 +387,13 @@ class HeadlessToolRunner {
     if (sym == 'MKT') {
       return trimFactorFundAsOf(_mktProxy(ds.factorSeries), asOfYm);
     }
-    final dbFund = await _loadFundFromDb(sym, asOfDate: asOfYm, notes: notes);
+    final dbFund = await _loadFundFromDb(
+      sym,
+      asOfDate: asOfDateRaw,
+      includePartialTrailingMonth: includePartialTrailingMonth,
+      notes: notes,
+      loaderWarnings: loaderWarnings,
+    );
     if (dbFund != null) return trimFactorFundAsOf(dbFund, asOfYm);
 
     for (final f in ds.preloadedFunds) {
@@ -409,11 +461,14 @@ class HeadlessToolRunner {
           inputs: inputs ?? const {},
         );
     final effectiveInputs = Map<String, dynamic>.from(baseEnv.inputs);
-    final asOfYm = normalizeAsOfYm(
-      asOfDateOverride ??
-          baseEnv.asOfDate ??
-          (effectiveInputs['asOfDate'] as String?),
-    );
+    final asOfDateRaw = (asOfDateOverride ??
+            baseEnv.asOfDate ??
+            (effectiveInputs['asOfDate'] as String?))
+        ?.trim();
+    final asOfYm = normalizeAsOfYm(asOfDateRaw);
+    final includePartialTrailingMonth =
+        effectiveInputs['includePartialTrailingMonth'] == true;
+    final loaderWarnings = <ToolWarning>[];
 
     // Strip verbose inlineSeries from echoed envelope inputs so runId/memos stay clean.
     final inlineFunds = _parseInlineSeries(effectiveInputs.remove('inlineSeries'));
@@ -446,8 +501,11 @@ class HeadlessToolRunner {
             t,
             ds: ds,
             inlineFunds: inlineFunds,
+            asOfDateRaw: asOfDateRaw,
             asOfYm: asOfYm,
+            includePartialTrailingMonth: includePartialTrailingMonth,
             notes: notes,
+            loaderWarnings: loaderWarnings,
           );
           if (f != null) {
             resolved.add(f);
@@ -481,8 +539,11 @@ class HeadlessToolRunner {
                 benchSym,
                 ds: ds,
                 inlineFunds: inlineFunds,
+                asOfDateRaw: asOfDateRaw,
                 asOfYm: asOfYm,
+                includePartialTrailingMonth: includePartialTrailingMonth,
                 notes: notes,
+                loaderWarnings: loaderWarnings,
               ) ??
               trimFactorFundAsOf(_mktProxy(ds.factorSeries), asOfYm);
           final snapId = baseEnv.dataSnapshotId ??
@@ -526,8 +587,11 @@ class HeadlessToolRunner {
                   benchSym,
                   ds: ds,
                   inlineFunds: inlineFunds,
+                  asOfDateRaw: asOfDateRaw,
                   asOfYm: asOfYm,
+                  includePartialTrailingMonth: includePartialTrailingMonth,
                   notes: notes,
+                  loaderWarnings: loaderWarnings,
                 );
           final snapId = baseEnv.dataSnapshotId ??
               _computeSnapshotId(
@@ -553,8 +617,11 @@ class HeadlessToolRunner {
                 benchSym,
                 ds: ds,
                 inlineFunds: inlineFunds,
+                asOfDateRaw: asOfDateRaw,
                 asOfYm: asOfYm,
+                includePartialTrailingMonth: includePartialTrailingMonth,
                 notes: notes,
+                loaderWarnings: loaderWarnings,
               ) ??
               trimFactorFundAsOf(_mktProxy(ds.factorSeries), asOfYm);
           final pairs = alignFundAndBenchmark(
@@ -636,6 +703,20 @@ class HeadlessToolRunner {
         throw FormatException(
           'Unsupported headless tool "$normalizedTool". Supported: ${kHeadlessToolSpecs.map((s) => s.toolId).join(', ')}.',
         );
+    }
+
+    if (loaderWarnings.isNotEmpty) {
+      outputEnv = ToolIoEnvelope.now(
+        tool: outputEnv.tool,
+        dataSnapshotId: outputEnv.dataSnapshotId,
+        asOfDate: outputEnv.asOfDate,
+        provenance: outputEnv.provenance,
+        seed: outputEnv.seed,
+        inputs: outputEnv.inputs,
+        outputs: outputEnv.outputs,
+        warnings: [...outputEnv.warnings, ...loaderWarnings],
+        errors: outputEnv.errors,
+      );
     }
 
     final audit = AssumptionAuditor.audit(outputEnv);

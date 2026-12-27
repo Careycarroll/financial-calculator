@@ -12,6 +12,8 @@ class SetupScreen extends StatefulWidget {
   final ValueListenable<({bool syncing, SyncProgress? progress})> syncState;
   final VoidCallback onStartSync;
   final VoidCallback? onStopSync;
+  final void Function(Set<String> yahooSymbols, Set<String> fredIds)?
+      onRetryFailed;
   final VoidCallback onSummaryChanged;
 
   const SetupScreen({
@@ -21,6 +23,7 @@ class SetupScreen extends StatefulWidget {
     required this.syncState,
     required this.onStartSync,
     this.onStopSync,
+    this.onRetryFailed,
     required this.onSummaryChanged,
   });
 
@@ -461,9 +464,95 @@ class _SetupScreenState extends State<SetupScreen> {
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  '${p.rowsUpserted} rows upserted • ${p.errors} errors${s.syncing ? "" : " • Complete"}',
+                                  '${p.rowsUpserted} rows upserted • ${p.errors} errors'
+                                  '${p.restatedBackfills > 0 ? " • ${p.restatedBackfills} restated" : ""}'
+                                  '${s.syncing ? "" : " • Complete"}',
                                   style: const TextStyle(fontSize: 11, color: Colors.white54),
                                 ),
+                                if (!s.syncing &&
+                                    (p.failedYahoo.isNotEmpty ||
+                                        p.failedFred.isNotEmpty)) ...[
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF85149)
+                                          .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: const Color(0xFFF85149)
+                                            .withValues(alpha: 0.4),
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                '${p.failedYahoo.length + p.failedFred.length} failed item(s)',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Color(0xFFFF7B72),
+                                                ),
+                                              ),
+                                            ),
+                                            if (widget.onRetryFailed != null)
+                                              OutlinedButton.icon(
+                                                onPressed: () =>
+                                                    widget.onRetryFailed!(
+                                                  p.failedYahoo.keys.toSet(),
+                                                  p.failedFred.keys.toSet(),
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.refresh,
+                                                  size: 14,
+                                                ),
+                                                label: const Text(
+                                                  'Retry Failed',
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxHeight: 120,
+                                          ),
+                                          child: SingleChildScrollView(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                for (final e
+                                                    in p.failedYahoo.entries)
+                                                  Text(
+                                                    '${e.key}: ${e.value}',
+                                                    style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color: Colors.white70,
+                                                    ),
+                                                  ),
+                                                for (final e
+                                                    in p.failedFred.entries)
+                                                  Text(
+                                                    'FRED ${e.key}: ${e.value}',
+                                                    style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color: Colors.white70,
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ],
                             ],
                           );

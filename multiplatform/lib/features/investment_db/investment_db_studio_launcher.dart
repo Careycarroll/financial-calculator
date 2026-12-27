@@ -1,6 +1,10 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/diagnostics_log.dart';
+import '../../services/market_db_loader_stub.dart'
+    if (dart.library.io) '../../services/market_db_loader_io.dart'
+    as market_db;
 import 'core/http/app_http_client.dart';
 import 'data/api_keys.dart';
 import 'data/cache/cache_settings.dart';
@@ -169,13 +173,17 @@ class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
       final ok = await _db.openAuto();
       if (!ok) {
         await _db.createNewDb();
+        await market_db.invalidateMarketDbCache(closeDb: true);
       }
     } catch (_) {}
     if (!mounted) return;
     setState(() => _loading = false);
   }
 
-  Future<void> _startSync() async {
+  Future<void> _startSync({
+    Set<String>? onlySymbols,
+    Set<String>? onlyFredIds,
+  }) async {
     if (_syncState.value.syncing || !_db.isOpen) return;
     _cancelRequested = false;
     _syncState.value = (syncing: true, progress: null);
@@ -186,6 +194,15 @@ class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
         db: _db.rawDb,
         fredApiKey: fredKey,
         concurrency: conc,
+        onlySymbols: onlySymbols,
+        onlyFredIds: onlyFredIds,
+        onAutoBackfill: (sym, reason) {
+          DiagnosticsLog.instance.log(
+            'SyncService',
+            'Auto-backfill triggered for $sym ($reason)',
+            tag: DiagnosticTag.warn,
+          );
+        },
         isCancelled: () => _cancelRequested,
         onProgress: (p) {
           if (mounted) {
@@ -193,6 +210,7 @@ class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
           }
         },
       );
+      await market_db.invalidateMarketDbCache();
     } finally {
       _cancelRequested = false;
       if (mounted) {
@@ -233,9 +251,14 @@ class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
       db: _db,
       tickerRepo: _tickerRepo,
       syncState: _syncState,
-      onStartSync: _startSync,
+      onStartSync: () => _startSync(),
       onStopSync: _stopSync,
+      onRetryFailed: (yahooSymbols, fredIds) => _startSync(
+        onlySymbols: yahooSymbols,
+        onlyFredIds: fredIds,
+      ),
       onSummaryChanged: () {
+        market_db.invalidateMarketDbCache();
         if (mounted) setState(() {});
       },
     );

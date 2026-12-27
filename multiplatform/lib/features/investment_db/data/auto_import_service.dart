@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../services/diagnostics_log.dart';
+import '../../../services/market_db_loader_stub.dart'
+    if (dart.library.io) '../../../services/market_db_loader_io.dart'
+    as market_db;
 import 'api_keys.dart';
 import 'market_db.dart';
 import 'sync_service.dart';
@@ -102,12 +106,20 @@ class AutoImportService extends ChangeNotifier {
         fredApiKey: fredKey,
         concurrency: conc,
         skipRecent: skipRecent,
+        onAutoBackfill: (sym, reason) {
+          DiagnosticsLog.instance.log(
+            'SyncService',
+            'Auto-backfill triggered for $sym ($reason)',
+            tag: DiagnosticTag.warn,
+          );
+        },
         isCancelled: () => _cancelRequested,
         onProgress: (p) {
           _progress = p;
           notifyListeners();
         },
       );
+      await market_db.invalidateMarketDbCache();
 
       final nowIso = DateTime.now().toUtc().toIso8601String();
       final p = _progress;

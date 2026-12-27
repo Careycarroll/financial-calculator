@@ -115,9 +115,29 @@ class DbSummary {
 class MarketDb {
   Database? _db;
   String? dbPath;
+  bool? _hasAdjFallbackCol;
 
   bool get isOpen => _db != null;
   sqflite.Database get rawDb => _db!;
+
+  /// Configures concurrency-safe SQLite pragmas using `rawQuery` so pragma
+  /// result rows never fail under `sqflite_common_ffi`.
+  static Future<void> configurePragmas(
+    sqflite.Database db, {
+    required bool writable,
+  }) async {
+    try {
+      await db.rawQuery('PRAGMA busy_timeout = 5000');
+    } catch (_) {
+      // Best-effort: older/restricted SQLite builds may reject pragma tuning.
+    }
+    if (!writable) return;
+    try {
+      await db.rawQuery('PRAGMA journal_mode = WAL');
+    } catch (_) {
+      // Best-effort: read-only volumes or virtual FS may reject WAL.
+    }
+  }
 
   Future<String> loadFredKey() async {
     if (dbPath == null) return '';
@@ -162,6 +182,8 @@ class MarketDb {
     final found = await findDatabasePath();
     if (found == null) return false;
     dbPath = found;
+    _hasAdjFallbackCol = null;
+    bool writable = true;
     if (Platform.isMacOS || Platform.isLinux || Platform.isWindows) {
       _db = await databaseFactory.openDatabase(
         found,
@@ -171,11 +193,36 @@ class MarketDb {
       try {
         _db = await sqflite.openDatabase(found, readOnly: false);
       } catch (_) {
+        writable = false;
         _db = await sqflite.openDatabase(found, readOnly: true);
       }
     }
+    await configurePragmas(_db!, writable: writable);
     await ensureProvenanceColumns();
     return true;
+  }
+
+  /// Opens an explicit SQLite file [path] with standard concurrency pragmas
+  /// and additive provenance column migration. Useful for tests and CLI tools.
+  Future<void> openAtPath(String path, {bool readOnly = false}) async {
+    if (Platform.isMacOS || Platform.isLinux || Platform.isWindows) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+    dbPath = path;
+    _hasAdjFallbackCol = null;
+    if (Platform.isMacOS || Platform.isLinux || Platform.isWindows) {
+      _db = await databaseFactory.openDatabase(
+        path,
+        options: OpenDatabaseOptions(readOnly: readOnly),
+      );
+    } else {
+      _db = await sqflite.openDatabase(path, readOnly: readOnly);
+    }
+    await configurePragmas(_db!, writable: !readOnly);
+    if (!readOnly) {
+      await ensureProvenanceColumns();
+    }
   }
 
   /// Ensures additive provenance columns exist on pre-existing `market_data.db`
@@ -186,13 +233,20 @@ class MarketDb {
     try {
       final cols = await db.rawQuery('PRAGMA table_info(daily_prices)');
       final names = {for (final r in cols) r['name']?.toString()};
-      if (names.isNotEmpty && !names.contains('adj_fallback')) {
+      if (names.isEmpty) {
+        // Table may be created later on this connection (e.g. openAtPath on new file).
+        _hasAdjFallbackCol = null;
+        return;
+      }
+      if (!names.contains('adj_fallback')) {
         await db.execute(
           'ALTER TABLE daily_prices ADD COLUMN adj_fallback INTEGER NOT NULL DEFAULT 0',
         );
       }
+      _hasAdjFallbackCol = true;
     } catch (_) {
       // Read-only DB or older SQLite: leave schema untouched.
+      _hasAdjFallbackCol ??= false;
     }
   }
 
@@ -206,6 +260,7 @@ class MarketDb {
     final docs = await getApplicationDocumentsDirectory();
     final target = p.join(docs.path, 'market_data.db');
     dbPath = target;
+    _hasAdjFallbackCol = null;
     if (Platform.isMacOS || Platform.isLinux || Platform.isWindows) {
       _db = await databaseFactory.openDatabase(
         target,
@@ -215,6 +270,7 @@ class MarketDb {
       _db = await sqflite.openDatabase(target, version: 1);
     }
     final db = _db!;
+    await configurePragmas(db, writable: true);
     await db.execute('''
       CREATE TABLE IF NOT EXISTS tickers (
         symbol          TEXT PRIMARY KEY,
@@ -609,11 +665,16 @@ class MarketDb {
       );
     }
 
-    bool hasFallbackCol = false;
-    try {
-      final cols = await db.rawQuery('PRAGMA table_info(daily_prices)');
-      hasFallbackCol = cols.any((r) => r['name']?.toString() == 'adj_fallback');
-    } catch (_) {}
+    if (_hasAdjFallbackCol == null) {
+      try {
+        final cols = await db.rawQuery('PRAGMA table_info(daily_prices)');
+        _hasAdjFallbackCol =
+            cols.any((r) => r['name']?.toString() == 'adj_fallback');
+      } catch (_) {
+        _hasAdjFallbackCol = false;
+      }
+    }
+    final hasFallbackCol = _hasAdjFallbackCol!;
 
     final selectFallback =
         hasFallbackCol ? 'adj_fallback' : '0 AS adj_fallback';

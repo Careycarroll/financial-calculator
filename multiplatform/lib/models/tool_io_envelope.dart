@@ -13,6 +13,8 @@ abstract final class ToolWarningCodes {
   static const String adjustmentFallbackDetected =
       'adjustment_fallback_detected';
   static const String syntheticUnadjustedMode = 'synthetic_unadjusted_mode';
+  static const String partialMonthDropped = 'partial_month_dropped';
+  static const String partialMonthIncluded = 'partial_month_included';
 }
 
 /// Machine-readable warning emitted alongside tool outputs so automated

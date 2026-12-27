@@ -1,17 +1,28 @@
 import '../engine/factor_engine.dart';
 import '../engine/hypothesis_evaluation_engine.dart';
+import '../engine/monthly_return_aggregator.dart';
 import '../features/investment_db/data/market_db.dart';
 import '../models/market_hypothesis.dart';
 import '../models/series_provenance.dart';
 
 MarketDb? _sharedDb;
-bool _attemptedOpen = false;
 List<String>? _cachedSymbols;
+
+/// Clears cached Market DB ticker lists and optionally closes the shared DB
+/// handle so newly created databases or synced tickers appear immediately.
+Future<void> invalidateMarketDbCache({bool closeDb = false}) async {
+  _cachedSymbols = null;
+  if (closeDb && _sharedDb != null) {
+    final old = _sharedDb!;
+    _sharedDb = null;
+    try {
+      await old.rawDb.close();
+    } catch (_) {}
+  }
+}
 
 Future<MarketDb?> _getDb() async {
   if (_sharedDb != null && _sharedDb!.isOpen) return _sharedDb;
-  if (_attemptedOpen) return null;
-  _attemptedOpen = true;
   final db = MarketDb();
   final ok = await db.openAuto();
   if (ok) {
@@ -33,45 +44,49 @@ Future<List<String>> listMarketDbTickers() async {
 Future<FactorFund?> loadMarketDbTicker(
   String symbol, {
   String? asOfDate,
+  bool includePartialTrailingMonth = false,
+  DateTime? referenceNowUtc,
 }) async {
   final db = await _getDb();
   if (db == null) return null;
+  return loadMarketDbTickerFromDb(
+    db,
+    symbol,
+    asOfDate: asOfDate,
+    includePartialTrailingMonth: includePartialTrailingMonth,
+    referenceNowUtc: referenceNowUtc,
+  );
+}
+
+/// Loads a monthly [FactorFund] directly from an open [MarketDb] instance using
+/// the shared partial-month guard and provenance note formatter.
+Future<FactorFund?> loadMarketDbTickerFromDb(
+  MarketDb db,
+  String symbol, {
+  String? asOfDate,
+  bool includePartialTrailingMonth = false,
+  DateTime? referenceNowUtc,
+}) async {
   final sym = symbol.trim().toUpperCase();
   final cutoff = normalizeAsOfDailyCutoff(asOfDate);
   final meta = await db.getSeriesWithMeta(sym, 'ticker', asOfDate: cutoff);
   final pts = meta.points;
   if (pts.length < 2) return null;
 
-  // Convert daily closes to month-end returns (YYYY-MM) matching FactorFund.
-  final monthClose = <String, double>{};
-  for (final p in pts) {
-    if (p.date.length >= 7 && p.value > 0) {
-      monthClose[p.date.substring(0, 7)] = p.value;
-    }
-  }
-  final months = monthClose.keys.toList()..sort();
-  if (months.length < 2) return null;
-
-  final returns = <MonthlyReturnPoint>[];
-  for (var i = 1; i < months.length; i++) {
-    final prev = monthClose[months[i - 1]]!;
-    final cur = monthClose[months[i]]!;
-    if (prev > 0) {
-      returns.add(
-        MonthlyReturnPoint(
-          date: months[i],
-          ret: (cur / prev) - 1.0,
-        ),
-      );
-    }
-  }
+  final agg = aggregateDailyToMonthlyReturns(
+    pts.map((p) => (date: p.date, value: p.value)),
+    asOfDate: asOfDate,
+    includePartialTrailingMonth: includePartialTrailingMonth,
+    referenceNowUtc: referenceNowUtc,
+  );
+  final returns = agg.returns;
   if (returns.isEmpty) return null;
 
-  final note = meta.source == 'yfinance'
-      ? 'Legacy DB rows written before adj_fallback tracking; re-sync to verify.'
-      : (meta.hasAdjFallback
-          ? '${meta.adjFallbackCount} daily row(s) fell back from missing adj_close to close.'
-          : null);
+  final note = buildMarketDbProvenanceNote(
+    source: meta.source,
+    adjFallbackCount: meta.adjFallbackCount,
+    aggregation: agg,
+  );
 
   return FactorFund(
     ticker: sym,
