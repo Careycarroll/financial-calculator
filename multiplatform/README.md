@@ -40,7 +40,7 @@ CI builds an unsigned/debug-signed APK artifact (`financial-calculator-android-a
 
 ## Headless CLI & MCP Server (`#231`, `#284`, `#317`, `#318`)
 
-All **24** deterministic engine adapters plus **14** read-only utility tools (`audit_envelope`, `diff_runs`, `cross_engine_sanity`, `render_memo`, `encode_token`, `decode_token`, `list_tickers`, `get_series_provenance`, `get_fred_series`, `get_events`, `list_saved_portfolios`, `get_due_hypotheses`, `get_run_journal`, `run_pipeline`) run directly in pure Dart without launching the Flutter UI. Passing `--allow-writes` to `mcp` additionally exposes **2** audit-gated staging tools (`draft_hypothesis`, `pin_run`):
+All **29** deterministic engine adapters plus **14** read-only utility tools (`audit_envelope`, `diff_runs`, `cross_engine_sanity`, `render_memo`, `encode_token`, `decode_token`, `list_tickers`, `get_series_provenance`, `get_fred_series`, `get_events`, `list_saved_portfolios`, `get_due_hypotheses`, `get_run_journal`, `run_pipeline`) run directly in pure Dart without launching the Flutter UI. Passing `--allow-writes` to `mcp` additionally exposes **2** audit-gated staging tools (`draft_hypothesis`, `pin_run`):
 
 ```bash
 cd multiplatform

@@ -7,8 +7,8 @@ Rules for any AI agent working in `financial-calculator`.
 ## Environment & Stack
 - **OS / Shell:** macOS, `zsh`, Flutter/Dart (`multiplatform/`, Dart SDK `^3.14.0`).
 - **Active App (`multiplatform/`):** Flutter targeting `macos/`, `web/`, and `android/` (`ios/` is not currently scaffolded).
-  - **7** navigation domains (`studioDomains`), **34** always-on `StudioTool` entries + **2** debug-gated (`template-gallery`, `dev-inspector`).
-  - **28** `StudioScaffold` screens wired with `jsonIoButton`, **29** `*_engine.dart` files (+ `monthly_return_aggregator.dart`, `csv_ticker_parser.dart`), **24** JSON engine adapters (+ **5** internal/library-only engines), and **71** `*_test.dart` files.
+  - **7** navigation domains (`studioDomains`), **38** always-on `StudioTool` entries + **2** debug-gated (`template-gallery`, `dev-inspector`).
+  - **29** JSON engine adapters (+ **5** internal/library-only engines = **34** total engines).
 - **Legacy Archive (`legacy/`):** Archived vanilla ES-module JS / Canvas web app (read-only reference unless explicitly asked to touch it).
 - **Headless CLI / MCP:** Pure-Dart CLI & stdio MCP server at `multiplatform/bin/financial_calc_cli.dart` (native bundle via `dart build cli -t bin/financial_calc_cli.dart` under `multiplatform/build/cli/macos_arm64/`).
 - **GitHub CLI:** `gh` is installed and authenticated, but use it sparingly (see Token & Tool Efficiency).
@@ -45,7 +45,7 @@ Rules for any AI agent working in `financial-calculator`.
   - Envelope: `models/tool_io_envelope.dart` (`ToolIoEnvelope`, `ToolWarning`, `ToolWarningCodes`, `computeRunId`, `canonicalJsonEncode`, optional `seed`/`dataSnapshotId`/`asOfDate`/`provenance`).
   - Validation & limits: `models/tool_validation.dart`, `models/engine_execution_limits.dart`, `models/market_data_snapshot.dart` (`snap_<hex>`).
   - Run journal & diffing: `models/run_diff.dart` + `services/run_journal_service.dart` (`v2` storage: lossless `z1:` on IO, plain JSON on Web, `v1->v2` migration, fault-isolated decode, 4 MB soft-quota meter, explicit error surfacing).
-  - Engine adapters (`engine/adapters/`): **24** pure-Dart adapters covering all headless CLI/MCP calculation engines (original 7 + Wave 4A scalar 8 + Wave 4B `pca`, `tactical_allocation`, `manager_performance`, `trading_friction` + Wave 4C `dynamic_withdrawal`, `regime_switching`, `tail_risk`, `synthetic_benchmark`, `factor_xray`) — **every adapter must call `NumericWatchdog.scanOutputs(...)`** (enforced by `test/numeric_watchdog_adapters_test.dart`). Five `*_engine.dart` files remain internal/library-only (`econ_cost_engine.dart`, `hypothesis_evaluation_engine.dart`, `optimization_engine.dart`, `screener_engine.dart`, `timeseries_engine.dart`; documented in `models/tool_schema_registry.dart`).
+  - Engine adapters (`engine/adapters/`): **29** pure-Dart adapters covering all headless CLI/MCP calculation engines (original 7 + Wave 4A scalar 8 + Wave 4B `pca`, `tactical_allocation`, `manager_performance`, `trading_friction` + Wave 4C `dynamic_withdrawal`, `regime_switching`, `tail_risk`, `synthetic_benchmark`, `factor_xray` + P4 `social_security`, `tips_ladder`, `balance_sheet`, `fx_decomposition`, `tax_loss_harvesting`) — **every adapter must call `NumericWatchdog.scanOutputs(...)`** (enforced by `test/numeric_watchdog_adapters_test.dart`). Five `*_engine.dart` files remain internal/library-only (`econ_cost_engine.dart`, `hypothesis_evaluation_engine.dart`, `optimization_engine.dart`, `screener_engine.dart`, `timeseries_engine.dart`; documented in `models/tool_schema_registry.dart`).
   - Shared UI: `ToolJsonIoButton` / `showToolJsonIoDialog` (`widgets/tool_json_io_dialog.dart`).
 - **Performance & testing standards:**
   - Split expensive calculations into memoized stages keyed only by dependent inputs; prefer closed-form math when valid; avoid envelope overhead inside hot loops.
