@@ -2,13 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/assumption_auditor.dart';
+import '../models/run_diff.dart';
 import '../models/run_memo_exporter.dart';
 import '../models/tool_io_envelope.dart';
 import '../models/tool_schema_registry.dart';
 import '../services/run_journal_service.dart';
 import '../theme/app_theme.dart';
 
-export '../models/tool_schema_registry.dart' show kToolExampleInputs;
+export '../models/tool_schema_registry.dart'
+    show buildToolAiPrompt, kToolExampleInputs;
 
 /// Compact reusable button for studio `headerActions` that opens the
 /// [ToolIoEnvelope] import/export dialog.
@@ -87,9 +89,13 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
   bool _copiedMin = false;
   bool _copiedMemo = false;
   bool _copiedToken = false;
+  bool _copiedPrompt = false;
   bool _pinning = false;
   bool _isPinned = false;
   String? _pinnedRunId;
+  ToolIoEnvelope? _pendingImport;
+  RunDiff? _pendingDiff;
+  AuditReport? _pendingAudit;
   late final ToolIoEnvelope _exportEnvelope;
   late final String _effectiveRunId;
   late final String _exportJson;
@@ -185,11 +191,17 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
     return trimmed;
   }
 
-  void _applyImport() {
+  void _previewOrApplyImport() {
+    if (_pendingImport != null) {
+      widget.onImportEnvelope(_pendingImport!);
+      Navigator.of(context).pop();
+      return;
+    }
     try {
       final raw = _importCtrl.text.trim();
       if (raw.startsWith('Convert the investment thesis/decision') ||
-          raw.contains('"bullish | bearish | relativeOutperform"')) {
+          raw.contains('"bullish | bearish | relativeOutperform"') ||
+          raw.startsWith('Update or analyze the "')) {
         setState(() {
           _error =
               'Looks like you pasted the AI prompt template. Send it to an AI first, then paste the returned JSON (or click Load Example).';
@@ -207,11 +219,38 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
         });
         return;
       }
-      widget.onImportEnvelope(env);
-      Navigator.of(context).pop();
+      RunDiff? diff;
+      try {
+        diff = RunDiff.compare(_exportEnvelope, env);
+      } catch (_) {
+        diff = null;
+      }
+      final audit = AssumptionAuditor.audit(env);
+      setState(() {
+        _error = null;
+        _pendingImport = env;
+        _pendingDiff = diff;
+        _pendingAudit = audit;
+      });
     } catch (e) {
       setState(() => _error = e.toString());
     }
+  }
+
+  Future<void> _copyAiPrompt() async {
+    final prompt = buildToolAiPrompt(
+      toolId: widget.toolId,
+      currentEnvelopeJson: _exportEnvelope.toJson(),
+      activeAuditFlags: [
+        for (final f in _auditReport.flags) '[${f.severity.name}] ${f.code}: ${f.message}',
+      ],
+    );
+    await Clipboard.setData(ClipboardData(text: prompt));
+    if (!mounted) return;
+    setState(() => _copiedPrompt = true);
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copiedPrompt = false);
+    });
   }
 
   Future<void> _copyExport() async {
@@ -336,12 +375,27 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
                     child: const Text('Close'),
                   ),
                   const SizedBox(width: 8),
-                  if (_tab == 0)
+                  if (_tab == 0) ...[
+                    if (_pendingImport != null) ...[
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _pendingImport = null;
+                          _pendingDiff = null;
+                          _pendingAudit = null;
+                        }),
+                        child: const Text('Back'),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     FilledButton(
-                      onPressed: _applyImport,
-                      child: const Text('Apply JSON / Token'),
-                    )
-                  else ...[
+                      onPressed: _previewOrApplyImport,
+                      child: Text(
+                        _pendingImport == null
+                            ? 'Preview Import'
+                            : 'Confirm & Apply',
+                      ),
+                    ),
+                  ] else ...[
                     Tooltip(
                       message: 'Compressed z1:/j1: token — smallest bytes for URLs, DB storage & replay',
                       child: OutlinedButton.icon(
@@ -400,37 +454,63 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
   }
 
   Widget _buildImportTab() {
+    if (_pendingImport != null) {
+      return _buildImportPreviewPanel(
+        _pendingImport!,
+        _pendingDiff,
+        _pendingAudit,
+      );
+    }
     final hasExample = kToolExampleInputs.containsKey(widget.toolId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (hasExample) ...[
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            TextButton.icon(
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 minimumSize: const Size(0, 26),
               ),
-              onPressed: () {
-                final example = ToolIoEnvelope(
-                  tool: widget.toolId,
-                  timestamp: DateTime.now().toUtc().toIso8601String(),
-                  seed: widget.toolId == 'monte_carlo' ? 42 : null,
-                  inputs: kToolExampleInputs[widget.toolId]!,
-                );
-                setState(() {
-                  _importCtrl.text = example.toPrettyJson();
-                  _error = null;
-                });
-              },
-              icon: const Icon(Icons.auto_fix_high, size: 14),
-              label: const Text('Load Example', style: TextStyle(fontSize: 11)),
+              onPressed: _copyAiPrompt,
+              icon: Icon(
+                _copiedPrompt ? Icons.check : Icons.auto_awesome_outlined,
+                size: 14,
+              ),
+              label: Text(
+                _copiedPrompt ? 'Copied Prompt' : 'Copy AI Prompt',
+                style: const TextStyle(fontSize: 11),
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-        ],
+            if (hasExample)
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: const Size(0, 26),
+                ),
+                onPressed: () {
+                  final example = ToolIoEnvelope(
+                    tool: widget.toolId,
+                    timestamp: DateTime.now().toUtc().toIso8601String(),
+                    seed: widget.toolId == 'monte_carlo' ? 42 : null,
+                    inputs: kToolExampleInputs[widget.toolId]!,
+                  );
+                  setState(() {
+                    _importCtrl.text = example.toPrettyJson();
+                    _error = null;
+                  });
+                },
+                icon: const Icon(Icons.auto_fix_high, size: 14),
+                label: const Text('Load Example', style: TextStyle(fontSize: 11)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
         Expanded(
           child: TextField(
             controller: _importCtrl,
@@ -439,7 +519,7 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
             textAlignVertical: TextAlignVertical.top,
             style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
             decoration: const InputDecoration(
-              hintText: 'Paste ToolIoEnvelope JSON here...',
+              hintText: 'Paste ToolIoEnvelope JSON or z1:/j1: token here...',
               border: OutlineInputBorder(),
               contentPadding: EdgeInsets.all(10),
             ),
@@ -455,6 +535,136 @@ class _ToolJsonIoDialogState extends State<_ToolJsonIoDialog> {
             style: const TextStyle(fontSize: 11.5, color: AppColors.negative),
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _buildImportPreviewPanel(
+    ToolIoEnvelope pending,
+    RunDiff? diff,
+    AuditReport? audit,
+  ) {
+    final hasCritical = audit?.hasCritical ?? false;
+    final hasWarnings = audit?.hasWarnings ?? false;
+    final bannerColor = hasCritical
+        ? AppColors.negative
+        : hasWarnings
+            ? AppColors.warning
+            : AppColors.positive;
+    final flagCount = audit?.flags.length ?? 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: bannerColor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: bannerColor.withValues(alpha: 0.4)),
+          ),
+          child: Text(
+            hasCritical
+                ? 'Import Audit: BLOCKED ($flagCount flag${flagCount == 1 ? '' : 's'}) — review before confirming'
+                : flagCount == 0
+                    ? 'Import Audit: Clean'
+                    : 'Import Audit: $flagCount warning${flagCount == 1 ? '' : 's'}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: bannerColor,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (audit != null && audit.flags.isNotEmpty) ...[
+                  const Text(
+                    'Audit Flags',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final f in audit.flags)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(
+                        '• [${f.severity.name}] ${f.code}: ${f.message}',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                ],
+                if (diff == null)
+                  const Text(
+                    'No comparable baseline diff available; confirm to apply imported inputs.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  )
+                else if (!diff.hasChanges)
+                  const Text(
+                    'No changes vs. current studio state.',
+                    style: TextStyle(fontSize: 12, color: AppColors.positive),
+                  )
+                else ...[
+                  Text(
+                    'RunDiff Preview: ${diff.inputChanges.length} input · ${diff.outputChanges.length} output change(s)',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final d in diff.inputChanges)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        'input.${d.key}: ${d.before} → ${d.after}${d.numericDelta != null ? ' (Δ ${d.numericDelta!.toStringAsFixed(4)})' : ''}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                  for (final d in diff.outputChanges)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        'output.${d.key}: ${d.before} → ${d.after}${d.numericDelta != null ? ' (Δ ${d.numericDelta!.toStringAsFixed(4)})' : ''}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                  if (diff.warningsAdded.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Warnings added: ${diff.warningsAdded.join(', ')}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.warning,
+                      ),
+                    ),
+                  ],
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  'Imported tool: ${pending.tool} · ${pending.inputs.length} input key(s)',
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

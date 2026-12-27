@@ -146,6 +146,26 @@ class McpStdioServer {
           beforeJson: Map<String, dynamic>.from(beforeRaw),
           afterJson: Map<String, dynamic>.from(afterRaw),
         );
+      } else if (spec.toolId == 'cross_engine_sanity') {
+        final rawList = args['envelopes'];
+        if (rawList is! List || rawList.length < 2) {
+          return _toolError(
+            id,
+            'cross_engine_sanity requires an "envelopes" list with at least 2 items.',
+          );
+        }
+        final rawTols = args['tolerances'];
+        Map<String, double>? tolerances;
+        if (rawTols is Map) {
+          tolerances = {
+            for (final e in rawTols.entries)
+              if (e.value is num) e.key.toString(): (e.value as num).toDouble(),
+          };
+        }
+        payload = HeadlessToolRunner.sanityPayloads(
+          rawEnvelopes: rawList,
+          tolerances: tolerances,
+        );
       } else {
         final result = await runner.run(spec.toolId, inputs: args);
         payload = result.toJson();

@@ -118,8 +118,8 @@ abstract final class CrossEngineSanity {
         for (final entry in activeTols.entries) {
           final metric = entry.key;
           final tol = entry.value;
-          final valA = _asDouble(outA[metric]);
-          final valB = _asDouble(outB[metric]);
+          final valA = _extractMetric(outA, metric);
+          final valB = _extractMetric(outB, metric);
           if (valA == null || valB == null) continue;
           if (!valA.isFinite || !valB.isFinite) continue;
 
@@ -147,6 +147,40 @@ abstract final class CrossEngineSanity {
       discrepancies: discrepancies,
       notes: notes,
     );
+  }
+
+  static double? _extractMetric(Map<String, dynamic> outputs, String metric) {
+    final direct = _asDouble(outputs[metric]);
+    if (direct != null) return direct;
+
+    final portfolio = outputs['portfolio'];
+    final pfMap = portfolio is Map ? portfolio : null;
+    switch (metric) {
+      case 'sharpe':
+        return _asDouble(pfMap?['sharpeRatio']);
+      case 'annualReturn':
+        return _asDouble(pfMap?['cagr']) ?? _asDouble(outputs['lumpSumCagr']);
+      case 'volatility':
+        return _asDouble(pfMap?['annualVolatility']);
+      case 'maxDrawdown':
+        return _asDouble(pfMap?['maxDrawdown']) ??
+            _asDouble(outputs['lumpSumMaxDd']);
+      case 'alpha':
+        return _asDouble(outputs['annualizedAlpha']) ??
+            _asDouble(outputs['alphaAnnualized']);
+      case 'beta':
+        final loadings = outputs['loadings'];
+        if (loadings is List) {
+          for (final item in loadings) {
+            if (item is Map && item['key'] == 'mkt_rf') {
+              return _asDouble(item['beta']);
+            }
+          }
+        }
+        return null;
+      default:
+        return null;
+    }
   }
 
   static double? _asDouble(Object? value) {

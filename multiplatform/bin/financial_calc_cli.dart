@@ -126,6 +126,24 @@ Future<void> main(List<String> args) async {
         stdout.writeln(_encode(diff, pretty: flags.bools.contains('pretty')));
         return;
 
+      case 'sanity':
+        if (flags.positionals.length < 2) {
+          stderr.writeln(
+            'Error: "sanity" requires at least 2 envelope JSON file paths.',
+          );
+          exitCode = 2;
+          return;
+        }
+        final rawEnvelopes = <Object?>[
+          for (final path in flags.positionals)
+            jsonDecode(await File(path).readAsString()),
+        ];
+        final report = HeadlessToolRunner.sanityPayloads(
+          rawEnvelopes: rawEnvelopes,
+        );
+        stdout.writeln(_encode(report, pretty: flags.bools.contains('pretty')));
+        return;
+
       case 'decode':
         final token = flags.values['token'];
         if (token == null || token.trim().isEmpty) {
@@ -202,6 +220,7 @@ Commands:
              [--as-of YYYY-MM] [--memo] [--json] [--pretty]
   audit [--input file|-] [--token]       Run AssumptionAuditor on envelope/token
   diff --before <file> --after <file>    Compare two envelopes via RunDiff
+  sanity <file1> <file2> [fileN...]      Cross-check overlapping metrics across runs
   decode --token <z1:/j1:...>            Decode compact replay token to JSON
   encode --input <file|->                Encode envelope JSON to compact token
   mcp                                    Start JSON-RPC 2.0 MCP server on stdio

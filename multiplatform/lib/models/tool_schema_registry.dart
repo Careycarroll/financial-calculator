@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Pure-Dart registry of canonical example `inputs` payloads and MCP/CLI
 /// JSON Schema descriptors shared between `ToolJsonIoDialog`, the headless CLI,
 /// and the stdio MCP server (#231).
@@ -358,4 +360,78 @@ const List<HeadlessToolSpec> kMcpUtilityToolSpecs = [
       },
     },
   ),
+  HeadlessToolSpec(
+    toolId: 'cross_engine_sanity',
+    mcpName: 'cross_engine_sanity',
+    description:
+        'Cross-check overlapping output metrics across two or more ToolIoEnvelope runs (or compact tokens) using CrossEngineSanity.compare.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'required': ['envelopes'],
+      'properties': {
+        'envelopes': {
+          'type': 'array',
+          'minItems': 2,
+          'items': {
+            'description': 'ToolIoEnvelope JSON object or z1:/j1: compact token.',
+          },
+        },
+        'tolerances': {
+          'type': 'object',
+          'additionalProperties': {'type': 'number'},
+        },
+      },
+    },
+  ),
 ];
+
+/// Builds a self-contained AI prompt bundling a tool's live envelope state,
+/// canonical example inputs, unit conventions, and active audit flags (#316).
+String buildToolAiPrompt({
+  required String toolId,
+  required Map<String, dynamic> currentEnvelopeJson,
+  Map<String, dynamic>? exampleInputs,
+  List<String> activeAuditFlags = const [],
+}) {
+  const pretty = JsonEncoder.withIndent('  ');
+  final spec = kHeadlessToolSpecs.where((s) => s.toolId == toolId).firstOrNull;
+  final buf = StringBuffer()
+    ..writeln('Update or analyze the "$toolId" ToolIoEnvelope below.')
+    ..writeln();
+  if (spec != null) {
+    buf
+      ..writeln('Tool Description: ${spec.description}')
+      ..writeln();
+  }
+  buf
+    ..writeln('Unit & Validation Rules:')
+    ..writeln('- Rates use decimal form by default (e.g., 0.07 = 7%). Only pass percent numbers when explicitly setting "rateUnit": "percent".')
+    ..writeln('- Portfolio weights (priorWeights) must sum to 1.0 unless omitted; weightsPct sums to 100.')
+    ..writeln('- Keep "schemaVersion": 1 and "tool": "$toolId".')
+    ..writeln();
+  if (activeAuditFlags.isNotEmpty) {
+    buf.writeln('Active AssumptionAuditor Flags:');
+    for (final f in activeAuditFlags) {
+      buf.writeln('- $f');
+    }
+    buf.writeln();
+  }
+  final resolvedExample = exampleInputs ?? kToolExampleInputs[toolId];
+  if (resolvedExample != null && resolvedExample.isNotEmpty) {
+    buf
+      ..writeln('Example inputs for "$toolId":')
+      ..writeln('```json')
+      ..writeln(pretty.convert(resolvedExample))
+      ..writeln('```')
+      ..writeln();
+  }
+  buf
+    ..writeln('Current live ToolIoEnvelope:')
+    ..writeln('```json')
+    ..writeln(pretty.convert(currentEnvelopeJson))
+    ..writeln('```')
+    ..writeln()
+    ..writeln('Return a valid updated ToolIoEnvelope JSON code block matching tool "$toolId".');
+  return buf.toString();
+}

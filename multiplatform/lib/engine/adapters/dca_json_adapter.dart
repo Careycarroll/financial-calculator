@@ -1,9 +1,14 @@
 import '../../models/series_provenance.dart';
 import '../../models/tool_io_envelope.dart';
 import '../../models/tool_validation.dart';
+import '../../services/engine_result_cache.dart';
 import '../../services/numeric_watchdog.dart';
 import '../dca_engine.dart';
 import '../factor_engine.dart';
+
+/// Shared bounded LRU cache (max 16 entries) for deterministic DCA runs (#309).
+final EngineResultCache<ToolIoEnvelope> dcaEnvelopeCache =
+    EngineResultCache<ToolIoEnvelope>(maxEntries: 16);
 
 /// Executes [runDcaComparison] from a [ToolIoEnvelope] input payload and
 /// returns a new [ToolIoEnvelope] populated with deterministic outputs.
@@ -59,75 +64,94 @@ ToolIoEnvelope runDcaFromEnvelope(
 
   final asOfYm = normalizeAsOfYm(envelope.asOfDate ?? (inp['asOfDate'] as String?));
   final effFunds = trimFactorFundsAsOf(funds, asOfYm);
-  if (asOfYm != null) {
-    warnings.add(
-      ToolWarning(
-        code: ToolWarningCodes.asOfCutoffApplied,
-        message: 'Trimmed input observations to <= $asOfYm.',
-        field: 'asOfDate',
-      ),
-    );
-  }
-  final requestedMaxMonths = (inp['maxMonths'] as num?)?.toInt();
-  final res = runDcaComparison(
-    funds: effFunds,
-    weightsPct: weightsPct,
-    totalCapital: totalCapital,
-    dcaMonths: dcaMonths,
-    annualRf: annualRf,
-    cashEarnsRf: (inp['cashEarnsRf'] as bool?) ?? true,
-    maxMonths: requestedMaxMonths,
-  );
+  final cacheKey = EngineResultCache.fingerprint([
+    ToolIoEnvelope.computeRunId(
+      schemaVersion: envelope.schemaVersion,
+      engineVersion: envelope.engineVersion,
+      tool: 'dca',
+      inputs: inp,
+      dataSnapshotId: envelope.dataSnapshotId,
+      asOfDate: asOfYm,
+    ),
+    for (final f in effFunds) ...[
+      f.ticker,
+      f.provenance?.source,
+      f.provenance?.hasAdjustmentFallback,
+      for (final p in f.returns) ...[p.date, p.ret],
+    ],
+  ]);
 
-  if (requestedMaxMonths != null && res.dates.length < requestedMaxMonths) {
-    warnings.add(
-      ToolWarning(
-        code: ToolWarningCodes.truncatedLookback,
-        message:
-            'Requested $requestedMaxMonths months but only ${res.dates.length} aligned months were available.',
-        field: 'inputs.maxMonths',
-      ),
+  return dcaEnvelopeCache.getOrCompute(cacheKey, () {
+    if (asOfYm != null) {
+      warnings.add(
+        ToolWarning(
+          code: ToolWarningCodes.asOfCutoffApplied,
+          message: 'Trimmed input observations to <= $asOfYm.',
+          field: 'asOfDate',
+        ),
+      );
+    }
+    final requestedMaxMonths = (inp['maxMonths'] as num?)?.toInt();
+    final res = runDcaComparison(
+      funds: effFunds,
+      weightsPct: weightsPct,
+      totalCapital: totalCapital,
+      dcaMonths: dcaMonths,
+      annualRf: annualRf,
+      cashEarnsRf: (inp['cashEarnsRf'] as bool?) ?? true,
+      maxMonths: requestedMaxMonths,
     );
-  }
-  if (res.dates.length < dcaMonths) {
-    warnings.add(
-      ToolWarning(
-        code: ToolWarningCodes.shortSample,
-        message:
-            'Aligned sample (${res.dates.length} months) is shorter than dcaMonths ($dcaMonths).',
-        field: 'inputs.dcaMonths',
-      ),
-    );
-  }
 
-  final provenance = buildFundsProvenanceSummary(effFunds, asOfDate: asOfYm);
-  final outEnv = ToolIoEnvelope.now(
-    tool: 'dca',
-    dataSnapshotId: envelope.dataSnapshotId,
-    asOfDate: asOfYm,
-    provenance: provenance,
-    inputs: inp,
-    warnings: warnings,
-    outputs: {
-      'tickers': res.tickers,
-      'months': res.dates.length,
-      'totalCapital': res.totalCapital,
-      'dcaMonths': res.dcaMonths,
-      'lumpSumEnd': res.lumpSumEnd,
-      'dcaEnd': res.dcaEnd,
-      'lsAdvantageDollars': res.lsAdvantageDollars,
-      'lsAdvantagePct': res.lsAdvantagePct,
-      'lumpSumCagr': res.lumpSumCagr,
-      'dcaIrr': res.dcaIrr,
-      'lumpSumMaxDd': res.lumpSumMaxDd,
-      'dcaMaxDd': res.dcaMaxDd,
-      'cashInterestEarned': res.cashInterestEarned,
-    },
-  );
-  NumericWatchdog.scanOutputs(
-    tool: outEnv.tool,
-    runId: outEnv.runId,
-    outputs: outEnv.outputs,
-  );
-  return outEnv;
+    if (requestedMaxMonths != null && res.dates.length < requestedMaxMonths) {
+      warnings.add(
+        ToolWarning(
+          code: ToolWarningCodes.truncatedLookback,
+          message:
+              'Requested $requestedMaxMonths months but only ${res.dates.length} aligned months were available.',
+          field: 'inputs.maxMonths',
+        ),
+      );
+    }
+    if (res.dates.length < dcaMonths) {
+      warnings.add(
+        ToolWarning(
+          code: ToolWarningCodes.shortSample,
+          message:
+              'Aligned sample (${res.dates.length} months) is shorter than dcaMonths ($dcaMonths).',
+          field: 'inputs.dcaMonths',
+        ),
+      );
+    }
+
+    final provenance = buildFundsProvenanceSummary(effFunds, asOfDate: asOfYm);
+    final outEnv = ToolIoEnvelope.now(
+      tool: 'dca',
+      dataSnapshotId: envelope.dataSnapshotId,
+      asOfDate: asOfYm,
+      provenance: provenance,
+      inputs: inp,
+      warnings: warnings,
+      outputs: {
+        'tickers': res.tickers,
+        'months': res.dates.length,
+        'totalCapital': res.totalCapital,
+        'dcaMonths': res.dcaMonths,
+        'lumpSumEnd': res.lumpSumEnd,
+        'dcaEnd': res.dcaEnd,
+        'lsAdvantageDollars': res.lsAdvantageDollars,
+        'lsAdvantagePct': res.lsAdvantagePct,
+        'lumpSumCagr': res.lumpSumCagr,
+        'dcaIrr': res.dcaIrr,
+        'lumpSumMaxDd': res.lumpSumMaxDd,
+        'dcaMaxDd': res.dcaMaxDd,
+        'cashInterestEarned': res.cashInterestEarned,
+      },
+    );
+    NumericWatchdog.scanOutputs(
+      tool: outEnv.tool,
+      runId: outEnv.runId,
+      outputs: outEnv.outputs,
+    );
+    return outEnv;
+  });
 }

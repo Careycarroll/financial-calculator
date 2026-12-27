@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../engine/hypothesis_evaluation_engine.dart';
 import '../engine/trading_friction_engine.dart';
+import '../models/cross_engine_sanity.dart';
 import '../models/market_hypothesis.dart';
 import '../models/run_diff.dart';
 import '../models/run_memo_exporter.dart';
@@ -2909,32 +2910,113 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
     }
 
     Widget diffContent;
+    final sanity = (before != null && after != null)
+        ? CrossEngineSanity.compare([before.envelope, after.envelope])
+        : null;
+    final Widget? sanityCard = sanity == null
+        ? null
+        : Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: (sanity.passed ? AppColors.positive : AppColors.warning)
+                  .withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: (sanity.passed ? AppColors.positive : AppColors.warning)
+                    .withValues(alpha: 0.35),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Icon(
+                      sanity.passed
+                          ? Icons.verified_outlined
+                          : Icons.warning_amber_rounded,
+                      size: 15,
+                      color: sanity.passed
+                          ? AppColors.positive
+                          : AppColors.warning,
+                    ),
+                    Text(
+                      sanity.comparisonsRun == 0
+                          ? 'Cross-Engine Sanity: no overlapping metrics'
+                          : sanity.passed
+                              ? 'Cross-Engine Sanity: PASS (${sanity.comparisonsRun} checked)'
+                              : 'Cross-Engine Sanity: ${sanity.discrepancies.length} mismatch(es) / ${sanity.comparisonsRun} checked',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: sanity.passed
+                            ? AppColors.positive
+                            : AppColors.warning,
+                      ),
+                    ),
+                  ],
+                ),
+                for (final d in sanity.discrepancies)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '• ${d.metric}: ${d.toolA} ${d.valueA.toStringAsFixed(4)} vs ${d.toolB} ${d.valueB.toStringAsFixed(4)} (|Δ|=${d.absDiff.toStringAsFixed(4)} > ${d.tolerance})',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                for (final n in sanity.notes)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Note: $n',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+
     if (before == null || after == null) {
       diffContent = const Text(
         'Select two runs (Baseline A and Candidate B) or click Set A / Set B on any run card below to inspect numeric deltas and warning diffs.',
         style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
       );
     } else if (before.envelope.tool != after.envelope.tool) {
-      diffContent = Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: AppColors.warning.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.warning_amber_rounded,
-                size: 16, color: AppColors.warning),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Cannot diff different tools: "${before.envelope.tool}" vs "${after.envelope.tool}". Pick two runs from the same tool.',
-                style: const TextStyle(fontSize: 12, color: AppColors.warning),
-              ),
+      diffContent = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+              border:
+                  Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
             ),
-          ],
-        ),
+            child: Row(
+              children: [
+                const Icon(Icons.warning_amber_rounded,
+                    size: 16, color: AppColors.warning),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Cannot diff different tools: "${before.envelope.tool}" vs "${after.envelope.tool}". Pick two runs from the same tool for field-level deltas; overlapping metrics are cross-checked below.',
+                    style:
+                        const TextStyle(fontSize: 12, color: AppColors.warning),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ?sanityCard,
+        ],
       );
     } else {
       final diff = RunDiff.compare(before.envelope, after.envelope);
@@ -3008,6 +3090,7 @@ class _HypothesisJournalScreenState extends State<HypothesisJournalScreen> {
             const SizedBox(height: 4),
             _buildDeltaTable(diff.outputChanges),
           ],
+          ?sanityCard,
         ],
       );
     }

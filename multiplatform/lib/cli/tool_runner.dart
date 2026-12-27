@@ -16,6 +16,7 @@ import '../engine/csv_ticker_parser.dart';
 import '../engine/factor_engine.dart';
 import '../engine/monthly_return_aggregator.dart';
 import '../models/assumption_auditor.dart';
+import '../models/cross_engine_sanity.dart';
 import '../models/market_data_snapshot.dart';
 import '../models/run_diff.dart';
 import '../models/run_memo_exporter.dart';
@@ -788,6 +789,33 @@ class HeadlessToolRunner {
       'warningsAdded': diff.warningsAdded,
       'warningsRemoved': diff.warningsRemoved,
     };
+  }
+
+  /// Compares overlapping metrics across two or more envelopes (or compact
+  /// tokens) using [CrossEngineSanity.compare].
+  static Map<String, dynamic> sanityPayloads({
+    required List<Object?> rawEnvelopes,
+    Map<String, double>? tolerances,
+  }) {
+    final envelopes = <ToolIoEnvelope>[];
+    for (final item in rawEnvelopes) {
+      if (item is String && item.trim().isNotEmpty) {
+        envelopes.add(ToolIoEnvelope.decodeCompactToken(item.trim()));
+      } else if (item is Map) {
+        envelopes.add(
+          ToolIoEnvelope.fromJson(Map<String, dynamic>.from(item)),
+        );
+      } else {
+        throw const FormatException(
+          'Each item in "envelopes" must be a ToolIoEnvelope object or compact token string.',
+        );
+      }
+    }
+    final report = CrossEngineSanity.compare(
+      envelopes,
+      tolerances: tolerances,
+    );
+    return report.toJson();
   }
 
   static ToolIoEnvelope _decodeEnvelopeOrToken({
