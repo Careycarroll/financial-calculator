@@ -20,11 +20,13 @@ import '../engine/adapters/portfolio_optimizer_json_adapter.dart';
 import '../engine/adapters/regime_switching_json_adapter.dart';
 import '../engine/adapters/retirement_fire_json_adapter.dart';
 import '../engine/adapters/roth_traditional_json_adapter.dart';
+import '../engine/adapters/social_security_json_adapter.dart';
 import '../engine/adapters/synthetic_benchmark_json_adapter.dart';
 import '../engine/adapters/tactical_allocation_json_adapter.dart';
 import '../engine/adapters/tail_risk_json_adapter.dart';
 import '../engine/adapters/tax_location_json_adapter.dart';
 import '../engine/adapters/tax_phase2_json_adapter.dart';
+import '../engine/adapters/tips_ladder_json_adapter.dart';
 import '../engine/adapters/trading_friction_json_adapter.dart';
 import '../engine/adapters/tvm_loan_json_adapter.dart';
 import '../engine/adapters/valuation_json_adapter.dart';
@@ -531,8 +533,10 @@ class HeadlessToolRunner {
       case 'regime_switching':
       case 'retirement_fire':
       case 'roth_traditional':
+      case 'social_security':
       case 'tax_location':
       case 'tax_phase2':
+      case 'tips_ladder':
       case 'trading_friction':
       case 'tvm_loan':
       case 'valuation':
@@ -895,8 +899,10 @@ class HeadlessToolRunner {
         'regime_switching' => runRegimeSwitchingFromEnvelope(env),
         'retirement_fire' => runRetirementFireFromEnvelope(env),
         'roth_traditional' => runRothTraditionalFromEnvelope(env),
+        'social_security' => runSocialSecurityFromEnvelope(env),
         'tax_location' => runTaxLocationFromEnvelope(env),
         'tax_phase2' => runTaxPhase2FromEnvelope(env),
+        'tips_ladder' => runTipsLadderFromEnvelope(env),
         'trading_friction' => runTradingFrictionFromEnvelope(env),
         'tvm_loan' => runTvmLoanFromEnvelope(env),
         'valuation' => runValuationFromEnvelope(env),

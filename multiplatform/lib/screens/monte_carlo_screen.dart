@@ -13,6 +13,7 @@ import '../services/compute_runner.dart';
 import '../services/diagnostics_log.dart';
 import '../services/market_snapshot_service.dart';
 import '../services/perf_timer.dart';
+import '../services/retirement_plan_store.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';

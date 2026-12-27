@@ -873,7 +873,9 @@ class _RetirementGuidedScreenState extends State<RetirementGuidedScreen> {
                 ScorecardMetric(
                   title: 'Guardrail Rules',
                   value: '±${_guardrailBandPct.toStringAsFixed(0)}% band',
-                  subtitle: 'Cuts/raises 10% when WR breaches band',
+                  subtitle: _s.tipsFloorAnnual > 0
+                      ? 'TIPS floor: ${_fmtK(_s.tipsFloorAnnual)}/yr (${_s.tipsFloorYears}y)'
+                      : 'Cuts/raises 10% when WR breaches band',
                 ),
               ],
             ),

@@ -15,11 +15,13 @@ import 'package:financial_calculator/engine/adapters/portfolio_optimizer_json_ad
 import 'package:financial_calculator/engine/adapters/regime_switching_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/retirement_fire_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/roth_traditional_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/social_security_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/synthetic_benchmark_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tactical_allocation_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tail_risk_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_location_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_phase2_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tips_ladder_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/trading_friction_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tvm_loan_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/valuation_json_adapter.dart';
@@ -182,6 +184,8 @@ void main() {
     runRothTraditionalFromEnvelope(ToolIoEnvelope.now(tool: 'roth_traditional', inputs: const {}));
     runTaxLocationFromEnvelope(ToolIoEnvelope.now(tool: 'tax_location', inputs: const {}));
     runTaxPhase2FromEnvelope(ToolIoEnvelope.now(tool: 'tax_phase2', inputs: const {}));
+    runSocialSecurityFromEnvelope(ToolIoEnvelope.now(tool: 'social_security', inputs: const {}));
+    runTipsLadderFromEnvelope(ToolIoEnvelope.now(tool: 'tips_ladder', inputs: const {}));
     runTvmLoanFromEnvelope(ToolIoEnvelope.now(tool: 'tvm_loan', inputs: const {}));
     runValuationFromEnvelope(ToolIoEnvelope.now(tool: 'valuation', inputs: const {}));
     runPcaFromEnvelope(

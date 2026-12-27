@@ -256,6 +256,30 @@ const Map<String, Map<String, dynamic>> kToolExampleInputs = {
     'tickers': ['IJS', 'IWN', 'VTV'],
     'includeInvestmentFactor': true,
   },
+  'social_security': {
+    'mode': 'married',
+    'primaryCurrentAge': 60,
+    'primaryMonthlyPia': 3200.0,
+    'primaryFraAge': 67,
+    'primaryMortality': 'male',
+    'spouseCurrentAge': 58,
+    'spouseMonthlyPia': 1800.0,
+    'spouseFraAge': 67,
+    'spouseMortality': 'female',
+    'realDiscountRatePct': 2.0,
+    'horizonAge': 90,
+    'maxAge': 100,
+  },
+  'tips_ladder': {
+    'targetAnnualRealSpend': 60000.0,
+    'ladderYears': 15,
+    'startYear': 2026,
+    'startYearOffset': 1,
+    'flatRealYieldPct': 2.0,
+    'couponRatePct': 1.25,
+    'expenseRatioBps': 0.0,
+    'portfolioBalance': 900000.0,
+  },
   'efficient_frontier': {
     'tickers': ['VTI', 'VXUS', 'BND', 'VNQ'],
   },
@@ -1239,10 +1263,68 @@ const List<HeadlessToolSpec> kHeadlessToolSpecs = [
       },
     },
   ),
+  HeadlessToolSpec(
+    toolId: 'social_security',
+    mcpName: 'calc_social_security',
+    description:
+        'Compare Social Security claiming ages 62–70 for single or married households with spousal/survivor coordination and Gompertz-Makeham mortality weighting (percentage discount rate).',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'mode': {
+          'type': 'string',
+          'enum': ['single', 'married'],
+          'default': 'single',
+        },
+        'primaryCurrentAge': {'type': 'integer', 'default': 60},
+        'primaryMonthlyPia': {'type': 'number', 'default': 3000.0},
+        'primaryFraAge': {'type': 'integer', 'default': 67},
+        'primaryMortality': {
+          'type': 'string',
+          'enum': ['male', 'female', 'unisex'],
+          'default': 'unisex',
+        },
+        'spouseCurrentAge': {'type': 'integer', 'default': 58},
+        'spouseMonthlyPia': {'type': 'number', 'default': 1800.0},
+        'spouseFraAge': {'type': 'integer', 'default': 67},
+        'spouseMortality': {
+          'type': 'string',
+          'enum': ['male', 'female', 'unisex'],
+          'default': 'female',
+        },
+        'realDiscountRatePct': {'type': 'number', 'default': 2.0},
+        'horizonAge': {'type': 'integer', 'default': 90},
+        'maxAge': {'type': 'integer', 'default': 100},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'tips_ladder',
+    mcpName: 'calc_tips_ladder',
+    description:
+        'Build a cash-flow-matched real-dollar TIPS bond ladder using backward induction to cover a target spending floor net of income offsets (percentage yield/coupon inputs).',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'targetAnnualRealSpend': {'type': 'number', 'default': 60000.0},
+        'ladderYears': {'type': 'integer', 'default': 15},
+        'startYear': {'type': 'integer', 'default': 2026},
+        'startYearOffset': {'type': 'integer', 'default': 1},
+        'annualOffsetByYear': {'type': 'object'},
+        'flatRealYieldPct': {'type': 'number', 'default': 2.0},
+        'realYieldPctByYear': {'type': 'object'},
+        'couponRatePct': {'type': 'number', 'default': 1.25},
+        'expenseRatioBps': {'type': 'number', 'default': 0.0},
+        'portfolioBalance': {'type': 'number'},
+      },
+    },
+  ),
 ];
 
 /// Internal / library-only `*_engine.dart` modules intentionally without a
-/// standalone MCP adapter (`24` adapters + `5` internal = `29` engines):
+/// standalone MCP adapter (`26` adapters + `5` internal = `31` engines):
 /// - `econ_cost_engine.dart`: classroom microeconomics (`econ_cost_screen.dart`).
 /// - `hypothesis_evaluation_engine.dart`: internal daily-series evaluator
 ///   (due-review access already exposed via `get_due_hypotheses`).

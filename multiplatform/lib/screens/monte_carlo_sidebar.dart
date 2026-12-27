@@ -338,14 +338,67 @@ extension _MonteCarloSidebarPart on _MonteCarloScreenState {
               'Cashflow Goals',
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
-            IconButton(
-              tooltip: 'Add Goal',
-              icon: Icon(
-                Icons.add_circle_outline,
-                color: AppColors.accent,
-                size: 20,
-              ),
-              onPressed: _showAddGoalDialog,
+            Row(
+              children: [
+                if (RetirementPlanStore.instance.ssAnnual > 0 ||
+                    RetirementPlanStore.instance.tipsFloorAnnual > 0)
+                  IconButton(
+                    tooltip: 'Import SS & TIPS Floor from Retirement Plan',
+                    icon: Icon(
+                      Icons.sync_alt,
+                      color: AppColors.positive,
+                      size: 18,
+                    ),
+                    onPressed: () {
+                      final plan = RetirementPlanStore.instance;
+                      final startYr = math.max(
+                        1,
+                        plan.retirementAge - plan.currentAge,
+                      );
+                      _rebuild(() {
+                        if (plan.tipsFloorAnnual > 0) {
+                          final yrs = math.max(1, plan.tipsFloorYears);
+                          _goals.add(
+                            FinancialGoal(
+                              name: 'TIPS Spending Floor',
+                              type: GoalCashflowType.withdrawal,
+                              annualAmount: plan.tipsFloorAnnual,
+                              startYear: startYr,
+                              endYear: math.min(
+                                _horizonYears,
+                                startYr + yrs - 1,
+                              ),
+                            ),
+                          );
+                        }
+                        if (plan.ssAnnual > 0) {
+                          final ssYr = math.max(
+                            1,
+                            plan.ssStartAge - plan.currentAge,
+                          );
+                          _goals.add(
+                            FinancialGoal(
+                              name: 'Social Security Income',
+                              type: GoalCashflowType.contribution,
+                              annualAmount: plan.ssAnnual,
+                              startYear: ssYr,
+                              endYear: _horizonYears,
+                            ),
+                          );
+                        }
+                      });
+                    },
+                  ),
+                IconButton(
+                  tooltip: 'Add Goal',
+                  icon: Icon(
+                    Icons.add_circle_outline,
+                    color: AppColors.accent,
+                    size: 20,
+                  ),
+                  onPressed: _showAddGoalDialog,
+                ),
+              ],
             ),
           ],
         ),

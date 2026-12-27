@@ -30,6 +30,8 @@ class RetirementPlanStore extends ChangeNotifier {
 
   double ssAnnual = 30000;
   int ssStartAge = 67;
+  double tipsFloorAnnual = 0;
+  int tipsFloorYears = 0;
   double healthcareShock = 10000;
   double guardrailBandPct = 20.0;
 
@@ -50,6 +52,8 @@ class RetirementPlanStore extends ChangeNotifier {
     fatTails = false;
     ssAnnual = 30000;
     ssStartAge = 67;
+    tipsFloorAnnual = 0;
+    tipsFloorYears = 0;
     healthcareShock = 10000;
     guardrailBandPct = 20.0;
     _loaded = false;
@@ -83,6 +87,10 @@ class RetirementPlanStore extends ChangeNotifier {
         fatTails = (m['fatTails'] as bool?) ?? fatTails;
         ssAnnual = (m['ssAnnual'] as num?)?.toDouble() ?? ssAnnual;
         ssStartAge = (m['ssStartAge'] as num?)?.toInt() ?? ssStartAge;
+        tipsFloorAnnual =
+            (m['tipsFloorAnnual'] as num?)?.toDouble() ?? tipsFloorAnnual;
+        tipsFloorYears =
+            (m['tipsFloorYears'] as num?)?.toInt() ?? tipsFloorYears;
         healthcareShock =
             (m['healthcareShock'] as num?)?.toDouble() ?? healthcareShock;
         guardrailBandPct =
@@ -121,6 +129,8 @@ class RetirementPlanStore extends ChangeNotifier {
           'fatTails': fatTails,
           'ssAnnual': ssAnnual,
           'ssStartAge': ssStartAge,
+          'tipsFloorAnnual': tipsFloorAnnual,
+          'tipsFloorYears': tipsFloorYears,
           'healthcareShock': healthcareShock,
           'guardrailBandPct': guardrailBandPct,
         }),
@@ -151,6 +161,8 @@ class RetirementPlanStore extends ChangeNotifier {
     fatTails = false;
     ssAnnual = 30000;
     ssStartAge = 67;
+    tipsFloorAnnual = 0;
+    tipsFloorYears = 0;
     healthcareShock = 10000;
     guardrailBandPct = 20.0;
     await save();

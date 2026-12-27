@@ -944,4 +944,60 @@ const Map<String, StudioGuideContent> kStudioGuides = {
       'Equal-weight exclusions renormalize remaining constituents and can introduce unintended small-cap or sector tilts.',
     ],
   ),
+  'social_security': StudioGuideContent(
+    toolId: 'social_security',
+    title: 'Social Security & TIPS Ladder',
+    summary:
+        'Coordinates Social Security claiming ages (62–70) for single or married couples using SSA-style mortality weighting, and builds a cash-flow-matched real TIPS ladder covering the net spending gap.',
+    howToRead: [
+      'Compare PV Lifetime Benefit at your chosen real discount rate — break-even age alone ignores time value of money and mortality risk.',
+      'For married couples, delaying the higher earner often maximizes joint survivor protection even when break-even exceeds 80.',
+      'In the TIPS ladder, longer-dated rungs pay coupons that reduce the par needed in earlier years via backward induction.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Monthly Factor',
+        meaning: 'Early reduction (−5/9% first 36 mo, −5/12% thereafter) or delayed retirement credit (+8%/yr past FRA 67).',
+      ),
+      GuideMetricEntry(
+        term: 'Survivor Step-Up',
+        meaning: 'When one spouse passes away, the survivor keeps the larger of the two household benefits.',
+      ),
+      GuideMetricEntry(
+        term: 'Funding Ratio',
+        formula: 'Portfolio ÷ Ladder Real Cost',
+        meaning: 'Values ≥ 1.0 indicate current assets can fully lock in the target real floor.',
+      ),
+    ],
+    pitfalls: [
+      'Ignoring taxes on up to 85% of Social Security benefits overstates net after-tax income.',
+      'Modeling a flat real yield hides curve slope risk; verify against current Treasury real yields.',
+    ],
+    limitations:
+        'Uses Gompertz-Makeham SSA-style period survival curves from dynamic_withdrawal_engine.dart; excludes WEP/GPO edge cases and future legislative benefit adjustments.',
+  ),
+  'tips_ladder': StudioGuideContent(
+    toolId: 'tips_ladder',
+    title: 'TIPS Ladder Builder',
+    summary:
+        'Computes exact annual TIPS rung par values and real market costs matching a target real spending floor net of Social Security or pension offsets.',
+    howToRead: [
+      'Check remainingPortfolioAfterLadder to size the growth sleeve left for discretionary spending and longevity.',
+      'Inspect modified duration to gauge sensitivity if you sell rungs prior to maturity.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Par Needed',
+        meaning: 'Face value in today’s real dollars maturing each year after subtracting coupons from longer-dated rungs.',
+      ),
+      GuideMetricEntry(
+        term: 'Real Cost',
+        meaning: 'Estimated purchase price today discounting principal and coupons at each rung’s real yield.',
+      ),
+    ],
+    pitfalls: [
+      'Annual-coupon math slightly approximates Treasury semi-annual cash flows.',
+      'Real-yield taxation of phantom CPI inflation adjustments applies inside taxable accounts.',
+    ],
+  ),
 };

@@ -30,6 +30,7 @@ import '../screens/portfolio_backtest_screen.dart';
 import '../screens/portfolio_optimizer_screen.dart';
 import '../screens/retirement_fire_screen.dart';
 import '../screens/retirement_guided_screen.dart';
+import '../screens/retirement_income_screen.dart';
 import '../screens/roth_traditional_screen.dart';
 import '../screens/tactical_allocation_screen.dart';
 import '../screens/template_gallery_screen.dart';
@@ -290,6 +291,17 @@ List<StudioTool> buildStudioTools() => [
     milestone: 'M6',
     isReady: true,
     builder: (_) => const RetirementGuidedScreen(),
+  ),
+  StudioTool(
+    id: 'retirement-income',
+    title: 'Social Security & TIPS Ladder',
+    shortTitle: 'SS & TIPS',
+    description:
+        'Single/married Social Security claiming optimizer (62–70) and cash-flow-matched real TIPS ladder.',
+    domain: StudioDomain.simulation,
+    milestone: 'P4',
+    isReady: true,
+    builder: (_) => const RetirementIncomeScreen(),
   ),
   StudioTool(
     id: 'retirement-fire',

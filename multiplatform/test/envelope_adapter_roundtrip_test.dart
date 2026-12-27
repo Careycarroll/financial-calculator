@@ -14,11 +14,13 @@ import 'package:financial_calculator/engine/adapters/portfolio_optimizer_json_ad
 import 'package:financial_calculator/engine/adapters/regime_switching_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/retirement_fire_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/roth_traditional_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/social_security_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/synthetic_benchmark_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tactical_allocation_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tail_risk_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_location_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_phase2_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tips_ladder_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/trading_friction_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tvm_loan_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/valuation_json_adapter.dart';
@@ -350,6 +352,8 @@ void main() {
       ('roth_traditional', {'yearsToRetirement': 25, 'annualContribution': 15000.0, 'grossIncome': 140000.0, 'filingStatus': 'marriedJoint'}, runRothTraditionalFromEnvelope),
       ('tax_location', {'rothDollars': 100000.0, 'traditionalDollars': 300000.0, 'taxableDollars': 200000.0, 'includeNiit': true}, runTaxLocationFromEnvelope),
       ('tax_phase2', {'mode': 'both', 'startingTraditional': 500000.0, 'gapYears': 5, 'horizonYears': 10}, runTaxPhase2FromEnvelope),
+      ('social_security', {'mode': 'married', 'primaryCurrentAge': 60, 'primaryMonthlyPia': 3200.0, 'spouseCurrentAge': 58, 'spouseMonthlyPia': 1800.0}, runSocialSecurityFromEnvelope),
+      ('tips_ladder', {'targetAnnualRealSpend': 60000.0, 'ladderYears': 12, 'flatRealYieldPct': 2.0, 'couponRatePct': 1.25}, runTipsLadderFromEnvelope),
       ('tvm_loan', {'mode': 'all', 'cashFlows': [-100000.0, 30000.0, 40000.0, 50000.0], 'principal': 350000.0}, runTvmLoanFromEnvelope),
       ('valuation', {'mode': 'both', 'sharePrice': 150.0, 'fcfPerShare': 7.5, 'revenue': 1000.0}, runValuationFromEnvelope),
     ];

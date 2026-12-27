@@ -30,6 +30,8 @@ const Map<String, String> kEnvelopeToolToStudioId = {
   'tail_risk': 'monte-carlo',
   'synthetic_benchmark': 'portfolio-backtest',
   'factor_xray': 'factor-xray',
+  'social_security': 'retirement-income',
+  'tips_ladder': 'retirement-income',
   'portfolio_drift': 'portfolio-drift-alerts',
 };
 
