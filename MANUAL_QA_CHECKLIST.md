@@ -1,6 +1,6 @@
 # Master Manual QA Checklist
 
-All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, P1 Waves 1–3, P2 Wave 1 `#282`, `#309`, `#314`, `#316`, P2 Wave 2 `#283`, `#285`, `#315`, and P2 Wave 3 `#277`–`#281`).
+All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (through P1 `#288`, P2 `#277`–`#285`/`#309`/`#314`–`#316`, P3 `#317`/`#318`/`#301`/`#287`/`#302`/`#291`–`#294`/`#310`, P4 `#300`/`#239`/`#299`/`#298`/`#244`/`#290`/`#240`/`#230`, and BYOK AI `#319`).
 Check off items as you go. Every Flutter studio in `multiplatform/` is grouped by its left-rail domain so you can test top-to-bottom in one pass or pick a domain per session.
 
 > **Legend**
@@ -454,7 +454,7 @@ cd multiplatform && dart run bin/financial_calc_cli.dart run portfolio_backtest 
 cd multiplatform && dart build cli -t bin/financial_calc_cli.dart
 ```
 
-- [ ] `list` prints all 24 calculation tools + 13 utility tools with zero Flutter imports.
+- [ ] `list` prints all **29** calculation tools + **14** read-only utility tools (plus 2 opt-in `--allow-writes` staging tools: `draft_hypothesis`, `pin_run`) with zero Flutter imports.
 - [ ] `run portfolio_backtest --as-of 2022-12 --memo` outputs Markdown with `| As-Of Cutoff | \`2022-12\` |`, `## Data Provenance`, and a real `snap_...` ID.
 - [ ] `dart build cli -t bin/financial_calc_cli.dart` produces `build/cli/macos_arm64/bundle/bin/financial_calc_cli` alongside `bundle/lib/` (keep them together).
 - [ ] *(Optional)* Wire `mcp` subcommand into an MCP client config (see `multiplatform/README.md`) and verify `tools/list` and a `calc_monte_carlo` call.
@@ -481,6 +481,7 @@ cd .. && npm test
 ```
 
 - [ ] `flutter analyze` clean (strict zero errors/warnings/infos; enforced across Web, Android, and macOS CI workflows under `#296`).
+- [ ] `flutter build web` succeeds (confirms JS/`dart2js` compatibility, including dual 32-bit FNV-1a fix in `engine_result_cache.dart`).
 - [ ] Full `flutter test` suite passes.
 - [ ] Web `npm test` suite passes *(archived under `legacy/`; no longer root-level — see `#297`)*.
 
@@ -551,6 +552,7 @@ All planned P1, P2, P3, and P4 issues (including **`#288`** OS keychain migratio
 - [ ] **Grounded Chat (`#319`):** Press `Cmd/Ctrl+K` → **Ask AI Assistant (BYOK)**, confirm privacy badge (`LOCAL ONLY` for Ollama vs. `CLOUD: <PROVIDER>`), ask `"retire at 58 with $80k spend and 3.5% inflation"`, verify grounded `runId` badge + **Open in Studio** button, and verify **Summarize w/ AI** appears in **10-K Compare Filing (Diff)** and **Ask AI** appears in **Scenario Compiler**.
 - [ ] **Backup Exclusion (`#287` + `#319`):** Export workspace backup JSON and confirm non-secret `aiSettings` (provider/model) is included while `api_key_ai_*` and `api_key_fred` are absent.
 - [ ] **Web Disabled (`#319`):** On Web, open **Ask AI Assistant** / **AI Settings** and verify direct cloud API keys are disabled with **Copy AI Prompt** fallback.
+- [ ] **Unit Tests (`#288` & `#319`):** `cd multiplatform && flutter test -r compact test/secure_key_store_test.dart test/ai_chat_service_test.dart test/workspace_backup_service_test.dart` passes (verifies migration, failed-write fallback, Web disabled policy, Gemini `x-goog-api-key` header, OpenAI/Anthropic/Ollama adapters, grounding, secret redaction, and backup exclusion).
 
 ---
 
