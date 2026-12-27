@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/factor_engine.dart';
 import '../services/factor_dataset_loader.dart';
 import '../engine/portfolio_backtest_engine.dart';
+import '../engine/tail_risk_engine.dart';
 import '../engine/timeseries_engine.dart';
 import '../services/ticker_universe_store.dart';
 import '../services/workspace_context.dart';
@@ -16,6 +17,7 @@ import '../widgets/factor_charts.dart';
 import '../models/saved_portfolio.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
+import '../widgets/tail_risk_advanced_card.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/market_snapshot_service.dart';
 import '../widgets/ticker_import_dialog.dart';
@@ -152,6 +154,28 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
       err = e.toString();
     }
 
+    final alignedAssetReturns = <List<double>>[];
+    final alignedWeights = <double>[];
+    List<double> focusReturns = const [];
+    if (res != null) {
+      final dateKeys = res.dates;
+      for (final f in activeFunds) {
+        final byDate = {for (final r in f.returns) r.date: r.ret};
+        final series = [for (final d in dateKeys) byDate[d] ?? 0.0];
+        alignedAssetReturns.add(series);
+        alignedWeights.add(
+          _ws.weightsPct[f.ticker] ??
+              (activeFunds.isEmpty ? 0.0 : 100.0 / activeFunds.length),
+        );
+        if (f.ticker == res.focusTicker) {
+          focusReturns = series;
+        }
+      }
+      if (focusReturns.isEmpty && alignedAssetReturns.isNotEmpty) {
+        focusReturns = alignedAssetReturns.first;
+      }
+    }
+
     return StudioScaffold(
       captureKey: _pageCaptureKey,
       title: 'Time-Series & Tail-Risk Workbench',
@@ -216,6 +240,19 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
                   jsonPayload: {
                     'tickers': res.tickers,
                     'rollingWindow': res.rollingWindowMonths,
+                    if (focusReturns.length >= 5)
+                      'cornishFisher95': () {
+                        final cf = computeCornishFisherVar(focusReturns);
+                        return {
+                          'focusTicker': res!.focusTicker,
+                          'gaussianVar': cf.gaussianVar,
+                          'cornishFisherVar': cf.cornishFisherVar,
+                          'historicalVar': cf.historicalVar,
+                          'historicalCvar': cf.historicalCvar,
+                          'cfMonotonic': cf.cfMonotonic,
+                          'lag1AbsAutocorr': cf.moments.lag1AbsAutocorr,
+                        };
+                      }(),
                   },
                 ),
         ),
@@ -361,6 +398,20 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
                     storageId: 'aa_ret_hist',
                     bins: _buildHistogramBins(res.focusMonthlyReturnsPct),
                   ),
+                ),
+              ),
+              DashboardItem(
+                id: 'aa_advanced_tail_risk',
+                title: 'Advanced Tail Risk (CF / Bootstrap / Copula)',
+                defaultFullWidth: true,
+                defaultRows: 12,
+                canAutoFit: true,
+                child: TailRiskAdvancedCard(
+                  focusTicker: res.focusTicker,
+                  focusReturns: focusReturns,
+                  assetTickers: res.tickers,
+                  alignedAssetReturns: alignedAssetReturns,
+                  assetWeights: alignedWeights,
                 ),
               ),
             ],

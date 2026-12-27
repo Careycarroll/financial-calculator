@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/dynamic_withdrawal_engine.dart';
 import '../engine/retirement_fire_engine.dart';
 import '../models/sensitivity_grid.dart';
 import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import '../widgets/customizable_dashboard_grid.dart';
+import '../widgets/dynamic_withdrawal_card.dart';
 import '../widgets/factor_charts.dart';
 import '../widgets/sensitivity_heatmap_card.dart';
 import '../widgets/export_menu_button.dart';
@@ -46,6 +48,7 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
   double _ssAnnual = 28000;
   int _ssStartYear = 5;
   double _healthcareShock = 12000;
+  List<WithdrawalStrategyResult>? _dynamicWithdrawalResults;
 
   String _fmtK(double v) => v >= 1e6
       ? '\$${(v / 1e6).toStringAsFixed(2)}M'
@@ -116,6 +119,19 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
             outputs: {
               'regularFireTarget': fire.regularFireTarget,
               'probReachFiByTargetAgePct': fire.probReachFiByTargetAgePct,
+              if (_dynamicWithdrawalResults != null)
+                'dynamicWithdrawalStrategies': [
+                  for (final s in _dynamicWithdrawalResults!)
+                    {
+                      'strategy': s.strategy.name,
+                      'fixedHorizonSurvivalRate': s.fixedHorizonSurvivalRate,
+                      'mortalityWeightedSurvivalRate':
+                          s.mortalityWeightedSurvivalRate,
+                      'p50AnnualSpend': s.p50AnnualSpend,
+                      'worst5PctAnnualSpend': s.worst5PctAnnualSpend,
+                      'endingWealthP50': s.endingWealthP50,
+                    },
+                ],
             },
           ),
           onImportEnvelope: (env) {
@@ -148,6 +164,12 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
             ['Prob Reach FI Pct', fire.probReachFiByTargetAgePct.toStringAsFixed(1)],
             ['Years to FI', fire.yearsToFi.toStringAsFixed(1)],
             ['Savings Rate Pct', fire.savingsRatePct.toStringAsFixed(1)],
+            if (_dynamicWithdrawalResults != null)
+              for (final s in _dynamicWithdrawalResults!)
+                [
+                  'Dynamic ${s.strategy.name} Longevity Surv Pct',
+                  (s.mortalityWeightedSurvivalRate * 100).toStringAsFixed(1),
+                ],
           ],
           jsonPayload: {
             'currentAge': _currentAge,
@@ -158,6 +180,24 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
             'regularFireTarget': fire.regularFireTarget,
             'probReachFiByTargetAgePct': fire.probReachFiByTargetAgePct,
             'yearsToFi': fire.yearsToFi,
+            if (_dynamicWithdrawalResults != null)
+              'dynamicWithdrawalStrategies': [
+                for (final s in _dynamicWithdrawalResults!)
+                  {
+                    'strategy': s.strategy.name,
+                    'mortalityTable': s.mortalityTable.name,
+                    'fixedHorizonSurvivalRate': s.fixedHorizonSurvivalRate,
+                    'mortalityWeightedSurvivalRate':
+                        s.mortalityWeightedSurvivalRate,
+                    'meanAnnualSpend': s.meanAnnualSpend,
+                    'p50AnnualSpend': s.p50AnnualSpend,
+                    'worst5PctAnnualSpend': s.worst5PctAnnualSpend,
+                    'spendingVolatility': s.spendingVolatility,
+                    'endingWealthP5': s.endingWealthP5,
+                    'endingWealthP50': s.endingWealthP50,
+                    'endingWealthP95': s.endingWealthP95,
+                  },
+              ],
           },
         ),
       ),
@@ -622,6 +662,23 @@ class _RetirementFireScreenState extends State<RetirementFireScreen> {
                       ],
                     );
                   }).toList(),
+                ),
+              ),
+              DashboardItem(
+                id: 'fire_dd_dynamic_compare',
+                title: 'Dynamic Withdrawal & Longevity Comparison',
+                defaultFullWidth: true,
+                defaultRows: 11,
+                canAutoFit: true,
+                child: DynamicWithdrawalCard(
+                  initialBalance: _retBalance,
+                  initialWithdrawalRate: _annualWithdrawal / _retBalance,
+                  horizonYears: 30,
+                  meanRealReturn: realRetPct / 100.0,
+                  annualVol: _annualVolPct / 100.0,
+                  useFatTails: _fatTails,
+                  startAge: _retirementAge,
+                  onResultsUpdated: (list) => _dynamicWithdrawalResults = list,
                 ),
               ),
             ],

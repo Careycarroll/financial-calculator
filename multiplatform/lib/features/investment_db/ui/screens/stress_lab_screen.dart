@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../widgets/regime_switching_card.dart';
 import '../../data/backtest_engine.dart';
 import '../../data/market_db.dart';
 
@@ -201,6 +202,12 @@ class _StressLabScreenState extends State<StressLabScreen> {
                     const SizedBox(height: 14),
                     _buildChart(_result!),
                   ],
+                  const SizedBox(height: 14),
+                  RegimeSwitchingCard(
+                    presetWeights: weights,
+                    presetName: _preset,
+                    initialBalance: 10000.0,
+                  ),
                 ],
           ),
         ),
