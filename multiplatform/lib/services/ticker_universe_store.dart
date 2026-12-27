@@ -87,10 +87,16 @@ class TickerUniverseStore extends ChangeNotifier {
           _folderIndex = await scanner.scanLocalTickerFolder(_folderPath!);
         }
       } catch (e) {
+        _folderPath = null;
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove(_folderPrefsKey);
+        } catch (_) {}
         DiagnosticsLog.reportRecoverable(
           'TickerUniverse',
-          'Failed to restore local folder path',
+          'Cleared missing local folder path',
           e,
+          isError: false,
         );
       }
     }
