@@ -9,6 +9,7 @@ import 'navigation/studio_registry.dart';
 import 'features/investment_db/data/auto_import_service.dart';
 import 'models/tool_io_envelope.dart';
 import 'screens/home_studios_screen.dart';
+import 'services/ai_provider_config.dart';
 import 'services/balance_sheet_store.dart';
 import 'services/deep_link_bridge.dart';
 import 'services/diagnostics_log.dart';
@@ -23,6 +24,8 @@ import 'services/run_journal_service.dart';
 import 'services/tax_lots_store.dart';
 import 'services/workspace_context.dart';
 import 'theme/app_theme.dart';
+import 'widgets/ai_chat_dialog.dart';
+import 'widgets/ai_settings_dialog.dart';
 import 'widgets/command_palette_dialog.dart';
 import 'widgets/scenario_compiler_dialog.dart';
 import 'widgets/studio_guide_dialog.dart';
@@ -161,6 +164,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     BalanceSheetStore.instance.ensureLoaded();
     TaxLotsStore.instance.ensureLoaded();
     PipelineRecipeStore.instance.ensureLoaded();
+    AiProviderConfig.instance.ensureLoaded();
     AutoImportService.instance.loadAndMaybeRun();
     McpInboxService.instance.drainIfPresent();
     WorkspaceContext.instance.addListener(_onWorkspaceNav);
@@ -312,6 +316,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           subtitle: 'Compile shock prompts into validated tool or pipeline JSON',
           icon: Icons.auto_fix_high,
           onExecute: () => showScenarioCompilerDialog(
+            context,
+            onOpenStudio: _openToolById,
+          ),
+        ),
+        CommandPaletteAction(
+          id: 'ask-ai-assistant',
+          label: 'Ask AI Assistant (BYOK)',
+          subtitle: 'Chat with Gemini, OpenAI, Claude, or local Ollama',
+          icon: Icons.chat_bubble_outline,
+          onExecute: () => showAiChatDialog(
             context,
             onOpenStudio: _openToolById,
           ),
@@ -1432,6 +1446,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           onPressed: () {
                             Navigator.of(ctx).pop();
                             showWorkspaceBackupDialog(context);
+                          },
+                        ),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.smart_toy_outlined, size: 16),
+                          label: const Text(
+                            'AI Assistant (BYOK)',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            showAiSettingsDialog(context);
                           },
                         ),
                       ],

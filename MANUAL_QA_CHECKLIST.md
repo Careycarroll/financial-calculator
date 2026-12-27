@@ -541,14 +541,16 @@ Ready to commit & QA:
 
 ---
 
-## Part F — Currently Open Issues (Not Yet Implemented)
+## Part F — Keychain & BYOK AI Assistant Verification (`#288`, `#319`)
 
-All P1, P2, P3, and P4 issues (including **`#288`** OS keychain migration!) are now implemented locally; only **`#319`** (multi-provider BYOK AI assistant — desktop/mobile only, reusing `#288` `SecureKeyStore`) remains open.
+All planned P1, P2, P3, and P4 issues (including **`#288`** OS keychain migration and **`#319`** multi-provider BYOK AI assistant!) are now implemented locally.
 
-### Keychain Verification (`#288`)
-- [ ] **macOS/Android:** Save a FRED key in **Markets → DB Setup → Step 3**, restart app, confirm key persists, status says *"Secured in OS Keychain / Keystore"*, and `api_key_fred` is absent from `~/Library/Preferences/...plist`. Confirm **no `.env` fallback** is used by `Macro Calendar` or `EventSyncService`.
-- [ ] **Clear Key:** Click **Clear FRED Key**, restart app, confirm field stays empty.
-- [ ] **Web:** Open **DB Setup** (or future `#319` AI Settings) on Web and confirm API key entry is disabled with the security notice.
+- [ ] **Keychain (`#288`) — macOS/Android:** Save a FRED key in **Markets → DB Setup → Step 3**, restart app, confirm key persists, status says *"Secured in OS Keychain / Keystore"*, and `api_key_fred` is absent from `~/Library/Preferences/...plist`. Confirm **no `.env` fallback** is used by `Macro Calendar` or `EventSyncService`.
+- [ ] **Keychain (`#288`) — Clear Key & Web:** Click **Clear FRED Key**, restart app, confirm field stays empty. On Web, open **DB Setup** and confirm API key entry is disabled with the security notice.
+- [ ] **BYOK AI Assistant (`#319`):** Open **Settings → AI Assistant (BYOK)**, test switching between **Google Gemini**, **OpenAI (GPT)**, **Anthropic (Claude)**, **Ollama (Local)**, and **OpenAI-Compatible**, save a key (or run local Ollama with no key), and click **Test Connection**.
+- [ ] **Grounded Chat (`#319`):** Press `Cmd/Ctrl+K` → **Ask AI Assistant (BYOK)**, confirm privacy badge (`LOCAL ONLY` for Ollama vs. `CLOUD: <PROVIDER>`), ask `"retire at 58 with $80k spend and 3.5% inflation"`, verify grounded `runId` badge + **Open in Studio** button, and verify **Summarize w/ AI** appears in **10-K Compare Filing (Diff)** and **Ask AI** appears in **Scenario Compiler**.
+- [ ] **Backup Exclusion (`#287` + `#319`):** Export workspace backup JSON and confirm non-secret `aiSettings` (provider/model) is included while `api_key_ai_*` and `api_key_fred` are absent.
+- [ ] **Web Disabled (`#319`):** On Web, open **Ask AI Assistant** / **AI Settings** and verify direct cloud API keys are disabled with **Copy AI Prompt** fallback.
 
 ---
 

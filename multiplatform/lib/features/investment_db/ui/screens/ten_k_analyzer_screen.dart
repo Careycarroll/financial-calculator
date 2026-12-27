@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,7 @@ import '../../data/sec_analyzer_service.dart';
 import '../../data/sec_filing_diff_service.dart';
 import '../../data/sec_statements_service.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../../widgets/ai_chat_dialog.dart';
 
 class TenKAnalyzerScreen extends StatefulWidget {
   final String ticker;
@@ -542,6 +544,16 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
                 },
                 icon: const Icon(Icons.copy_all_outlined, size: 16),
                 label: const Text('Copy AI Prompt'),
+              ),
+            if (rep != null && !kIsWeb)
+              OutlinedButton.icon(
+                onPressed: () => showAiChatDialog(
+                  context,
+                  initialPrompt:
+                      SecFilingDiffService.buildFilingDiffAiPrompt(rep),
+                ),
+                icon: const Icon(Icons.smart_toy_outlined, size: 16),
+                label: const Text('Summarize w/ AI'),
               ),
           ],
         ),

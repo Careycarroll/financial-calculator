@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../cli/scenario_compiler.dart';
 import '../navigation/deep_link.dart';
 import '../theme/app_theme.dart';
+import 'ai_chat_dialog.dart';
 
 /// Opens the local-first Natural-Language Scenario Compiler dialog (#230).
 /// Zero embedded LLM API keys — compiles structured prompts deterministically
@@ -203,6 +204,20 @@ class _ScenarioCompilerDialogState extends State<ScenarioCompilerDialog> {
         ),
       ),
       actions: [
+        if (res != null)
+          TextButton.icon(
+            onPressed: () {
+              final prompt = _promptCtrl.text.trim();
+              Navigator.pop(context);
+              showAiChatDialog(
+                context,
+                initialPrompt: prompt,
+                onOpenStudio: widget.onOpenStudio,
+              );
+            },
+            icon: const Icon(Icons.smart_toy_outlined, size: 16),
+            label: const Text('Ask AI'),
+          ),
         if (res != null)
           TextButton.icon(
             onPressed: () => _copy('AI prompt', res.aiPromptFallback),

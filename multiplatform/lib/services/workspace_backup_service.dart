@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/market_hypothesis.dart';
 import '../models/saved_portfolio.dart';
+import 'ai_provider_config.dart';
 import 'balance_sheet_store.dart';
 import 'diagnostics_log.dart';
 import 'display_settings.dart';
@@ -35,6 +36,7 @@ class WorkspaceBackupPreview {
   final bool hasBalanceSheet;
   final int taxLotCount;
   final int pipelineRecipeCount;
+  final bool hasAiSettings;
   final int displaySettingCount;
   final bool hasInstitutionalChartPrefs;
   final bool hasTickerFolder;
@@ -59,6 +61,7 @@ class WorkspaceBackupPreview {
     this.hasBalanceSheet = false,
     this.taxLotCount = 0,
     this.pipelineRecipeCount = 0,
+    this.hasAiSettings = false,
     this.displaySettingCount = 0,
     this.hasInstitutionalChartPrefs = false,
     this.hasTickerFolder = false,
@@ -81,6 +84,7 @@ class WorkspaceBackupPreview {
       !hasBalanceSheet &&
       taxLotCount == 0 &&
       pipelineRecipeCount == 0 &&
+      !hasAiSettings &&
       displaySettingCount == 0 &&
       !hasInstitutionalChartPrefs &&
       !hasTickerFolder &&
@@ -103,6 +107,7 @@ class WorkspaceBackupPreview {
         if (hasBalanceSheet) 'Personal balance sheet snapshot',
         if (taxLotCount > 0) '$taxLotCount tax lot(s)',
         if (pipelineRecipeCount > 0) '$pipelineRecipeCount pipeline recipe(s)',
+        if (hasAiSettings) 'AI provider & model preferences (no API keys)',
         if (displaySettingCount > 0) '$displaySettingCount display setting(s)',
         if (hasInstitutionalChartPrefs) 'Institutional chart preferences',
         if (hasTickerFolder) 'Local ticker folder path',
@@ -147,6 +152,7 @@ class WorkspaceBackupService {
   static const String _balanceSheetKey = 'fc_balance_sheet_v1';
   static const String _taxLotsKey = 'fc_tax_lots_v1';
   static const String _pipelineRecipesKey = 'fc_pipeline_recipes_v1';
+  static const String _aiSettingsKey = 'fc_ai_settings_v1';
   static const String _syntheticBenchmarksKey = 'fc_synthetic_benchmarks_v1';
   static const String _displayPrefix = 'fc_display_';
   static const String _instChartPrefsKey = 'fc_markets_inst_chart_prefs_v1';
@@ -199,6 +205,7 @@ class WorkspaceBackupService {
     'balanceSheet',
     'taxLots',
     'pipelineRecipes',
+    'aiSettings',
     'syntheticBenchmarks',
     'displaySettings',
     'institutionalChartPrefs',
@@ -225,6 +232,7 @@ class WorkspaceBackupService {
         key == _balanceSheetKey ||
         key == _taxLotsKey ||
         key == _pipelineRecipesKey ||
+        key == _aiSettingsKey ||
         key == _syntheticBenchmarksKey ||
         key == _instChartPrefsKey ||
         key == _tickerFolderKey) {
@@ -332,6 +340,12 @@ class WorkspaceBackupService {
     final rawPipes = sp.getString(_pipelineRecipesKey);
     if (rawPipes != null && rawPipes.trim().isNotEmpty) {
       stores['pipelineRecipes'] = jsonDecode(rawPipes);
+    }
+
+    // Non-secret AI provider/model preferences (#319)
+    final rawAi = sp.getString(_aiSettingsKey);
+    if (rawAi != null && rawAi.trim().isNotEmpty) {
+      stores['aiSettings'] = jsonDecode(rawAi);
     }
 
     // Synthetic benchmarks
@@ -529,6 +543,7 @@ class WorkspaceBackupService {
       pipelineRecipeCount: sanitized['pipelineRecipes'] is List
           ? (sanitized['pipelineRecipes'] as List).length
           : 0,
+      hasAiSettings: sanitized['aiSettings'] is Map,
       displaySettingCount: displayMap is Map ? displayMap.length : 0,
       hasInstitutionalChartPrefs: sanitized['institutionalChartPrefs'] is Map,
       hasTickerFolder: sanitized['tickerUniverseFolder'] is String &&
@@ -638,6 +653,12 @@ class WorkspaceBackupService {
       await _applyPipelineRecipes(sp, rawPipes, mode: mode);
     }
 
+    // 5e. Non-secret AI provider settings (#319)
+    final aiSettings = stores['aiSettings'];
+    if (aiSettings is Map) {
+      await sp.setString(_aiSettingsKey, jsonEncode(aiSettings));
+    }
+
     // 6. Synthetic benchmarks
     final synth = stores['syntheticBenchmarks'];
     if (synth is List) {
@@ -721,6 +742,7 @@ class WorkspaceBackupService {
         BalanceSheetStore.instance.reload(),
         TaxLotsStore.instance.reload(),
         PipelineRecipeStore.instance.reload(),
+        AiProviderConfig.instance.reload(),
         SyntheticBenchmarkStore.instance.reload(),
         DisplaySettings.instance.reload(),
         TickerUniverseStore.instance.reloadFolderPreference(),
