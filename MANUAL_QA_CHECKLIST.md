@@ -1,6 +1,6 @@
 # Master Manual QA Checklist
 
-All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, Wave 1 `#289`, `#303`, `#305`, `#307`, `#311`, Wave 2 `#286`, `#306`, `#312`, `#313`, and Wave 3 `#295`, `#296`, `#297`, `#304`).
+All-in-one hands-on testing playbook covering **every closed or shipped GitHub issue** in `financial-calculator` (from `#1` through `#276`, including `#218`, `#220`, `#223`, `#226`, `#243`, `#231`, `#241`, P1 Waves 1–3, and P2 Wave 1 `#282`, `#309`, `#314`, `#316`).
 Check off items as you go. Every Flutter studio in `multiplatform/` is grouped by its left-rail domain so you can test top-to-bottom in one pass or pick a domain per session.
 
 > **Legend**
@@ -41,7 +41,7 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
 - [ ] **Dual-panel Ticker Picker (`#227`):** On any ticker studio (plus **Monte Carlo → Holdings** and **Journal → New Thesis**), click `manage_search`. Confirm Market DB + loaded/imported multi-select search appears on the left (stays open as you add multiple tickers) and saved portfolios appear on the right.
 - [ ] **Portfolio Saver & persistence (`#194`, `#312`, `337b0b5`):** Save a custom portfolio with weights + benchmark, restart the app, and confirm it persists and loads cleanly via **Portfolios** in `⋮` or the Ticker Picker. Star a portfolio as base startup portfolio and confirm the star persists across restarts; then remove a ticker or load a different basket and confirm `_basePortfolioId` clears cleanly and stale removed-ticker weights do not linger in `SharedPreferences`.
 - [ ] **Multi-format Export Engine (`#195`):** Open `⋮ → Export` on a chart/table studio (e.g., **Backtest** or **Optimizer**) and verify CSV, JSON, XLSX, PNG, and PDF exports complete cleanly without errors.
-- [ ] **JSON I/O & compact replay tokens (`#228`, `#261`):** Open `⋮ → JSON I/O → Export JSON`. Click **Token** (copies compressed `z1:`/`j1:` token), **Min**, **Memo**, and **JSON**. Switch to **Import JSON**, paste the copied token, and click **Apply JSON / Token** — confirm it decodes and applies cleanly. Also test **Load Example**.
+- [ ] **JSON I/O, compact replay tokens, AI Prompt & RunDiff preview (`#228`, `#261`, `#316`, `128b35e`):** Open `⋮ → JSON I/O → Export JSON`. Click **Token** (copies compressed `z1:`/`j1:` token), **Min**, **Memo**, and **JSON**. Switch to **Import JSON**, click **Copy AI Prompt** and confirm the clipboard includes the tool description, decimal/percent unit rules, active `AssumptionAuditor` flags, example inputs, and live envelope JSON. Paste a modified envelope or token, click **Preview Import**, confirm `RunDiff` deltas + audit flags display without mutating studio state, test **Back**, then click **Preview Import → Confirm & Apply**. Also test **Load Example** and confirm pasting the AI prompt template shows a clear guard error.
 - [ ] **Global Point-in-Time `As-Of` cutoff & data provenance (`#243`, `7e1be44`):**
   - [ ] Click **`As-Of: Live`** in the top workspace bar; pick a preset (e.g., `2022-12`) or type `YYYY-MM` / `YYYY-MM-DD`, click **Apply**, and confirm the pill turns amber (`PIT: 2022-12`) and persists across app restarts.
   - [ ] Switch across 2–3 ticker studios (e.g., **Backtest**, **Factor Lab**, **Optimizer**, **Tactical**, **DCA**) and confirm observations strictly stop at `<= 2022-12` (no look-ahead leakage; cached studios recompute immediately).
@@ -66,7 +66,7 @@ Covers `#193`, `#194`, `#195`, `#204`, `#218`, `#220`, `#221`, `#227`, `#228`, `
   - [ ] Confirm **Customize Grid** toolbar appears on all 22 chart screens (31 unique `storageKey`s across tabs/modes), while Scorecards, BLUF banners, and mode `SegmentedButton`s stay pinned above the grid.
   - [ ] Drag/resize chart cards shorter and taller (including with `#220` `ChartTypeSwitcher` pills visible) and confirm all 14 chart widgets scale cleanly via `DashboardCardSizeScope` without clipping or dead space.
   - [ ] Confirm table and heatmap cards (`AnalyticsTableCard`, `CorrelationHeatmapGrid`, `SensitivityHeatmapCard`) auto-fit cleanly, and switching `SegmentedButton` tabs loads independent layouts.
-- [ ] **`#243` / `#286` Run Journal storage & warnings (`337b0b5`):** Open **Journal → Runs & Diff**, confirm the storage-usage chip (e.g., `1.2 KB / 4 MB`) renders beside **Clear Unpinned**, existing `v1` pinned runs migrate transparently to `v2` (`z1:` compressed on macOS preserving `provenance`, `warnings`, `errors`, and `outputs`), and pinning a run shows a SnackBar error instead of falsely marking it pinned if storage rejects the write.
+- [ ] **`#243` / `#286` / `#282` Run Journal storage, Cross-Engine Sanity & warnings (`337b0b5`, `128b35e`):** Open **Journal → Runs & Diff**, confirm the storage-usage chip (e.g., `1.2 KB / 4 MB`) renders beside **Clear Unpinned**, existing `v1` pinned runs migrate transparently to `v2` (`z1:` compressed on macOS preserving `provenance`, `warnings`, `errors`, and `outputs`), and pinning a run shows a SnackBar error instead of falsely marking it pinned if storage rejects the write. Select two runs from different tools (e.g., **Backtest** vs **CAPM** or **Factor Lab**) and confirm the **Cross-Engine Sanity** pass/mismatch banner checks overlapping metrics (`annualReturn`, `volatility`, `sharpe`, `maxDrawdown`, `alpha`, `beta`).
 
 ---
 
@@ -375,6 +375,7 @@ cd multiplatform && flutter test \
 ```bash
 # Contracts, determinism, sanity checks, golden files & studio stress tests
 cd multiplatform && flutter test \
+  test/adapter_cache_and_sanity_test.dart \
   test/assumption_auditor_test.dart \
   test/chart_type_switcher_test.dart \
   test/cross_engine_sanity_test.dart \
@@ -389,6 +390,7 @@ cd multiplatform && flutter test \
   test/institutional_market_chart_test.dart \
   test/market_db_pipeline_e2e_test.dart \
   test/market_snapshot_service_test.dart \
+  test/mcp_contract_test.dart \
   test/mcp_server_test.dart \
   test/monthly_return_aggregator_test.dart \
   test/numeric_watchdog_adapters_test.dart \
@@ -402,6 +404,7 @@ cd multiplatform && flutter test \
   test/sync_service_test.dart \
   test/tool_io_envelope_test.dart \
   test/tool_io_golden_test.dart \
+  test/tool_json_io_dialog_test.dart \
   test/workspace_context_test.dart \
   -r compact
 ```
@@ -417,6 +420,9 @@ cd multiplatform && flutter test \
 - [ ] **`#312`** `WorkspaceContext` `basePortfolioId` removal on `null`/`resetDefaults()`/basket mutation, `preserveBasePortfolio`, and `_weightsPct` pruning (`workspace_context_test.dart`).
 - [ ] **`#286` & `#306`** `RunJournalService` `v1 -> v2` `z1:` migration preserving `provenance`/`warnings`, fault-isolated corrupt-entry skipping, write-failure surfacing, and `DiagnosticsLog.reportRecoverable` (`run_journal_service_test.dart`).
 - [ ] **`#304`** Clearing `StudioScaffold.activeActionsTrigger` / `activeGuide` on switch from a cached `IndexedStack` studio to a plain view, then restoring on return (`studio_chrome_switch_test.dart`).
+- [ ] **`#309` & `#282`** Bounded `EngineResultCache` hit/miss + series-change invalidation across all 6 remaining adapters and canonical nested `CrossEngineSanity` metric comparisons (`adapter_cache_and_sanity_test.dart`).
+- [ ] **`#314`** Schema vs example input validation, full in-process MCP JSON-RPC round-trips across all 7 calc tools + 3 utilities (incl. `cross_engine_sanity`), notification silence, `asOfDate` look-ahead guard, `safeForAutomation` critical flag, and `NumericWatchdog` adapter coverage (`mcp_contract_test.dart`).
+- [ ] **`#316`** `buildToolAiPrompt` output, **Copy AI Prompt** clipboard action, and 2-step **Preview Import → Back → Confirm & Apply** flow (`tool_json_io_dialog_test.dart`).
 
 ### Headless CLI & MCP Smoke Check (`#231`, `21de6a9` / `9953072`)
 
@@ -470,7 +476,7 @@ The vanilla JS web app issues (`#1`–`#182`) were largely ported to `multiplatf
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, Wave 1 `#289`, `#303`, `#305`, `#307`, `#311`, Wave 2 `#286`, `#306`, `#312`, `#313`, and Wave 3 `#295`, `#296`, `#297`, `#304` are shipped on `main` and ready to close after QA; `#288` FRED keychain migration remains open/deferred):
+Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, and P2 Wave 1 `#282`, `#309`, `#314`, `#316` are shipped on `main` and ready to close after QA; `#288` FRED keychain migration remains deferred):
 
 - `#230` — Natural-language scenario compiler for tool inputs
 - `#239` — Personal balance sheet integration
