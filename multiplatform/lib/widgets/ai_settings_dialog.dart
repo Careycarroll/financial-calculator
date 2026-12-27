@@ -34,6 +34,8 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
   AiProvider _provider = AiProvider.gemini;
   bool _obscureKey = true;
   bool _testing = false;
+  bool _fetchingModels = false;
+  final Map<AiProvider, List<String>> _fetchedModelsByProvider = {};
   String _status = '';
   bool _statusIsError = false;
 
@@ -116,6 +118,39 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
     });
   }
 
+  Future<void> _fetchModels() async {
+    setState(() {
+      _fetchingModels = true;
+      _status = 'Fetching available models…';
+      _statusIsError = false;
+    });
+    try {
+      final models = await _chatService.listModels(
+        provider: _provider,
+        baseUrl: _provider.supportsCustomBaseUrl
+            ? _urlCtrl.text
+            : _provider.defaultBaseUrl,
+        apiKey: _keyCtrl.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _fetchedModelsByProvider[_provider] = models;
+        _fetchingModels = false;
+        _status = models.isEmpty
+            ? 'Provider returned no matching models.'
+            : 'Loaded ${models.length} model(s) for ${_provider.shortLabel}.';
+        _statusIsError = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _fetchingModels = false;
+        _status = AiChatService.sanitizeSecret('$e', _keyCtrl.text);
+        _statusIsError = true;
+      });
+    }
+  }
+
   Future<void> _testConnection() async {
     setState(() {
       _testing = true;
@@ -192,7 +227,55 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                   border: const OutlineInputBorder(),
                   isDense: true,
                 ),
+                onChanged: (_) => setState(() {}),
               ),
+              if ((_fetchedModelsByProvider[_provider] ?? const []).isNotEmpty) ...[
+                const SizedBox(height: 8),
+                () {
+                  final list = _fetchedModelsByProvider[_provider]!;
+                  final current = _modelCtrl.text.trim();
+                  final inList = list.contains(current);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('models_${_provider.name}_${list.length}'),
+                        initialValue: inList ? current : null,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: 'Available Models (${list.length})',
+                          hintText: 'Choose a model',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: [
+                          for (final m in list)
+                            DropdownMenuItem(
+                              value: m,
+                              child: Text(m, overflow: TextOverflow.ellipsis),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            setState(() => _modelCtrl.text = v);
+                          }
+                        },
+                      ),
+                      if (current.isNotEmpty && !inList)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'Current model not listed by provider — select one above or keep custom ID.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.warning,
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                }(),
+              ],
               if (_provider.supportsCustomBaseUrl) ...[
                 const SizedBox(height: 10),
                 TextField(
@@ -242,6 +325,20 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                       onPressed: _clearKey,
                       child: const Text('Clear Key'),
                     ),
+                  OutlinedButton.icon(
+                    onPressed: (_fetchingModels ||
+                            (webDisabled && _provider.requiresApiKey))
+                        ? null
+                        : _fetchModels,
+                    icon: _fetchingModels
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh, size: 16),
+                    label: const Text('Fetch Models'),
+                  ),
                   OutlinedButton.icon(
                     onPressed: (_testing || (webDisabled && _provider.requiresApiKey))
                         ? null

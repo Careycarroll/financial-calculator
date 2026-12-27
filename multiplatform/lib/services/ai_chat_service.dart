@@ -75,6 +75,18 @@ class AiChatService {
 
   final http.Client _client;
   static const Duration _defaultTimeout = Duration(seconds: 30);
+  static const Duration _listModelsTimeout = Duration(seconds: 15);
+  static const List<String> _openAiExcludedTokens = [
+    'embedding',
+    'whisper',
+    'tts',
+    'dall-e',
+    'moderation',
+    'sora',
+    'gpt-image',
+    'babbage',
+    'davinci',
+  ];
 
   static const String _baseSystemPrompt =
       'You are an analytical assistant embedded inside the Financial Intelligence '
@@ -87,6 +99,151 @@ class AiChatService {
     final s = secret?.trim() ?? '';
     if (s.isEmpty) return text;
     return text.replaceAll(s, '[REDACTED]');
+  }
+
+  /// Fetches available model IDs from [provider] using [apiKey] (or no key
+  /// for local Ollama). Results are deduplicated and sorted alphabetically.
+  Future<List<String>> listModels({
+    required AiProvider provider,
+    required String baseUrl,
+    required String apiKey,
+  }) async {
+    final cleanKey = apiKey.trim();
+    if (provider.requiresApiKey &&
+        provider != AiProvider.openAiCompatible &&
+        cleanKey.isEmpty) {
+      throw StateError(
+        'No API key entered for ${provider.label}. Enter or save a key first.',
+      );
+    }
+    final cleanBase = baseUrl.trim().endsWith('/')
+        ? baseUrl.trim().substring(0, baseUrl.trim().length - 1)
+        : baseUrl.trim();
+
+    try {
+      final rawIds = switch (provider) {
+        AiProvider.gemini => await _listGeminiModels(cleanBase, cleanKey),
+        AiProvider.openAi =>
+          await _listOpenAiModels(provider, cleanBase, cleanKey, filter: true),
+        AiProvider.openAiCompatible =>
+          await _listOpenAiModels(provider, cleanBase, cleanKey, filter: false),
+        AiProvider.anthropic =>
+          await _listAnthropicModels(cleanBase, cleanKey),
+        AiProvider.ollama => await _listOllamaModels(cleanBase),
+      };
+      final unique = rawIds
+          .map((id) => id.trim())
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
+      return unique;
+    } on TimeoutException {
+      throw StateError(
+        '${provider.label} model list timed out after ${_listModelsTimeout.inSeconds}s.',
+      );
+    } catch (e) {
+      if (e is StateError) rethrow;
+      final hint =
+          provider.isLocal ? ' Is Ollama running at $cleanBase?' : '';
+      throw StateError(
+        sanitizeSecret(
+          '${provider.label} failed to list models: $e.$hint',
+          cleanKey,
+        ),
+      );
+    }
+  }
+
+  Future<List<String>> _listGeminiModels(String baseUrl, String apiKey) async {
+    final uri = Uri.parse('$baseUrl/v1beta/models');
+    final resp = await _client
+        .get(
+          uri,
+          headers: {'x-goog-api-key': apiKey},
+        )
+        .timeout(_listModelsTimeout);
+    _checkHttp(AiProvider.gemini, resp, apiKey);
+    final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
+    final models = (decoded['models'] as List?) ?? const [];
+    final out = <String>[];
+    for (final item in models) {
+      if (item is! Map) continue;
+      final methods = (item['supportedGenerationMethods'] as List?) ?? const [];
+      final supportsGen = methods.any((m) => m.toString() == 'generateContent');
+      if (!supportsGen) continue;
+      final name = item['name']?.toString() ?? '';
+      if (name.isEmpty) continue;
+      out.add(name.startsWith('models/') ? name.substring(7) : name);
+    }
+    return out;
+  }
+
+  Future<List<String>> _listOpenAiModels(
+    AiProvider provider,
+    String baseUrl,
+    String apiKey, {
+    required bool filter,
+  }) async {
+    final uri = Uri.parse('$baseUrl/v1/models');
+    final headers = <String, String>{
+      if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+    };
+    final resp = await _client
+        .get(uri, headers: headers)
+        .timeout(_listModelsTimeout);
+    _checkHttp(provider, resp, apiKey);
+    final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
+    final data = (decoded['data'] as List?) ?? const [];
+    final out = <String>[];
+    for (final item in data) {
+      if (item is! Map) continue;
+      final id = item['id']?.toString().trim() ?? '';
+      if (id.isEmpty) continue;
+      if (filter) {
+        final lower = id.toLowerCase();
+        if (_openAiExcludedTokens.any(lower.contains)) continue;
+      }
+      out.add(id);
+    }
+    return out;
+  }
+
+  Future<List<String>> _listAnthropicModels(
+    String baseUrl,
+    String apiKey,
+  ) async {
+    final uri = Uri.parse('$baseUrl/v1/models');
+    final resp = await _client
+        .get(
+          uri,
+          headers: {
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+          },
+        )
+        .timeout(_listModelsTimeout);
+    _checkHttp(AiProvider.anthropic, resp, apiKey);
+    final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
+    final data = (decoded['data'] as List?) ?? const [];
+    return [
+      for (final item in data)
+        if (item is Map && (item['id']?.toString().trim().isNotEmpty ?? false))
+          item['id'].toString().trim(),
+    ];
+  }
+
+  Future<List<String>> _listOllamaModels(String baseUrl) async {
+    final uri = Uri.parse('$baseUrl/api/tags');
+    final resp = await _client.get(uri).timeout(_listModelsTimeout);
+    _checkHttp(AiProvider.ollama, resp, null);
+    final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
+    final models = (decoded['models'] as List?) ?? const [];
+    return [
+      for (final item in models)
+        if (item is Map && (item['name']?.toString().trim().isNotEmpty ?? false))
+          item['name'].toString().trim(),
+    ];
   }
 
   /// Sends a tiny ping to verify endpoint URL, model name, and credentials.
