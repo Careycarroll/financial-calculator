@@ -14,6 +14,7 @@ import '../widgets/backtest_charts.dart';
 import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/fx_decomposition_card.dart';
 import '../models/saved_portfolio.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/studio_templates.dart';
@@ -414,6 +415,21 @@ class _AssetAnalyticsScreenState extends State<AssetAnalyticsScreen> {
                   assetWeights: alignedWeights,
                 ),
               ),
+              if (res.dates.length >= 2 && focusReturns.length == res.dates.length)
+                DashboardItem(
+                  id: 'aa_fx_decomp',
+                  title: 'Multi-Currency & FX-Hedged Decomposition',
+                  defaultFullWidth: true,
+                  defaultRows: 9,
+                  canAutoFit: true,
+                  child: FxDecompositionCard(
+                    title: 'FX Decomposition — ${res.focusTicker}',
+                    assetReturns: [
+                      for (int i = 0; i < res.dates.length; i++)
+                        (date: res.dates[i], ret: focusReturns[i]),
+                    ],
+                  ),
+                ),
             ],
           ),
       ],

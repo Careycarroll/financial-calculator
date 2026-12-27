@@ -8,10 +8,12 @@ import 'balance_sheet_store.dart';
 import 'diagnostics_log.dart';
 import 'display_settings.dart';
 import 'hypothesis_store.dart';
+import 'pipeline_recipe_store.dart';
 import 'portfolio_store.dart';
 import 'retirement_plan_store.dart';
 import 'run_journal_service.dart';
 import 'synthetic_benchmark_store.dart';
+import 'tax_lots_store.dart';
 import 'ticker_universe_store.dart';
 import 'workspace_context.dart';
 
@@ -31,6 +33,8 @@ class WorkspaceBackupPreview {
   final int syntheticBenchmarkCount;
   final bool hasRetirement;
   final bool hasBalanceSheet;
+  final int taxLotCount;
+  final int pipelineRecipeCount;
   final int displaySettingCount;
   final bool hasInstitutionalChartPrefs;
   final bool hasTickerFolder;
@@ -53,6 +57,8 @@ class WorkspaceBackupPreview {
     this.syntheticBenchmarkCount = 0,
     this.hasRetirement = false,
     this.hasBalanceSheet = false,
+    this.taxLotCount = 0,
+    this.pipelineRecipeCount = 0,
     this.displaySettingCount = 0,
     this.hasInstitutionalChartPrefs = false,
     this.hasTickerFolder = false,
@@ -73,6 +79,8 @@ class WorkspaceBackupPreview {
       syntheticBenchmarkCount == 0 &&
       !hasRetirement &&
       !hasBalanceSheet &&
+      taxLotCount == 0 &&
+      pipelineRecipeCount == 0 &&
       displaySettingCount == 0 &&
       !hasInstitutionalChartPrefs &&
       !hasTickerFolder &&
@@ -93,6 +101,8 @@ class WorkspaceBackupPreview {
           '$syntheticBenchmarkCount synthetic benchmark(s)',
         if (hasRetirement) 'Retirement guided plan inputs',
         if (hasBalanceSheet) 'Personal balance sheet snapshot',
+        if (taxLotCount > 0) '$taxLotCount tax lot(s)',
+        if (pipelineRecipeCount > 0) '$pipelineRecipeCount pipeline recipe(s)',
         if (displaySettingCount > 0) '$displaySettingCount display setting(s)',
         if (hasInstitutionalChartPrefs) 'Institutional chart preferences',
         if (hasTickerFolder) 'Local ticker folder path',
@@ -135,6 +145,8 @@ class WorkspaceBackupService {
   static const String _hypothesesKey = 'fc_market_hypotheses_v1';
   static const String _retirementKey = 'fc_retirement_guided_v1';
   static const String _balanceSheetKey = 'fc_balance_sheet_v1';
+  static const String _taxLotsKey = 'fc_tax_lots_v1';
+  static const String _pipelineRecipesKey = 'fc_pipeline_recipes_v1';
   static const String _syntheticBenchmarksKey = 'fc_synthetic_benchmarks_v1';
   static const String _displayPrefix = 'fc_display_';
   static const String _instChartPrefsKey = 'fc_markets_inst_chart_prefs_v1';
@@ -185,6 +197,8 @@ class WorkspaceBackupService {
     'hypotheses',
     'retirement',
     'balanceSheet',
+    'taxLots',
+    'pipelineRecipes',
     'syntheticBenchmarks',
     'displaySettings',
     'institutionalChartPrefs',
@@ -209,6 +223,8 @@ class WorkspaceBackupService {
         key == _hypothesesKey ||
         key == _retirementKey ||
         key == _balanceSheetKey ||
+        key == _taxLotsKey ||
+        key == _pipelineRecipesKey ||
         key == _syntheticBenchmarksKey ||
         key == _instChartPrefsKey ||
         key == _tickerFolderKey) {
@@ -304,6 +320,18 @@ class WorkspaceBackupService {
     final rawBs = sp.getString(_balanceSheetKey);
     if (rawBs != null && rawBs.trim().isNotEmpty) {
       stores['balanceSheet'] = jsonDecode(rawBs);
+    }
+
+    // Tax lots & wash-sale activity (#298)
+    final rawTax = sp.getString(_taxLotsKey);
+    if (rawTax != null && rawTax.trim().isNotEmpty) {
+      stores['taxLots'] = jsonDecode(rawTax);
+    }
+
+    // Visual pipeline recipes (#244)
+    final rawPipes = sp.getString(_pipelineRecipesKey);
+    if (rawPipes != null && rawPipes.trim().isNotEmpty) {
+      stores['pipelineRecipes'] = jsonDecode(rawPipes);
     }
 
     // Synthetic benchmarks
@@ -494,6 +522,13 @@ class WorkspaceBackupService {
       syntheticBenchmarkCount: synthCount,
       hasRetirement: sanitized['retirement'] is Map,
       hasBalanceSheet: sanitized['balanceSheet'] is Map,
+      taxLotCount: sanitized['taxLots'] is Map &&
+              (sanitized['taxLots'] as Map)['lots'] is List
+          ? ((sanitized['taxLots'] as Map)['lots'] as List).length
+          : 0,
+      pipelineRecipeCount: sanitized['pipelineRecipes'] is List
+          ? (sanitized['pipelineRecipes'] as List).length
+          : 0,
       displaySettingCount: displayMap is Map ? displayMap.length : 0,
       hasInstitutionalChartPrefs: sanitized['institutionalChartPrefs'] is Map,
       hasTickerFolder: sanitized['tickerUniverseFolder'] is String &&
@@ -591,6 +626,18 @@ class WorkspaceBackupService {
       await sp.setString(_balanceSheetKey, jsonEncode(base));
     }
 
+    // 5c. Tax lots & wash-sale activity (#298)
+    final taxLots = stores['taxLots'];
+    if (taxLots is Map) {
+      await sp.setString(_taxLotsKey, jsonEncode(taxLots));
+    }
+
+    // 5d. Visual pipeline recipes (#244)
+    final rawPipes = stores['pipelineRecipes'];
+    if (rawPipes is List) {
+      await _applyPipelineRecipes(sp, rawPipes, mode: mode);
+    }
+
     // 6. Synthetic benchmarks
     final synth = stores['syntheticBenchmarks'];
     if (synth is List) {
@@ -672,6 +719,8 @@ class WorkspaceBackupService {
         HypothesisStore.instance.reload(),
         RetirementPlanStore.instance.reload(),
         BalanceSheetStore.instance.reload(),
+        TaxLotsStore.instance.reload(),
+        PipelineRecipeStore.instance.reload(),
         SyntheticBenchmarkStore.instance.reload(),
         DisplaySettings.instance.reload(),
         TickerUniverseStore.instance.reloadFolderPreference(),
@@ -881,6 +930,37 @@ class WorkspaceBackupService {
         'drafts': [for (final d in draftsById.values) d.toJson()],
     };
     await sp.setString(_hypothesesKey, jsonEncode(payload));
+  }
+
+  static Future<void> _applyPipelineRecipes(
+    SharedPreferences sp,
+    List<dynamic> incomingRaw, {
+    required BackupRestoreMode mode,
+  }) async {
+    final byId = <String, Map<String, dynamic>>{};
+    if (mode == BackupRestoreMode.merge) {
+      final existingRaw = sp.getString(_pipelineRecipesKey);
+      if (existingRaw != null && existingRaw.trim().isNotEmpty) {
+        try {
+          final existing = jsonDecode(existingRaw);
+          if (existing is List) {
+            for (final item in existing) {
+              if (item is! Map) continue;
+              final m = Map<String, dynamic>.from(item);
+              final id = (m['id'] as String?)?.trim();
+              if (id != null && id.isNotEmpty) byId[id] = m;
+            }
+          }
+        } catch (_) {}
+      }
+    }
+    for (final item in incomingRaw) {
+      if (item is! Map) continue;
+      final m = Map<String, dynamic>.from(item);
+      final id = (m['id'] as String?)?.trim();
+      if (id != null && id.isNotEmpty) byId[id] = m;
+    }
+    await sp.setString(_pipelineRecipesKey, jsonEncode(byId.values.toList()));
   }
 
   static Future<void> _applySyntheticBenchmarks(

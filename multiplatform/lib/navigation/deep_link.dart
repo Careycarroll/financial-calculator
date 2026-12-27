@@ -33,6 +33,10 @@ const Map<String, String> kEnvelopeToolToStudioId = {
   'social_security': 'retirement-income',
   'tips_ladder': 'retirement-income',
   'balance_sheet': 'personal-balance-sheet',
+  'fx_decomposition': 'portfolio-backtest',
+  'tax_loss_harvesting': 'tax-loss-harvesting',
+  'pipeline_studio': 'pipeline-studio',
+  'run_pipeline': 'pipeline-studio',
   'portfolio_drift': 'portfolio-drift-alerts',
 };
 

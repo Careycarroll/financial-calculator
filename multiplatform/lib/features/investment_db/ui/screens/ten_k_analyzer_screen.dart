@@ -1,6 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/sec_analyzer_service.dart';
+import '../../data/sec_filing_diff_service.dart';
+import '../../data/sec_statements_service.dart';
 import '../../../../theme/app_theme.dart';
 
 class TenKAnalyzerScreen extends StatefulWidget {
@@ -21,13 +24,32 @@ class TenKAnalyzerScreen extends StatefulWidget {
 
 class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
   TenKHealthReport? _report;
+  FinancialStatements? _statements;
   String? _error;
   bool _loading = true;
+
+  int _activeTab = 0; // 0 = Health Score, 1 = Compare Filing (Diff)
+  final TextEditingController _priorCtrl = TextEditingController();
+  final TextEditingController _currentCtrl = TextEditingController();
+  FilingDiffReport? _diffReport;
+  List<FilingMetadataEntry> _recentFilings = const [];
+  String? _filingsError;
+  bool _loadingFilings = false;
 
   @override
   void initState() {
     super.initState();
+    final sample = SecFilingDiffService.sampleFilingPair(widget.ticker);
+    _priorCtrl.text = sample.prior.trim();
+    _currentCtrl.text = sample.current.trim();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _priorCtrl.dispose();
+    _currentCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -37,9 +59,14 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
     });
     try {
       final r = await SecAnalyzerService.analyzeCik(widget.cik10);
+      FinancialStatements? stmts;
+      try {
+        stmts = await SecStatementsService.fetch(widget.cik10);
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _report = r;
+        _statements = stmts;
         _loading = false;
       });
     } catch (e) {
@@ -47,6 +74,39 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
       setState(() {
         _error = e.toString();
         _loading = false;
+      });
+    }
+  }
+
+  void _runFilingDiff() {
+    final report = SecFilingDiffService.diffFilingTexts(
+      ticker: widget.ticker,
+      priorLabel: 'Prior 10-K',
+      currentLabel: 'Current 10-K',
+      priorHtmlOrText: _priorCtrl.text,
+      currentHtmlOrText: _currentCtrl.text,
+      statements: _statements,
+    );
+    setState(() => _diffReport = report);
+  }
+
+  Future<void> _fetchRecentFilings() async {
+    setState(() {
+      _loadingFilings = true;
+      _filingsError = null;
+    });
+    try {
+      final list = await SecFilingDiffService.fetchRecentFilings(widget.cik10);
+      if (!mounted) return;
+      setState(() {
+        _recentFilings = list;
+        _loadingFilings = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _filingsError = 'Could not load EDGAR list ($e). Paste excerpts below.';
+        _loadingFilings = false;
       });
     }
   }
@@ -189,16 +249,42 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final content = _loading
-        ? const Center(child: LinearProgressIndicator())
-        : _error != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
-                ),
-              )
-            : () {
+    final tabBar = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: SegmentedButton<int>(
+        segments: const [
+          ButtonSegment(
+            value: 0,
+            icon: Icon(Icons.health_and_safety_outlined, size: 16),
+            label: Text('Health Score'),
+          ),
+          ButtonSegment(
+            value: 1,
+            icon: Icon(Icons.compare_arrows, size: 16),
+            label: Text('Compare Filing (Diff)'),
+          ),
+        ],
+        selected: {_activeTab},
+        onSelectionChanged: (s) => setState(() => _activeTab = s.first),
+      ),
+    );
+
+    final Widget activeBody = _activeTab == 1
+        ? _buildDiffTab(context)
+        : (_loading
+            ? const Center(child: LinearProgressIndicator())
+            : _error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ),
+                  )
+                : () {
                 final r = _report!;
                 return Center(
                   child: ConstrainedBox(
@@ -389,10 +475,277 @@ class _TenKAnalyzerScreenState extends State<TenKAnalyzerScreen> {
                     ),
                   ),
                 );
-              }();
+              }());
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(alignment: Alignment.centerLeft, child: tabBar),
+        Expanded(child: activeBody),
+      ],
+    );
     if (widget.embedded) return content;
     return Scaffold(
       body: content,
+    );
+  }
+
+  Widget _buildDiffTab(BuildContext context) {
+    final rep = _diffReport;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.icon(
+              onPressed: _runFilingDiff,
+              icon: const Icon(Icons.difference_outlined, size: 16),
+              label: const Text('Run Filing Diff'),
+            ),
+            OutlinedButton.icon(
+              onPressed: _loadingFilings ? null : _fetchRecentFilings,
+              icon: const Icon(Icons.cloud_download_outlined, size: 16),
+              label: Text(
+                _loadingFilings ? 'Fetching EDGAR…' : 'List Recent 10-K/10-Q',
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () {
+                final sample =
+                    SecFilingDiffService.sampleFilingPair(widget.ticker);
+                setState(() {
+                  _priorCtrl.text = sample.prior.trim();
+                  _currentCtrl.text = sample.current.trim();
+                });
+                _runFilingDiff();
+              },
+              icon: const Icon(Icons.restart_alt, size: 16),
+              label: const Text('Load Sample Diff'),
+            ),
+            if (rep != null)
+              FilledButton.tonalIcon(
+                onPressed: () async {
+                  await Clipboard.setData(
+                    ClipboardData(
+                      text: SecFilingDiffService.buildFilingDiffAiPrompt(rep),
+                    ),
+                  );
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      duration: Duration(seconds: 2),
+                      content: Text('Copied filing diff AI prompt to clipboard.'),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.copy_all_outlined, size: 16),
+                label: const Text('Copy AI Prompt'),
+              ),
+          ],
+        ),
+        if (_filingsError != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _filingsError!,
+            style: TextStyle(fontSize: 12, color: AppColors.warning),
+          ),
+        ],
+        if (_recentFilings.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Recent SEC EDGAR Filings',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final f in _recentFilings)
+                    Text(
+                      '${f.form} · Filed ${f.filingDate} · Period ${f.reportDate} · ${f.primaryDocument}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontFamily: 'monospace',
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final twoCol = constraints.maxWidth >= 760;
+            final priorBox = TextField(
+              controller: _priorCtrl,
+              maxLines: 7,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+              decoration: const InputDecoration(
+                labelText: 'Prior Filing HTML / Text (Item 1A, Item 7, Notes)',
+                border: OutlineInputBorder(),
+              ),
+            );
+            final currBox = TextField(
+              controller: _currentCtrl,
+              maxLines: 7,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+              decoration: const InputDecoration(
+                labelText: 'Current Filing HTML / Text (Item 1A, Item 7, Notes)',
+                border: OutlineInputBorder(),
+              ),
+            );
+            if (twoCol) {
+              return Row(
+                children: [
+                  Expanded(child: priorBox),
+                  const SizedBox(width: 12),
+                  Expanded(child: currBox),
+                ],
+              );
+            }
+            return Column(
+              children: [priorBox, const SizedBox(height: 10), currBox],
+            );
+          },
+        ),
+        if (rep != null) ...[
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _metricTile('Added', '+${rep.totalAdded}'),
+              _metricTile('Removed', '−${rep.totalRemoved}'),
+              _metricTile('Modified', '~${rep.totalModified}'),
+              _metricTile('High Materiality', '${rep.highMaterialityCount}'),
+            ],
+          ),
+          if (rep.xbrlDeltas.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'YoY XBRL Numeric Deltas',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: DataTable(
+                        headingRowHeight: 32,
+                        dataRowMinHeight: 30,
+                        dataRowMaxHeight: 38,
+                        columns: const [
+                          DataColumn(label: Text('Line Item')),
+                          DataColumn(label: Text('Prior'), numeric: true),
+                          DataColumn(label: Text('Current'), numeric: true),
+                          DataColumn(label: Text('YoY %'), numeric: true),
+                        ],
+                        rows: [
+                          for (final d in rep.xbrlDeltas)
+                            DataRow(
+                              cells: [
+                                DataCell(Text(d.label)),
+                                DataCell(Text(_fmtUsd(d.priorValue))),
+                                DataCell(Text(_fmtUsd(d.currentValue))),
+                                DataCell(Text(_fmtPct(d.pctDelta, signed: true))),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          for (final sec in rep.sections)
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${sec.sectionName}  (+${sec.addedCount} / −${sec.removedCount} / ~${sec.modifiedCount})',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final c in sec.changes)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            border: Border(
+                              left: BorderSide(
+                                width: 3,
+                                color: switch (c.kind) {
+                                  FilingChangeKind.added => AppColors.positive,
+                                  FilingChangeKind.removed => AppColors.negative,
+                                  FilingChangeKind.modified => AppColors.warning,
+                                },
+                              ),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${c.kind.name.toUpperCase()} · materiality ${c.materialityScore}'
+                                '${c.matchedKeywords.isEmpty ? '' : ' (${c.matchedKeywords.join(', ')})'}',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              if (c.priorText != null)
+                                Text(
+                                  '− ${c.priorText}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.negative,
+                                  ),
+                                ),
+                              if (c.currentText != null)
+                                Text(
+                                  '+ ${c.currentText}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.positive,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ],
     );
   }
 

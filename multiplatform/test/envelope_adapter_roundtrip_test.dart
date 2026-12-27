@@ -6,6 +6,7 @@ import 'package:financial_calculator/engine/adapters/dynamic_withdrawal_json_ada
 import 'package:financial_calculator/engine/adapters/factor_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/factor_xray_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/fixed_income_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/fx_decomposition_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/manager_performance_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/monte_carlo_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/options_stress_json_adapter.dart';
@@ -20,6 +21,7 @@ import 'package:financial_calculator/engine/adapters/synthetic_benchmark_json_ad
 import 'package:financial_calculator/engine/adapters/tactical_allocation_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tail_risk_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_location_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tax_loss_harvesting_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_phase2_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tips_ladder_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/trading_friction_json_adapter.dart';
@@ -356,6 +358,8 @@ void main() {
       ('social_security', {'mode': 'married', 'primaryCurrentAge': 60, 'primaryMonthlyPia': 3200.0, 'spouseCurrentAge': 58, 'spouseMonthlyPia': 1800.0}, runSocialSecurityFromEnvelope),
       ('tips_ladder', {'targetAnnualRealSpend': 60000.0, 'ladderYears': 12, 'flatRealYieldPct': 2.0, 'couponRatePct': 1.25}, runTipsLadderFromEnvelope),
       ('balance_sheet', {'liquidAccounts': [{'name': 'Cash', 'balance': 50000.0}]}, runBalanceSheetFromEnvelope),
+      ('fx_decomposition', {'fredPairId': 'DEXJPUS', 'hedgeRatio': 0.5}, runFxDecompositionFromEnvelope),
+      ('tax_loss_harvesting', {'harvestDate': '2026-12-27', 'minLossDollars': 100.0}, runTaxLossHarvestingFromEnvelope),
       ('tvm_loan', {'mode': 'all', 'cashFlows': [-100000.0, 30000.0, 40000.0, 50000.0], 'principal': 350000.0}, runTvmLoanFromEnvelope),
       ('valuation', {'mode': 'both', 'sharePrice': 150.0, 'fcfPerShare': 7.5, 'revenue': 1000.0}, runValuationFromEnvelope),
     ];

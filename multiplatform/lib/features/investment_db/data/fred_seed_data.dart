@@ -181,6 +181,7 @@ const List<({String id, String title, String domain})> fredCoreSeed = [
   (id: 'WSHOMCB', title: 'Assets: Securities Held Outright: Mortgage-Backed Securities: Wednesday Level', domain: 'Housing'),
   (id: 'BOGZ1FL192090005Q', title: 'Households; Net Worth, Level', domain: 'Consumer'),
   (id: 'DEXCAUS', title: 'Canadian Dollars to U.S. Dollar Spot Exchange Rate', domain: 'Rates/Markets'),
+  (id: 'DEXJPUS', title: 'Japanese Yen to U.S. Dollar Spot Exchange Rate', domain: 'Rates/Markets'),
   (id: 'DEXUSUK', title: 'U.S. Dollars to U.K. Pound Sterling Spot Exchange Rate', domain: 'Rates/Markets'),
   (id: 'BAMLC0A3CAEY', title: 'ICE BofA Single-A US Corporate Index Effective Yield', domain: 'Rates/Markets'),
   (id: 'CUUR0000SEHA', title: 'Consumer Price Index for All Urban Consumers: Rent of Primary Residence in U.S. City Average', domain: 'Inflation/Prices'),

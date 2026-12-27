@@ -8,6 +8,7 @@ import 'package:financial_calculator/engine/adapters/dynamic_withdrawal_json_ada
 import 'package:financial_calculator/engine/adapters/factor_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/factor_xray_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/fixed_income_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/fx_decomposition_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/manager_performance_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/options_stress_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/pca_json_adapter.dart';
@@ -21,6 +22,7 @@ import 'package:financial_calculator/engine/adapters/synthetic_benchmark_json_ad
 import 'package:financial_calculator/engine/adapters/tactical_allocation_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tail_risk_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_location_json_adapter.dart';
+import 'package:financial_calculator/engine/adapters/tax_loss_harvesting_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tax_phase2_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/tips_ladder_json_adapter.dart';
 import 'package:financial_calculator/engine/adapters/trading_friction_json_adapter.dart';
@@ -188,6 +190,8 @@ void main() {
     runSocialSecurityFromEnvelope(ToolIoEnvelope.now(tool: 'social_security', inputs: const {}));
     runTipsLadderFromEnvelope(ToolIoEnvelope.now(tool: 'tips_ladder', inputs: const {}));
     runBalanceSheetFromEnvelope(ToolIoEnvelope.now(tool: 'balance_sheet', inputs: const {}));
+    runFxDecompositionFromEnvelope(ToolIoEnvelope.now(tool: 'fx_decomposition', inputs: const {}));
+    runTaxLossHarvestingFromEnvelope(ToolIoEnvelope.now(tool: 'tax_loss_harvesting', inputs: const {}));
     runTvmLoanFromEnvelope(ToolIoEnvelope.now(tool: 'tvm_loan', inputs: const {}));
     runValuationFromEnvelope(ToolIoEnvelope.now(tool: 'valuation', inputs: const {}));
     runPcaFromEnvelope(

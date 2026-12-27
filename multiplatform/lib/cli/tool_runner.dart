@@ -12,6 +12,7 @@ import '../engine/adapters/dynamic_withdrawal_json_adapter.dart';
 import '../engine/adapters/factor_json_adapter.dart';
 import '../engine/adapters/factor_xray_json_adapter.dart';
 import '../engine/adapters/fixed_income_json_adapter.dart';
+import '../engine/adapters/fx_decomposition_json_adapter.dart';
 import '../engine/adapters/manager_performance_json_adapter.dart';
 import '../engine/adapters/monte_carlo_json_adapter.dart';
 import '../engine/adapters/options_stress_json_adapter.dart';
@@ -26,6 +27,7 @@ import '../engine/adapters/synthetic_benchmark_json_adapter.dart';
 import '../engine/adapters/tactical_allocation_json_adapter.dart';
 import '../engine/adapters/tail_risk_json_adapter.dart';
 import '../engine/adapters/tax_location_json_adapter.dart';
+import '../engine/adapters/tax_loss_harvesting_json_adapter.dart';
 import '../engine/adapters/tax_phase2_json_adapter.dart';
 import '../engine/adapters/tips_ladder_json_adapter.dart';
 import '../engine/adapters/trading_friction_json_adapter.dart';
@@ -531,12 +533,14 @@ class HeadlessToolRunner {
       case 'balance_sheet':
       case 'dynamic_withdrawal':
       case 'fixed_income':
+      case 'fx_decomposition':
       case 'options_stress':
       case 'regime_switching':
       case 'retirement_fire':
       case 'roth_traditional':
       case 'social_security':
       case 'tax_location':
+      case 'tax_loss_harvesting':
       case 'tax_phase2':
       case 'tips_ladder':
       case 'trading_friction':
@@ -898,12 +902,14 @@ class HeadlessToolRunner {
         'balance_sheet' => runBalanceSheetFromEnvelope(env),
         'dynamic_withdrawal' => runDynamicWithdrawalFromEnvelope(env),
         'fixed_income' => runFixedIncomeFromEnvelope(env),
+        'fx_decomposition' => runFxDecompositionFromEnvelope(env),
         'options_stress' => runOptionsStressFromEnvelope(env),
         'regime_switching' => runRegimeSwitchingFromEnvelope(env),
         'retirement_fire' => runRetirementFireFromEnvelope(env),
         'roth_traditional' => runRothTraditionalFromEnvelope(env),
         'social_security' => runSocialSecurityFromEnvelope(env),
         'tax_location' => runTaxLocationFromEnvelope(env),
+        'tax_loss_harvesting' => runTaxLossHarvestingFromEnvelope(env),
         'tax_phase2' => runTaxPhase2FromEnvelope(env),
         'tips_ladder' => runTipsLadderFromEnvelope(env),
         'trading_friction' => runTradingFrictionFromEnvelope(env),

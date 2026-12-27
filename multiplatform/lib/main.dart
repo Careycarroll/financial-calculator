@@ -16,12 +16,15 @@ import 'services/display_settings.dart';
 import 'services/hypothesis_store.dart';
 import 'services/mcp_inbox_service.dart';
 import 'services/numeric_watchdog.dart';
+import 'services/pipeline_recipe_store.dart';
 import 'services/portfolio_store.dart';
 import 'services/retirement_plan_store.dart';
 import 'services/run_journal_service.dart';
+import 'services/tax_lots_store.dart';
 import 'services/workspace_context.dart';
 import 'theme/app_theme.dart';
 import 'widgets/command_palette_dialog.dart';
+import 'widgets/scenario_compiler_dialog.dart';
 import 'widgets/studio_guide_dialog.dart';
 import 'widgets/studio_templates.dart';
 import 'widgets/workspace_assumptions_bar.dart';
@@ -156,6 +159,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     DisplaySettings.instance.load();
     RetirementPlanStore.instance.ensureLoaded();
     BalanceSheetStore.instance.ensureLoaded();
+    TaxLotsStore.instance.ensureLoaded();
+    PipelineRecipeStore.instance.ensureLoaded();
     AutoImportService.instance.loadAndMaybeRun();
     McpInboxService.instance.drainIfPresent();
     WorkspaceContext.instance.addListener(_onWorkspaceNav);
@@ -300,6 +305,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           subtitle: 'Save or restore non-secret workspace JSON',
           icon: Icons.backup_outlined,
           onExecute: () => showWorkspaceBackupDialog(context),
+        ),
+        CommandPaletteAction(
+          id: 'nl-scenario-compiler',
+          label: 'Natural-Language Scenario Compiler',
+          subtitle: 'Compile shock prompts into validated tool or pipeline JSON',
+          icon: Icons.auto_fix_high,
+          onExecute: () => showScenarioCompilerDialog(
+            context,
+            onOpenStudio: _openToolById,
+          ),
         ),
         CommandPaletteAction(
           id: 'import-tickers',

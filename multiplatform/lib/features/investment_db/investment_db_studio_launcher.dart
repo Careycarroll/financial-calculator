@@ -17,6 +17,7 @@ import 'data/sync_service.dart';
 import 'state/research_controller.dart';
 import 'ui/screens/research_home_screen.dart';
 import 'ui/screens/setup_screen.dart';
+import 'ui/widgets/web_market_db_view.dart';
 import '../../theme/app_theme.dart';
 
 /// Lazy SQLite launcher for `Investment Database` studios.
@@ -80,19 +81,7 @@ class _InvestmentDbStudioLauncherState
   @override
   Widget build(BuildContext context) {
     if (kIsWeb) {
-      return Scaffold(
-        appBar: AppBar(title: Text(widget.title)),
-        body: Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'This studio uses the local SQLite market database and is available on desktop/mobile builds.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.ink(0.72)),
-            ),
-          ),
-        ),
-      );
+      return WebMarketDbView(title: widget.title);
     }
 
     if (_loading) {

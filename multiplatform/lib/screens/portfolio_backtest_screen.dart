@@ -21,6 +21,7 @@ import '../widgets/backtest_charts.dart';
 import '../widgets/customizable_dashboard_grid.dart';
 import '../widgets/export_menu_button.dart';
 import '../widgets/factor_charts.dart';
+import '../widgets/fx_decomposition_card.dart';
 import '../widgets/portfolio_saver_dialog.dart';
 import '../widgets/quick_log_hypothesis_dialog.dart';
 import '../widgets/studio_templates.dart';
@@ -934,6 +935,20 @@ class _PortfolioBacktestScreenState extends State<PortfolioBacktestScreen> {
                   defaultRows: 10,
                   preferredAspectRatio: 2.5,
                   child: _buildMonteCarloCard(result.monteCarlo),
+                ),
+              if (result.portfolioMonthlySeries.length >= 2)
+                DashboardItem(
+                  id: 'bt_fx_decomp',
+                  title: 'Multi-Currency & FX-Hedged Decomposition',
+                  defaultFullWidth: true,
+                  defaultRows: 9,
+                  canAutoFit: true,
+                  child: FxDecompositionCard(
+                    assetReturns: [
+                      for (final pt in result.portfolioMonthlySeries)
+                        (date: pt.date, ret: pt.ret),
+                    ],
+                  ),
                 ),
             ],
           ),

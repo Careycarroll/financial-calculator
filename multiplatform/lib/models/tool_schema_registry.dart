@@ -317,6 +317,22 @@ const Map<String, Map<String, dynamic>> kToolExampleInputs = {
       'realDiscountRatePct': 2.0,
     },
   },
+  'fx_decomposition': {
+    'fredPairId': 'DEXUSEU',
+    'returnsAreUsd': true,
+    'hedgeRatio': 1.0,
+    'domesticRatePct': 4.5,
+    'foreignRatePct': 2.5,
+    'periodsPerYear': 12,
+  },
+  'tax_loss_harvesting': {
+    'harvestDate': '2026-12-27',
+    'minLossDollars': 500.0,
+    'minLossPct': 3.0,
+    'shortTermTaxPct': 32.0,
+    'longTermTaxPct': 15.0,
+    'stateTaxPct': 5.0,
+  },
   'efficient_frontier': {
     'tickers': ['VTI', 'VXUS', 'BND', 'VNQ'],
   },
@@ -1379,10 +1395,55 @@ const List<HeadlessToolSpec> kHeadlessToolSpecs = [
       },
     },
   ),
+  HeadlessToolSpec(
+    toolId: 'fx_decomposition',
+    mcpName: 'calc_fx_decomposition',
+    description:
+        'Decompose USD returns into exact local-currency return + FX return + cross-term using FRED quote conventions (DEXUSEU, DEXUSUK, DEXJPUS, DEXCAUS) with hedged vs unhedged carry comparison.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'fredPairId': {'type': 'string', 'default': 'DEXUSEU'},
+        'convention': {
+          'type': 'string',
+          'enum': ['usdPerForeign', 'foreignPerUsd'],
+        },
+        'returnsAreUsd': {'type': 'boolean', 'default': true},
+        'hedgeRatio': {'type': 'number', 'default': 1.0},
+        'domesticRatePct': {'type': 'number', 'default': 4.5},
+        'foreignRatePct': {'type': 'number', 'default': 2.5},
+        'periodsPerYear': {'type': 'integer', 'default': 12},
+        'assetReturns': {'type': 'array', 'items': {'type': 'object'}},
+        'fxReturns': {'type': 'array', 'items': {'type': 'object'}},
+        'fxSpotCsv': {'type': 'string'},
+      },
+    },
+  ),
+  HeadlessToolSpec(
+    toolId: 'tax_loss_harvesting',
+    mcpName: 'calc_tax_loss_harvesting',
+    description:
+        'Identify harvestable taxable lots, flag ±30-day wash-sale conflicts across accounts and substantially-identical ETF groups, and rank substitutes net of bid/ask friction.',
+    requiresSeriesData: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'harvestDate': {'type': 'string', 'default': '2026-12-27'},
+        'minLossDollars': {'type': 'number', 'default': 500.0},
+        'minLossPct': {'type': 'number', 'default': 3.0},
+        'shortTermTaxPct': {'type': 'number', 'default': 32.0},
+        'longTermTaxPct': {'type': 'number', 'default': 15.0},
+        'stateTaxPct': {'type': 'number', 'default': 5.0},
+        'lots': {'type': 'array', 'items': {'type': 'object'}},
+        'recentOrPlannedPurchases': {'type': 'array', 'items': {'type': 'object'}},
+      },
+    },
+  ),
 ];
 
 /// Internal / library-only `*_engine.dart` modules intentionally without a
-/// standalone MCP adapter (`27` adapters + `5` internal = `32` engines):
+/// standalone MCP adapter (`29` adapters + `5` internal = `34` engines):
 /// - `econ_cost_engine.dart`: classroom microeconomics (`econ_cost_screen.dart`).
 /// - `hypothesis_evaluation_engine.dart`: internal daily-series evaluator
 ///   (due-review access already exposed via `get_due_hypotheses`).

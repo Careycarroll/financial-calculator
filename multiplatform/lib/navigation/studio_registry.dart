@@ -27,6 +27,7 @@ import '../screens/manager_performance_screen.dart';
 import '../screens/monte_carlo_screen.dart';
 import '../screens/options_stress_screen.dart';
 import '../screens/pca_screen.dart';
+import '../screens/pipeline_canvas_screen.dart';
 import '../screens/portfolio_backtest_screen.dart';
 import '../screens/portfolio_optimizer_screen.dart';
 import '../screens/retirement_fire_screen.dart';
@@ -34,6 +35,7 @@ import '../screens/retirement_guided_screen.dart';
 import '../screens/retirement_income_screen.dart';
 import '../screens/roth_traditional_screen.dart';
 import '../screens/tactical_allocation_screen.dart';
+import '../screens/tax_loss_harvesting_screen.dart';
 import '../screens/template_gallery_screen.dart';
 import '../screens/tvm_loan_screen.dart';
 import '../screens/valuation_screen.dart';
@@ -531,6 +533,17 @@ List<StudioTool> buildStudioTools() => [
     builder: (_) => const BalanceSheetScreen(),
   ),
   StudioTool(
+    id: 'tax-loss-harvesting',
+    title: 'Tax-Loss Harvesting & Wash-Sale Tracker',
+    shortTitle: 'Tax-Loss Harvest',
+    description:
+        'Scan taxable lots for loss harvesting, ±30-day cross-account wash-sale checks, and correlated substitutes net of friction.',
+    domain: StudioDomain.portfolios,
+    milestone: 'P4',
+    isReady: true,
+    builder: (_) => const TaxLossHarvestingScreen(),
+  ),
+  StudioTool(
     id: 'sensitivity-heatmaps',
     title: 'Sensitivity Heatmaps',
     shortTitle: 'Heatmaps',
@@ -551,6 +564,17 @@ List<StudioTool> buildStudioTools() => [
     milestone: 'IC',
     isReady: true,
     builder: (_) => const WhatIfSandboxScreen(),
+  ),
+  StudioTool(
+    id: 'pipeline-studio',
+    title: 'Visual Pipeline Canvas',
+    shortTitle: 'Pipelines',
+    description:
+        'Compose declarative schemaVersion: 1 DAG recipes chaining all calculation engines with \$ref bindings and audit gating.',
+    domain: StudioDomain.simulation,
+    milestone: 'P4',
+    isReady: true,
+    builder: (_) => const PipelineCanvasScreen(),
   ),
   if (kShowDevInspector)
     StudioTool(

@@ -513,7 +513,7 @@ Shipped on `main` and ready to close after manual QA:
 
 ---
 
-## Part E3 — P4 Shipped Features (`#300`, `#239`)
+## Part E3 — P4 Shipped Features (`#300`, `#239`, `#299`, `#298`, `#244`, `#290`, `#240`, `#230`)
 
 Ready to commit & QA:
 
@@ -527,17 +527,24 @@ Ready to commit & QA:
   - Add/delete a liquid account, ISO grant, and other debt; reload to confirm `fc_balance_sheet_v1` persistence and confirm it exports/restores via **Settings → Export / Restore Backup** (`#287`) while preserving `api_key_fred`.
   - Toggle **Single** / **Married** Social Security mode and confirm PV matches the shared `social_security_engine.dart` output.
   - CLI check: `cd multiplatform && dart run bin/financial_calc_cli.dart run balance_sheet`.
+- [ ] **FX Return Decomposition & Hedging (`#299`):** Open **Portfolio Backtest** or **Time-Series & Tail-Risk Workbench**, expand **Multi-Currency & FX-Hedged Decomposition**, switch between `DEXUSEU` / `DEXUSUK` / `DEXJPUS` / `DEXCAUS`, adjust hedge ratio & rate differential, optionally paste `YYYY-MM,spot` CSV, and verify local + FX + cross-term equals USD return.
+  - CLI check: `cd multiplatform && dart run bin/financial_calc_cli.dart run fx_decomposition`.
+- [ ] **Tax-Loss Harvesting & Wash-Sale Tracker (`#298`):** Open **Portfolios → Tax-Loss Harvest** (`tax-loss-harvesting`), add a taxable loss lot, add a Roth/Taxable buy within ±30 days for a substantially-identical ETF (`VOO` vs `SPY`) and confirm wash-sale flagging + substitute suggestions net of friction, test CSV import/export, and verify backup round-trip via `#287`.
+  - CLI check: `cd multiplatform && dart run bin/financial_calc_cli.dart run tax_loss_harvesting`.
+- [ ] **Visual Pipeline Canvas (`#244`):** Open **Simulation → Pipelines** (`pipeline-studio`).
+  - Verify all 3 starter templates (*Factor → Black-Litterman → Monte Carlo*, *Optimizer & Backtest Sanity Audit*, *Social Security → TIPS → Balance Sheet*) drag/pan/zoom cleanly and execute end-to-end with **DONE** status, step safety chips, combined `RunMemoExporter` Markdown, and `z1:` replay token copy.
+  - Add a cycle via `dependsOn` and confirm **DAG Validation Error** highlights cleanly; edit a `$ref` binding and inputs JSON; save/reload and confirm `fc_pipeline_recipes_v1` persists and exports/restores via `#287`.
+  - CLI parity: copy a recipe JSON from **Copy Recipe JSON**, run `cd multiplatform && dart run bin/financial_calc_cli.dart pipeline --input <file.json> --memo`, and verify matching `runId`s and `z1:` replay token.
+- [ ] **Read-Only Web Mode for Market DB (`#290`):** Build/run Web (`flutter build web` or `flutter run -d chrome`), open any Market DB tab (`Markets`, `Spike Attribution`, `Stress Lab`, `Econ Reports`, `FRED Calendar`), and verify the bundled demo snapshot tickers (`SPY`, `QQQ`, `VTI`, `BND`, `GLD`) + FRED macro cards render cleanly. Click **Upload CSV / JSON**, paste `date,close` rows, and verify the merged ticker appears and clears cleanly. Docs: [WEB_MARKET_DB_OPTIONS.md](multiplatform/docs/WEB_MARKET_DB_OPTIONS.md).
+- [ ] **10-K & SEC Filing Diff (`#240`):** Open **Markets → Research & 10-K** → select a ticker → **10-K Health** → toggle **Compare Filing (Diff)**. Click **Run Filing Diff** on the offline sample excerpt (or paste HTML/text from two 10-Ks), verify Risk Factors / MD&A / Footnotes added/removed/modified counts, materiality scores, YoY XBRL delta table, and **Copy AI Prompt**. Click **List Recent 10-K/10-Q** to verify live EDGAR listing when online.
+- [ ] **Natural-Language Scenario Compiler (`#230`):** Press `Cmd/Ctrl+K` → **Natural-Language Scenario Compiler**. Click example chips (`60/40 if rates jump 200bps and tech drops 35%`, `retire at 58 with $80k spend and 3.5% inflation`, `tax-loss harvest NVDA vs SMH`), confirm parsed JSON, explicit inferred defaults, `AUDIT PASS`, **Copy JSON**, **Copy AI Prompt**, and **Open Studio** navigation. Try an unrecognized prompt to confirm clarification + AI prompt fallback. Docs: [NL_SCENARIO_COMPILER.md](multiplatform/docs/NL_SCENARIO_COMPILER.md).
 
 ---
 
 ## Part F — Currently Open Issues (Not Yet Implemented)
 
-Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, P2 Waves 1–4 `#277`–`#285`/`#309`/`#314`–`#316`, all 10 P3 issues `#317`, `#318`, `#301`, `#287`, `#302`, `#291`–`#294`, `#310`, and P4 Wave 1 `#300`, `#239` are implemented and ready to close after QA; `#288` FRED keychain migration remains deferred):
+Listed so you know what is intentionally absent during QA (`#218`, `#220`, `#226`, `#241` are closed; `#243`, `#231`, `#223`, P1 Waves 1–3, P2 Waves 1–4 `#277`–`#285`/`#309`/`#314`–`#316`, all 10 P3 issues `#317`, `#318`, `#301`, `#287`, `#302`, `#291`–`#294`, `#310`, and all 8 P4 issues `#300`, `#239`, `#299`, `#298`, `#244`, `#290`, `#240`, `#230` are implemented and ready to close after QA; only deferred `#288` remains):
 
-- `#230` — Natural-language scenario compiler for tool inputs (P4)
-- `#240` — Natural-language 10-K and SEC filing diff (P4)
-- `#244` — Composable node/pipeline canvas for chaining tools (P4)
-- `#290`, `#298`, `#299` — Remaining P4 backlog items
 - `#288` — FRED API key OS keychain migration *(deferred)*
 
 ---

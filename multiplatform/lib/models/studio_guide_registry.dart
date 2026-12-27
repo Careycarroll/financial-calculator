@@ -1030,4 +1030,78 @@ const Map<String, StudioGuideContent> kStudioGuides = {
       'Human capital depends on job stability and career growth correlation with equity markets.',
     ],
   ),
+  'fx_decomposition': StudioGuideContent(
+    toolId: 'fx_decomposition',
+    title: 'FX Return Decomposition & Hedging',
+    summary:
+        'Splits unhedged USD returns exactly into local-currency return, FX move, and multiplicative cross-term, and models hedged carry from short-rate differentials.',
+    howToRead: [
+      'Confirm quote convention: DEXUSEU/DEXUSUK quote USD per foreign unit, while DEXJPUS/DEXCAUS quote foreign units per USD.',
+      'Compare unhedged vs hedged annualized volatility to see whether currency risk adds diversification or noise.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Cross-Term',
+        formula: 'r_local × r_fx',
+        meaning: 'Exact interaction term ensuring local + FX + cross equals USD return identically.',
+      ),
+      GuideMetricEntry(
+        term: 'Hedge Carry',
+        formula: '(r_dom − r_for) / periodsPerYear',
+        meaning: 'Approximates forward points earned or paid when hedging FX exposure.',
+      ),
+    ],
+    pitfalls: [
+      'Historical spot FX series exclude forward-contract roll slippage and ETF hedge fees.',
+    ],
+  ),
+  'tax_loss_harvesting': StudioGuideContent(
+    toolId: 'tax_loss_harvesting',
+    title: 'Tax-Loss Harvesting & Wash-Sale Tracker',
+    summary:
+        'Scans taxable lots for harvestable unrealized losses, enforces ±30-day wash-sale checks across accounts and substantially-identical ETF groups, and ranks substitute ETFs net of trading friction.',
+    howToRead: [
+      'Resolve any flagged wash-sale rows (including DRIP/IRA buys within ±30 calendar days) before placing trades.',
+      'Focus on Net Tax Alpha = Gross Tax Savings − Round-Trip Spread/Slippage Friction.',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: '30-Day Wash-Sale Window',
+        meaning: 'Checks 30 days before and after the sale date inclusively across taxable and tax-advantaged accounts.',
+      ),
+      GuideMetricEntry(
+        term: 'Net Tax Alpha',
+        meaning: 'Estimated ST/LT federal + state tax savings minus bid/ask and slippage friction.',
+      ),
+    ],
+    pitfalls: [
+      'IRS rules on substantially-identical funds are qualitative; review borderline index pairs with a tax advisor.',
+      'Remember tax deferral lowers basis on the replacement lot — long-term benefit depends on future tax rates and compounding.',
+    ],
+  ),
+  'pipeline_studio': StudioGuideContent(
+    toolId: 'pipeline_studio',
+    title: 'Visual Pipeline Canvas',
+    summary:
+        'Visual DAG editor over the pure-Dart pipeline_runner recipe schema (schemaVersion: 1). Chain calculation engines and utility audits using \$ref bindings, deterministic seeds, asOfDate cutoffs, and combined RunMemoExporter Markdown.',
+    howToRead: [
+      'Solid accent arrows represent \$ref output-to-input data bindings; dashed arrows represent dependsOn ordering links.',
+      'Click any node to edit dependencies, \$ref bindings, or raw inputs JSON; drag nodes to organize the layout.',
+      'Run Pipeline executes strictly through PipelineDagEngine and halts immediately when AssumptionAuditor raises a critical flag (if enabled).',
+    ],
+    keyMetrics: [
+      GuideMetricEntry(
+        term: 'Execution Order',
+        meaning: 'Deterministic topological sort computed from dependsOn and \$ref dependencies.',
+      ),
+      GuideMetricEntry(
+        term: 'z1: Replay Token',
+        meaning: 'Lossless compressed token encoding the canonical recipe so CLI, MCP, and UI reproduce the exact same runIds.',
+      ),
+    ],
+    pitfalls: [
+      'Series-backed tools inside Pipeline Studio resolve bundled factor_data.json tickers (IJS, IWN, RZV, VBR, IWM, VTV, VUG, MKT) or inlineSeries; use the headless CLI for full Market DB SQLite lookups.',
+      'Circular dependencies or dangling \$ref step IDs block execution until resolved.',
+    ],
+  ),
 };
