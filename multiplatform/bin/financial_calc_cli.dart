@@ -22,6 +22,7 @@ Future<void> main(List<String> args) async {
       dataDir: flags.values['data-dir'],
       prefsJsonPath: flags.values['prefs-file'],
       inboxPath: flags.values['inbox-file'],
+      openUrlBase: flags.values['open-url-base'],
     ),
   );
 
@@ -287,6 +288,7 @@ Global Data Options (or set FC_MARKET_DB / FC_FACTOR_DATA / FC_DATA_DIR / FC_PRE
   --data-dir <path>     Optional CSV/Stooq ticker folder
   --prefs-file <path>   Optional exported SharedPreferences JSON for workspace tools
   --inbox-file <path>   Optional sidecar mcp_inbox.json path for --allow-writes staging
+  --open-url-base <url> Optional base URL for openUrl (defaults to fincalc://open)
   --pretty              Pretty-print JSON output
 ''');
 }
@@ -308,6 +310,7 @@ Global Data Options (or set FC_MARKET_DB / FC_FACTOR_DATA / FC_DATA_DIR / FC_PRE
     'data-dir',
     'prefs-file',
     'inbox-file',
+    'open-url-base',
     'seed',
     'before',
     'after',

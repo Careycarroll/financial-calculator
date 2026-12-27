@@ -40,6 +40,7 @@ import '../models/run_memo_exporter.dart';
 import '../models/series_provenance.dart';
 import '../models/tool_io_envelope.dart';
 import '../models/tool_schema_registry.dart';
+import '../navigation/deep_link.dart';
 import 'pipeline_runner.dart';
 import 'workspace_reader.dart';
 import 'workspace_writer.dart';
@@ -51,6 +52,7 @@ class HeadlessDataConfig {
   final String? dataDir;
   final String? prefsJsonPath;
   final String? inboxPath;
+  final String? openUrlBase;
 
   const HeadlessDataConfig({
     this.dbPath,
@@ -58,6 +60,7 @@ class HeadlessDataConfig {
     this.dataDir,
     this.prefsJsonPath,
     this.inboxPath,
+    this.openUrlBase,
   });
 
   factory HeadlessDataConfig.fromEnv({
@@ -66,6 +69,7 @@ class HeadlessDataConfig {
     String? dataDir,
     String? prefsJsonPath,
     String? inboxPath,
+    String? openUrlBase,
   }) {
     final env = Platform.environment;
     return HeadlessDataConfig(
@@ -76,6 +80,8 @@ class HeadlessDataConfig {
       prefsJsonPath:
           _nonEmpty(prefsJsonPath) ?? _nonEmpty(env['FC_PREFS_JSON']),
       inboxPath: _nonEmpty(inboxPath) ?? _nonEmpty(env['FC_MCP_INBOX']),
+      openUrlBase:
+          _nonEmpty(openUrlBase) ?? _nonEmpty(env['FC_OPEN_URL_BASE']),
     );
   }
 
@@ -92,17 +98,20 @@ class HeadlessRunResult {
   final AuditReport audit;
   final String? memoMarkdown;
   final List<String> loaderNotes;
+  final String? openUrl;
 
   const HeadlessRunResult({
     required this.envelope,
     required this.audit,
     this.memoMarkdown,
     this.loaderNotes = const [],
+    this.openUrl,
   });
 
   Map<String, dynamic> toJson() => {
         'envelope': envelope.toJson(),
         'audit': audit.toJson(),
+        if (openUrl != null) 'openUrl': openUrl,
         if (loaderNotes.isNotEmpty) 'loaderNotes': loaderNotes,
         if (memoMarkdown != null) 'memoMarkdown': memoMarkdown,
       };
@@ -864,11 +873,17 @@ class HeadlessToolRunner {
     final memo = includeMemo
         ? RunMemoExporter.toMarkdown(outputEnv, auditReport: audit)
         : null;
+    final openUrl = buildOpenUrl(
+      tool: outputEnv.tool,
+      runToken: outputEnv.encodeCompactToken(),
+      baseUrl: config.openUrlBase,
+    );
     return HeadlessRunResult(
       envelope: outputEnv,
       audit: audit,
       memoMarkdown: memo,
       loaderNotes: notes,
+      openUrl: openUrl,
     );
   }
 

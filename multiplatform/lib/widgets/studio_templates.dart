@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/formula_trace.dart';
 import '../models/studio_guide_registry.dart';
+import '../models/tool_io_envelope.dart';
 import '../services/perf_timer.dart';
 import '../theme/app_theme.dart';
 import 'formula_inspector_dialog.dart';
@@ -26,12 +27,24 @@ class StudioScaffold extends StatefulWidget {
   static final ValueNotifier<StudioGuideContent?> activeGuide =
       ValueNotifier<StudioGuideContent?>(null);
 
+  /// Toggle callback for the active studio's collapsible controls sidebar (#291).
+  static final ValueNotifier<VoidCallback?> activeToggleSidebar =
+      ValueNotifier<VoidCallback?>(null);
+
+  /// Active JSON I/O importer handle so deep links (`?run=z1:...`) can apply
+  /// decoded run envelopes straight into the currently open studio (#292).
+  static final ValueNotifier<({String toolId, void Function(ToolIoEnvelope) onImport})?>
+      activeJsonIo =
+      ValueNotifier<({String toolId, void Function(ToolIoEnvelope) onImport})?>(null);
+
   /// Clears top-bar studio chrome (`⋮` actions trigger and `?` guide button).
   /// Called on navigation switches so cached `IndexedStack` studios never leave
   /// stale controls behind on non-[StudioScaffold] views (#304).
   static void clearActiveChrome() {
     activeActionsTrigger.value = null;
     activeGuide.value = null;
+    activeToggleSidebar.value = null;
+    activeJsonIo.value = null;
   }
 
   final String title;
@@ -69,12 +82,16 @@ class _StudioScaffoldState extends State<StudioScaffold> {
   bool _showSidebar = true;
   void Function(BuildContext)? _registeredTrigger;
   StudioGuideContent? _registeredGuide;
+  VoidCallback? _registeredToggleSidebar;
+  ({String toolId, void Function(ToolIoEnvelope) onImport})? _registeredJsonIo;
 
   @override
   void dispose() {
     final trigger = _registeredTrigger;
     final guide = _registeredGuide;
-    if (trigger != null || guide != null) {
+    final toggle = _registeredToggleSidebar;
+    final jsonIo = _registeredJsonIo;
+    if (trigger != null || guide != null || toggle != null || jsonIo != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (trigger != null &&
             StudioScaffold.activeActionsTrigger.value == trigger) {
@@ -82,6 +99,13 @@ class _StudioScaffoldState extends State<StudioScaffold> {
         }
         if (guide != null && StudioScaffold.activeGuide.value == guide) {
           StudioScaffold.activeGuide.value = null;
+        }
+        if (toggle != null &&
+            StudioScaffold.activeToggleSidebar.value == toggle) {
+          StudioScaffold.activeToggleSidebar.value = null;
+        }
+        if (jsonIo != null && StudioScaffold.activeJsonIo.value == jsonIo) {
+          StudioScaffold.activeJsonIo.value = null;
         }
       });
     }
@@ -216,15 +240,31 @@ class _StudioScaffoldState extends State<StudioScaffold> {
             ? (widget.jsonIoButton! as ToolJsonIoButton).toolId
             : null);
     final guide = resolvedGuideId == null ? null : kStudioGuides[resolvedGuideId];
+    final VoidCallback? toggleFn = widget.sidebar == null
+        ? null
+        : () {
+            if (!mounted) return;
+            setState(() => _showSidebar = !_showSidebar);
+          };
+    final jsonIoHandle = widget.jsonIoButton is ToolJsonIoButton
+        ? (
+            toolId: (widget.jsonIoButton! as ToolJsonIoButton).toolId,
+            onImport: (widget.jsonIoButton! as ToolJsonIoButton).onImportEnvelope,
+          )
+        : null;
 
     final isActive = TickerMode.valuesOf(context).enabled;
     if (isActive) {
       _registeredTrigger = triggerFn;
       _registeredGuide = guide;
+      _registeredToggleSidebar = toggleFn;
+      _registeredJsonIo = jsonIoHandle;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && TickerMode.valuesOf(context).enabled) {
           StudioScaffold.activeActionsTrigger.value = triggerFn;
           StudioScaffold.activeGuide.value = guide;
+          StudioScaffold.activeToggleSidebar.value = toggleFn;
+          StudioScaffold.activeJsonIo.value = jsonIoHandle;
         }
       });
     }

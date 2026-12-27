@@ -4,9 +4,12 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'navigation/deep_link.dart';
 import 'navigation/studio_registry.dart';
 import 'features/investment_db/data/auto_import_service.dart';
+import 'models/tool_io_envelope.dart';
 import 'screens/home_studios_screen.dart';
+import 'services/deep_link_bridge.dart';
 import 'services/diagnostics_log.dart';
 import 'services/display_settings.dart';
 import 'services/hypothesis_store.dart';
@@ -14,8 +17,10 @@ import 'services/mcp_inbox_service.dart';
 import 'services/numeric_watchdog.dart';
 import 'services/portfolio_store.dart';
 import 'services/retirement_plan_store.dart';
+import 'services/run_journal_service.dart';
 import 'services/workspace_context.dart';
 import 'theme/app_theme.dart';
+import 'widgets/command_palette_dialog.dart';
 import 'widgets/studio_guide_dialog.dart';
 import 'widgets/studio_templates.dart';
 import 'widgets/workspace_assumptions_bar.dart';
@@ -109,6 +114,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     StudioDomain.screener: 'fund-screener',
     StudioDomain.journal: 'hypothesis-journal',
   };
+  final GlobalKey _studioActionsKey = GlobalKey();
+  bool _paletteOpen = false;
+  bool _settingsOpen = false;
+  ToolIoEnvelope? _pendingDeepLinkEnvelope;
+  String? _deepLinkError;
 
   @override
   void initState() {
@@ -124,6 +134,28 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     AutoImportService.instance.loadAndMaybeRun();
     McpInboxService.instance.drainIfPresent();
     WorkspaceContext.instance.addListener(_onWorkspaceNav);
+    listenDeepLinks(_handleDeepLink);
+    unawaited(_checkInitialDeepLink());
+  }
+
+  Future<void> _checkInitialDeepLink() async {
+    final initial = await getInitialDeepLink();
+    if (initial != null && mounted) {
+      _handleDeepLink(initial);
+    }
+  }
+
+  void _handleDeepLink(DeepLinkTarget target) {
+    if (!mounted) return;
+    if (target.toolId != null) {
+      _openToolById(target.toolId!, syncUrl: false);
+    }
+    if (target.envelope != null || target.error != null) {
+      setState(() {
+        _pendingDeepLinkEnvelope = target.envelope;
+        _deepLinkError = target.error;
+      });
+    }
   }
 
   @override
@@ -181,7 +213,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void _openTool(StudioTool tool) {
+  void _openTool(StudioTool tool, {bool syncUrl = true}) {
     if (_selectedDomain != tool.domain ||
         _activeToolByDomain[tool.domain] != tool.id) {
       StudioScaffold.clearActiveChrome();
@@ -190,11 +222,189 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _selectedDomain = tool.domain;
       _activeToolByDomain[tool.domain] = tool.id;
     });
+    if (syncUrl) syncActiveToolUrl(tool.id);
   }
 
-  void _openToolById(String toolId) {
+  void _openToolById(String toolId, {bool syncUrl = true}) {
+    if (toolId == 'launcher') {
+      if (_selectedDomain != StudioDomain.home ||
+          _activeToolByDomain[StudioDomain.home] != 'launcher') {
+        StudioScaffold.clearActiveChrome();
+      }
+      setState(() {
+        _selectedDomain = StudioDomain.home;
+        _activeToolByDomain[StudioDomain.home] = 'launcher';
+      });
+      if (syncUrl) syncActiveToolUrl('launcher');
+      return;
+    }
     final found = _allTools.where((t) => t.id == toolId).firstOrNull;
-    if (found != null) _openTool(found);
+    if (found != null) _openTool(found, syncUrl: syncUrl);
+  }
+
+  void _syncUrlForDomain(StudioDomain domain) {
+    final id = _activeToolByDomain[domain] ??
+        _allTools.where((t) => t.domain == domain).firstOrNull?.id;
+    if (id != null) syncActiveToolUrl(id);
+  }
+
+  void _openActiveStudioActions() {
+    final trigger = StudioScaffold.activeActionsTrigger.value;
+    final anchorCtx = _studioActionsKey.currentContext;
+    if (trigger != null && anchorCtx != null) {
+      trigger(anchorCtx);
+    }
+  }
+
+  void _toggleActiveSidebar() {
+    StudioScaffold.activeToggleSidebar.value?.call();
+  }
+
+  List<CommandPaletteAction> _paletteActions(BuildContext context) => [
+        CommandPaletteAction(
+          id: 'open-settings',
+          label: 'Settings & Color Pattern Builder',
+          subtitle: 'Theme presets, text scale, backup, and alerts digest',
+          icon: Icons.settings_outlined,
+          shortcut: 'Cmd/Ctrl+,',
+          onExecute: () => _showDisplaySettingsDialog(context),
+        ),
+        CommandPaletteAction(
+          id: 'open-backup',
+          label: 'Export / Restore Workspace Backup',
+          subtitle: 'Save or restore non-secret workspace JSON',
+          icon: Icons.backup_outlined,
+          onExecute: () => showWorkspaceBackupDialog(context),
+        ),
+        CommandPaletteAction(
+          id: 'import-tickers',
+          label: 'Import Tickers / Market DB Setup',
+          subtitle: 'Open Market DB sync, FRED key & local CSV setup',
+          icon: Icons.storage_outlined,
+          onExecute: () => _openToolById('market-db-setup'),
+        ),
+        if (StudioScaffold.activeActionsTrigger.value != null)
+          CommandPaletteAction(
+            id: 'studio-export',
+            label: 'Studio Actions & Export',
+            subtitle: 'Open active studio JSON I/O, export, and controls menu',
+            icon: Icons.download_outlined,
+            shortcut: 'Cmd/Ctrl+E',
+            onExecute: _openActiveStudioActions,
+          ),
+        if (StudioScaffold.activeToggleSidebar.value != null)
+          CommandPaletteAction(
+            id: 'toggle-controls',
+            label: 'Toggle Studio Controls Sidebar',
+            subtitle: 'Collapse or expand the left parameter panel',
+            icon: Icons.view_sidebar_outlined,
+            shortcut: 'Cmd/Ctrl+\\',
+            onExecute: _toggleActiveSidebar,
+          ),
+        CommandPaletteAction(
+          id: 'open-home',
+          label: 'Home — All Studios',
+          subtitle: 'Return to studio launcher and alerts digest',
+          icon: Icons.home_outlined,
+          onExecute: () => _openToolById('launcher'),
+        ),
+      ];
+
+  Future<void> _openCommandPalette(BuildContext context) async {
+    if (_paletteOpen) return;
+    _paletteOpen = true;
+    try {
+      await showCommandPaletteDialog(
+        context,
+        tools: _allTools,
+        onOpenTool: _openTool,
+        actions: _paletteActions(context),
+      );
+    } finally {
+      _paletteOpen = false;
+    }
+  }
+
+  List<PlatformMenuItem> _buildMacMenus(BuildContext context) {
+    return [
+      PlatformMenu(
+        label: 'Financial Intelligence',
+        menus: [
+          PlatformMenuItemGroup(
+            members: [
+              PlatformMenuItem(
+                label: 'Command Palette…',
+                shortcut:
+                    const SingleActivator(LogicalKeyboardKey.keyK, meta: true),
+                onSelected: () => _openCommandPalette(context),
+              ),
+              PlatformMenuItem(
+                label: 'Settings…',
+                shortcut:
+                    const SingleActivator(LogicalKeyboardKey.comma, meta: true),
+                onSelected: () => _showDisplaySettingsDialog(context),
+              ),
+              PlatformMenuItem(
+                label: 'Export / Restore Backup…',
+                onSelected: () => showWorkspaceBackupDialog(context),
+              ),
+            ],
+          ),
+          PlatformMenuItemGroup(
+            members: [
+              PlatformMenuItem(
+                label: 'Studio Actions & Export',
+                shortcut:
+                    const SingleActivator(LogicalKeyboardKey.keyE, meta: true),
+                onSelected: _openActiveStudioActions,
+              ),
+              PlatformMenuItem(
+                label: 'Toggle Controls Sidebar',
+                shortcut: const SingleActivator(
+                  LogicalKeyboardKey.backslash,
+                  meta: true,
+                ),
+                onSelected: _toggleActiveSidebar,
+              ),
+            ],
+          ),
+        ],
+      ),
+      PlatformMenu(
+        label: 'Navigate',
+        menus: [
+          PlatformMenuItem(
+            label: 'Home — All Studios',
+            onSelected: () => _openToolById('launcher'),
+          ),
+          for (final d in studioDomains)
+            if (d.domain != StudioDomain.home)
+              PlatformMenu(
+                label: d.label,
+                menus: [
+                  for (final t in _allTools.where((t) => t.domain == d.domain))
+                    PlatformMenuItem(
+                      label: t.shortTitle,
+                      onSelected: () => _openTool(t),
+                    ),
+                ],
+              ),
+        ],
+      ),
+      PlatformMenu(
+        label: 'Workspace',
+        menus: [
+          PlatformMenuItem(
+            label: 'Import Tickers / Market DB Setup',
+            onSelected: () => _openToolById('market-db-setup'),
+          ),
+          PlatformMenuItem(
+            label: 'Reset Workspace Defaults',
+            onSelected: WorkspaceContext.instance.resetDefaults,
+          ),
+        ],
+      ),
+    ];
   }
 
   void _startWorkflow(GuidedWorkflow wf) {
@@ -227,7 +437,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       (d) => d.domain == _selectedDomain,
     );
 
-    return Scaffold(
+    final scaffold = Scaffold(
       body: isWide
           ? Row(
               children: [
@@ -242,6 +452,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         StudioScaffold.clearActiveChrome();
                       }
                       setState(() => _selectedDomain = next);
+                      _syncUrlForDomain(next);
                     },
                     labelType: _railMode == 1
                         ? NavigationRailLabelType.none
@@ -254,6 +465,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              IconButton(
+                                tooltip: 'Command Palette (Cmd/Ctrl+K)',
+                                onPressed: () => _openCommandPalette(context),
+                                icon: const Icon(
+                                  Icons.search,
+                                  size: 19,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                               IconButton(
                                 tooltip: _railMode == 2
                                     ? 'Switch to icons only'
@@ -333,6 +553,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   StudioScaffold.clearActiveChrome();
                 }
                 setState(() => _selectedDomain = next);
+                _syncUrlForDomain(next);
               },
               destinations: studioDomains
                   .map(
@@ -345,6 +566,36 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   .toList(),
             ),
     );
+
+    final withShortcuts = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
+            _openCommandPalette(context),
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
+            _openCommandPalette(context),
+        const SingleActivator(LogicalKeyboardKey.comma, meta: true): () =>
+            _showDisplaySettingsDialog(context),
+        const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
+            _showDisplaySettingsDialog(context),
+        const SingleActivator(LogicalKeyboardKey.keyE, meta: true):
+            _openActiveStudioActions,
+        const SingleActivator(LogicalKeyboardKey.keyE, control: true):
+            _openActiveStudioActions,
+        const SingleActivator(LogicalKeyboardKey.backslash, meta: true):
+            _toggleActiveSidebar,
+        const SingleActivator(LogicalKeyboardKey.backslash, control: true):
+            _toggleActiveSidebar,
+      },
+      child: Focus(autofocus: true, child: scaffold),
+    );
+
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
+      return PlatformMenuBar(
+        menus: _buildMacMenus(context),
+        child: withShortcuts,
+      );
+    }
+    return withShortcuts;
   }
 
   Widget _buildDomainContent(BuildContext context) {
@@ -377,7 +628,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           _buildToolStrip(homeTabs, currentId, (id) {
             if (id != currentId) StudioScaffold.clearActiveChrome();
             setState(() => _activeToolByDomain[StudioDomain.home] = id);
+            syncActiveToolUrl(id);
           }),
+          _buildDeepLinkBanner(),
           Expanded(child: body),
         ],
       );
@@ -400,6 +653,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             _hoverWarmTimer?.cancel();
             if (id != activeTool.id) StudioScaffold.clearActiveChrome();
             setState(() => _activeToolByDomain[_selectedDomain] = id);
+            syncActiveToolUrl(id);
           },
           onHoverWarm: _scheduleHoverWarm,
           trailing: Row(
@@ -416,6 +670,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 builder: (btnCtx, trigger, _) => trigger == null
                     ? const SizedBox.shrink()
                     : IconButton(
+                        key: _studioActionsKey,
                         tooltip: 'Studio actions',
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
@@ -434,6 +689,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             ],
           ),
         ),
+        _buildDeepLinkBanner(),
         Expanded(
           child: IndexedStack(
             index: activeIdx < 0 ? 0 : activeIdx,
@@ -447,6 +703,139 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildDeepLinkBanner() {
+    final env = _pendingDeepLinkEnvelope;
+    final err = _deepLinkError;
+    if (env == null && err == null) return const SizedBox.shrink();
+
+    if (err != null && env == null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: const BoxDecoration(
+          color: AppColors.surfaceElevated,
+          border: Border(bottom: BorderSide(color: AppColors.warning)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.link_off, size: 15, color: AppColors.warning),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                err,
+                style: const TextStyle(fontSize: 11.5, color: AppColors.warning),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Dismiss',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() => _deepLinkError = null),
+              icon: const Icon(Icons.close, size: 15),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final e = env!;
+    return ValueListenableBuilder<
+        ({String toolId, void Function(ToolIoEnvelope) onImport})?>(
+      valueListenable: StudioScaffold.activeJsonIo,
+      builder: (context, handle, _) {
+        final canApply = handle != null &&
+            (handle.toolId == e.tool ||
+                studioToolIdForEnvelopeTool(handle.toolId) ==
+                    studioToolIdForEnvelopeTool(e.tool));
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: const BoxDecoration(
+            color: AppColors.surfaceElevated,
+            border: Border(bottom: BorderSide(color: AppColors.accent)),
+          ),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.link, size: 15, color: AppColors.accent),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Loaded shared run for ${e.tool}'
+                    '${e.asOfDate != null ? ' (as of ${e.asOfDate})' : ''}'
+                    '${e.seed != null ? ' · seed ${e.seed}' : ''}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (canApply)
+                    FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      onPressed: () {
+                        handle.onImport(e);
+                        setState(() {
+                          _pendingDeepLinkEnvelope = null;
+                          _deepLinkError = null;
+                        });
+                      },
+                      child: const Text(
+                        'Apply to Studio',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                    ),
+                  TextButton(
+                    onPressed: () => Clipboard.setData(
+                      ClipboardData(text: e.toPrettyJson()),
+                    ),
+                    child: const Text('Copy JSON', style: TextStyle(fontSize: 11)),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      await RunJournalService.instance.pinRun(
+                        e,
+                        note: 'Opened via deep link',
+                      );
+                      if (!mounted) return;
+                      setState(() {
+                        _pendingDeepLinkEnvelope = null;
+                        _deepLinkError = null;
+                      });
+                    },
+                    child: const Text('Pin Run', style: TextStyle(fontSize: 11)),
+                  ),
+                  IconButton(
+                    tooltip: 'Dismiss',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() {
+                      _pendingDeepLinkEnvelope = null;
+                      _deepLinkError = null;
+                    }),
+                    icon: const Icon(Icons.close, size: 15),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -604,10 +993,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           );
         },
       ),
-    );
+    ).whenComplete(() => _settingsOpen = false);
   }
 
   void _showDisplaySettingsDialog(BuildContext context) {
+    if (_settingsOpen) return;
+    _settingsOpen = true;
     final ds = DisplaySettings.instance;
     const accentSwatches = [
       // Subtle Reds / Warm
@@ -1097,7 +1488,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           );
         },
       ),
-    );
+    ).whenComplete(() => _settingsOpen = false);
   }
 
   Widget _colorDot(Color color, double size) {
