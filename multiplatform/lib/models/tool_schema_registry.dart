@@ -1652,7 +1652,7 @@ const List<HeadlessToolSpec> kMcpUtilityToolSpecs = [
     toolId: 'run_pipeline',
     mcpName: 'run_pipeline',
     description:
-        'Execute a versioned declarative JSON recipe DAG chaining deterministic calculation engines and verification helpers with \$ref output bindings, asOfDate/seed propagation, AssumptionAuditor gating, combined memo Markdown, and compact replay token (#318).',
+        'Execute a versioned declarative JSON recipe DAG chaining deterministic calculation engines and verification helpers with \$ref output bindings, asOfDate/seed propagation, AssumptionAuditor gating, combined memo Markdown, and compact replay token.',
     requiresSeriesData: false,
     inputSchema: {
       'type': 'object',

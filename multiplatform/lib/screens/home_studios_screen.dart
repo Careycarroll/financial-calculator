@@ -4,17 +4,23 @@ import '../navigation/studio_registry.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import '../widgets/alerts_digest_card.dart';
+import '../widgets/getting_started_card.dart';
+import '../widgets/portfolio_saver_dialog.dart';
 
 class HomeStudiosScreen extends StatefulWidget {
   final List<StudioTool> tools;
   final ValueChanged<StudioTool> onOpenTool;
   final ValueChanged<GuidedWorkflow> onStartWorkflow;
+  final VoidCallback? onOpenAiKeysSettings;
+  final VoidCallback? onOpenObjectiveBrief;
 
   const HomeStudiosScreen({
     super.key,
     required this.tools,
     required this.onOpenTool,
     required this.onStartWorkflow,
+    this.onOpenAiKeysSettings,
+    this.onOpenObjectiveBrief,
   });
 
   @override
@@ -90,6 +96,36 @@ class _HomeStudiosScreenState extends State<HomeStudiosScreen> {
                 ],
               ),
               const SizedBox(height: 16),
+              GettingStartedCard(
+                onOpenAiKeysSettings: () {
+                  if (widget.onOpenAiKeysSettings != null) {
+                    widget.onOpenAiKeysSettings!();
+                  } else {
+                    WorkspaceContext.instance.requestOpenTool('market-db-setup');
+                  }
+                },
+                onOpenMarketDb: () {
+                  final match = widget.tools
+                      .where((t) => t.id == 'market-db-setup')
+                      .firstOrNull;
+                  if (match != null) {
+                    widget.onOpenTool(match);
+                  } else {
+                    WorkspaceContext.instance.requestOpenTool('market-db-setup');
+                  }
+                },
+                onOpenPortfolioPicker: () => showPortfolioManagerDialog(context),
+                onOpenObjectiveBrief: () {
+                  widget.onOpenObjectiveBrief?.call();
+                },
+                onOpenStarterStudio: () {
+                  final starter = widget.tools
+                          .where((t) => t.id == 'portfolio-backtest')
+                          .firstOrNull ??
+                      widget.tools.firstOrNull;
+                  if (starter != null) widget.onOpenTool(starter);
+                },
+              ),
               AlertsDigestCard(
                 onOpenToolId: (toolId) {
                   final match =

@@ -1,7 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/ai_chat_service.dart';
 import '../services/ai_provider_config.dart';
+import '../services/ai_usage_tracker.dart';
+import '../models/ai_tool_models.dart';
 import '../theme/app_theme.dart';
 
 /// Opens the BYOK AI Provider Settings dialog (#319).
@@ -57,8 +61,14 @@ class _AiSettingsPanelState extends State<AiSettingsPanel> {
   final TextEditingController _modelCtrl = TextEditingController();
   final TextEditingController _urlCtrl = TextEditingController();
   final TextEditingController _keyCtrl = TextEditingController();
+  final TextEditingController _reqWarnCtrl = TextEditingController();
+  final TextEditingController _tokWarnCtrl = TextEditingController();
+  final TextEditingController _maxOutCtrl = TextEditingController();
+  final TextEditingController _maxHistCtrl = TextEditingController();
+  final TextEditingController _maxRoundsCtrl = TextEditingController();
 
   AiProvider _provider = AiProvider.gemini;
+  AiToolMode _toolMode = AiToolMode.nativeTools;
   bool _obscureKey = true;
   bool _testing = false;
   bool _fetchingModels = false;
@@ -67,6 +77,7 @@ class _AiSettingsPanelState extends State<AiSettingsPanel> {
   bool _statusIsError = false;
 
   AiProviderConfig get _config => AiProviderConfig.instance;
+  AiUsageTracker get _usage => AiUsageTracker.instance;
 
   @override
   void initState() {
@@ -76,8 +87,16 @@ class _AiSettingsPanelState extends State<AiSettingsPanel> {
 
   Future<void> _initFromConfig() async {
     await _config.ensureLoaded();
+    await _usage.ensureLoaded();
     if (!mounted) return;
     _provider = _config.activeProvider;
+    final s = _config.settings;
+    _reqWarnCtrl.text = s.dailyRequestWarnLimit?.toString() ?? '';
+    _tokWarnCtrl.text = s.dailyTokenWarnLimit?.toString() ?? '';
+    _maxOutCtrl.text = s.maxOutputTokens.toString();
+    _maxHistCtrl.text = s.maxHistoryMessages.toString();
+    _maxRoundsCtrl.text = s.maxToolRounds.toString();
+    _toolMode = s.toolMode;
     await _loadFieldsForProvider(_provider);
   }
 
@@ -100,7 +119,17 @@ class _AiSettingsPanelState extends State<AiSettingsPanel> {
     _modelCtrl.dispose();
     _urlCtrl.dispose();
     _keyCtrl.dispose();
+    _reqWarnCtrl.dispose();
+    _tokWarnCtrl.dispose();
+    _maxOutCtrl.dispose();
+    _maxHistCtrl.dispose();
+    _maxRoundsCtrl.dispose();
     super.dispose();
+  }
+
+  int? _parseOptionalPosInt(String raw) {
+    final v = int.tryParse(raw.trim());
+    return (v != null && v > 0) ? v : null;
   }
 
   Future<void> _save() async {
@@ -110,11 +139,26 @@ class _AiSettingsPanelState extends State<AiSettingsPanel> {
         activeProvider: _provider,
         model: _modelCtrl.text,
         baseUrl: _provider.supportsCustomBaseUrl ? _urlCtrl.text : null,
+        dailyRequestWarnLimit: _parseOptionalPosInt(_reqWarnCtrl.text),
+        updateDailyRequestWarnLimit: true,
+        dailyTokenWarnLimit: _parseOptionalPosInt(_tokWarnCtrl.text),
+        updateDailyTokenWarnLimit: true,
+        maxOutputTokens: _parseOptionalPosInt(_maxOutCtrl.text),
+        maxHistoryMessages: _parseOptionalPosInt(_maxHistCtrl.text),
+        toolMode: _toolMode,
+        maxToolRounds: _parseOptionalPosInt(_maxRoundsCtrl.text),
       );
       if (_provider.requiresApiKey && !webDisabled) {
         await _config.setApiKey(_provider, _keyCtrl.text);
       }
       if (!mounted) return;
+      final saved = _config.settings;
+      _reqWarnCtrl.text = saved.dailyRequestWarnLimit?.toString() ?? '';
+      _tokWarnCtrl.text = saved.dailyTokenWarnLimit?.toString() ?? '';
+      _maxOutCtrl.text = saved.maxOutputTokens.toString();
+      _maxHistCtrl.text = saved.maxHistoryMessages.toString();
+      _maxRoundsCtrl.text = saved.maxToolRounds.toString();
+      _toolMode = saved.toolMode;
       setState(() {
         _status = _provider.isLocal
             ? 'Saved local Ollama settings (no API key required).'
@@ -172,10 +216,30 @@ class _AiSettingsPanelState extends State<AiSettingsPanel> {
       if (!mounted) return;
       setState(() {
         _fetchingModels = false;
-        _status = AiChatService.sanitizeSecret('$e', _keyCtrl.text);
+        _status = AiChatService.formatError(e, _keyCtrl.text);
         _statusIsError = true;
       });
     }
+  }
+
+  Future<void> _openUsageDashboard(String url) async {
+    try {
+      final ok = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
+      if (ok) return;
+    } catch (_) {
+      // Fall back to clipboard copy.
+    }
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        duration: Duration(seconds: 2),
+        content: Text('Copied provider usage dashboard URL to clipboard.'),
+      ),
+    );
   }
 
   Future<void> _testConnection() async {
@@ -185,25 +249,43 @@ class _AiSettingsPanelState extends State<AiSettingsPanel> {
       _statusIsError = false;
     });
     try {
-      final reply = await _chatService.testConnection(
+      final res = await _chatService.sendMessage(
         provider: _provider,
         model: _modelCtrl.text,
         baseUrl: _provider.supportsCustomBaseUrl
             ? _urlCtrl.text
             : _provider.defaultBaseUrl,
         apiKey: _keyCtrl.text,
+        history: const [],
+        userMessage: 'Reply with the single word: OK',
+        groundWithCalculators: false,
+        maxTokens: 16,
+      );
+      _usage.recordSuccess(
+        provider: _provider,
+        usage: res.usage,
+        estimatedTokens: res.estimatedPromptTokens,
+        rateLimit: res.rateLimit,
       );
       if (!mounted) return;
       setState(() {
         _testing = false;
-        _status = 'Connected! Reply: "$reply"';
+        _status = 'Connected! Reply: "${res.reply.trim()}"';
         _statusIsError = false;
+      });
+    } on AiRateLimitException catch (e) {
+      _usage.recordRateLimit(e);
+      if (!mounted) return;
+      setState(() {
+        _testing = false;
+        _status = AiChatService.sanitizeSecret(e.message, _keyCtrl.text);
+        _statusIsError = true;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _testing = false;
-        _status = AiChatService.sanitizeSecret('$e', _keyCtrl.text);
+        _status = AiChatService.formatError(e, _keyCtrl.text);
         _statusIsError = true;
       });
     }
@@ -219,7 +301,7 @@ class _AiSettingsPanelState extends State<AiSettingsPanel> {
       children: [
         Text(
           webDisabled
-              ? 'API keys and direct cloud AI calls are disabled on Web builds for security (#288). Use desktop/mobile or Copy AI Prompt.'
+              ? 'API keys and direct cloud AI calls are disabled on Web builds for security. Use desktop/mobile or Copy AI Prompt.'
               : 'Bring your own API key (stored strictly in OS Keychain / Keystore, excluded from backups) or use local Ollama with no key.',
           style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
@@ -387,6 +469,178 @@ class _AiSettingsPanelState extends State<AiSettingsPanel> {
             ),
           ),
         ],
+        const SizedBox(height: 16),
+        Divider(height: 1, color: AppColors.border),
+        const SizedBox(height: 12),
+        ListenableBuilder(
+          listenable: _usage,
+          builder: (context, _) {
+            final daily = _usage.usageFor(_provider);
+            final dashboardUrl = _provider.usageDashboardUrl;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Usage & Guardrails (${_provider.shortLabel})',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  _provider.isLocal
+                      ? 'Local Ollama runs offline with no API quota. Token counts are tracked locally for reference.'
+                      : 'Free-tier cloud keys have strict per-minute and daily limits. Counters below stay on this device (zero prompts stored).',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Today: ${daily.requests} req · '
+                      '${AiChatService.formatTokenCount(daily.totalTokens)} tok'
+                      '${daily.rateLimits > 0 ? ' · ${daily.rateLimits} 429' : ''}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: daily.quotaExhausted
+                            ? AppColors.negative
+                            : AppColors.textPrimary,
+                      ),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                      ),
+                      onPressed: () => _usage.resetToday(_provider),
+                      child: const Text(
+                        'Reset Today',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                    ),
+                    if (dashboardUrl != null)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                        ),
+                        onPressed: () => _openUsageDashboard(dashboardUrl),
+                        icon: const Icon(Icons.open_in_new, size: 13),
+                        label: const Text(
+                          'Usage Dashboard',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    SizedBox(
+                      width: 150,
+                      child: TextField(
+                        controller: _reqWarnCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Daily Req Warn',
+                          hintText: 'Off',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 150,
+                      child: TextField(
+                        controller: _tokWarnCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Daily Tok Warn',
+                          hintText: 'Off',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 150,
+                      child: TextField(
+                        controller: _maxOutCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Max Output Tok',
+                          hintText: '900',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 150,
+                      child: TextField(
+                        controller: _maxHistCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Max History Msgs',
+                          hintText: '12',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 150,
+                      child: TextField(
+                        controller: _maxRoundsCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Max Tool Rounds',
+                          hintText: '4',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Tool Calling Mode',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 4),
+                SegmentedButton<AiToolMode>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final m in AiToolMode.values)
+                      ButtonSegment(value: m, label: Text(m.label)),
+                  ],
+                  selected: {_toolMode},
+                  onSelectionChanged: (s) =>
+                      setState(() => _toolMode = s.first),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${_toolMode.description}. Switch to Fast when conserving free-tier daily requests.',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ],
     );
   }

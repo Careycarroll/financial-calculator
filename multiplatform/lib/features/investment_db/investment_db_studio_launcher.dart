@@ -201,6 +201,32 @@ class _MarketDbSetupHostState extends State<MarketDbSetupHost> {
         },
       );
       await market_db.invalidateMarketDbCache();
+      final p = _syncState.value.progress;
+      if (p != null && p.errors > 0) {
+        for (final e in p.failedYahoo.entries) {
+          DiagnosticsLog.instance.log(
+            'SyncService',
+            'Yahoo ${e.key}: ${e.value}',
+            tag: DiagnosticTag.error,
+            isError: true,
+          );
+        }
+        for (final e in p.failedFred.entries) {
+          DiagnosticsLog.instance.log(
+            'SyncService',
+            'FRED ${e.key}: ${e.value}',
+            tag: DiagnosticTag.error,
+            isError: true,
+          );
+        }
+      }
+    } catch (e) {
+      DiagnosticsLog.reportRecoverable(
+        'SyncService',
+        'Manual sync failed',
+        e,
+      );
+      rethrow;
     } finally {
       _cancelRequested = false;
       if (mounted) {

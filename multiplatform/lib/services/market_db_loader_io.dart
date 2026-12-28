@@ -193,3 +193,93 @@ Future<HypothesisMacroContext?> loadMarketDbMacroSnapshot(
     treasury10yPct: dgs10 != null ? dgs10 / 100.0 : null,
   );
 }
+
+/// Returns Market DB provenance metadata for [symbol], or `null` if unavailable.
+Future<Map<String, dynamic>?> loadMarketDbSeriesProvenance(
+  String symbol,
+) async {
+  final db = await _getDb();
+  if (db == null) return null;
+  final sym = symbol.trim().toUpperCase();
+  final meta = await db.getSeriesWithMeta(sym, 'ticker');
+  if (meta.points.isEmpty) return null;
+  return {
+    'symbol': sym,
+    'source': meta.source,
+    'firstDate': meta.firstDate,
+    'lastDate': meta.lastDate,
+    'observationCount': meta.points.length,
+    'adjFallbackCount': meta.adjFallbackCount,
+    'hasAdjFallback': meta.hasAdjFallback,
+    'updatedAt': meta.maxUpdatedAt,
+  };
+}
+
+/// Lists downloaded FRED series or returns observations for [seriesId].
+Future<Map<String, dynamic>> loadMarketDbFredSeries({
+  String? seriesId,
+  String? asOfDate,
+  int limit = 120,
+}) async {
+  final db = await _getDb();
+  if (db == null) {
+    return {'available': false, 'series': const [], 'observations': const []};
+  }
+  final cleanId = seriesId?.trim().toUpperCase() ?? '';
+  if (cleanId.isEmpty) {
+    final rows = await db.getFredSeries();
+    return {
+      'available': true,
+      'count': rows.length,
+      'series': [
+        for (final r in rows) {'seriesId': r.id, 'label': r.label},
+      ],
+    };
+  }
+  final cutoff = normalizeAsOfDailyCutoff(asOfDate);
+  final meta = await db.getSeriesWithMeta(cleanId, 'fred', asOfDate: cutoff);
+  final cap = limit.clamp(1, 500);
+  final pts = meta.points.length > cap
+      ? meta.points.sublist(meta.points.length - cap)
+      : meta.points;
+  return {
+    'available': true,
+    'seriesId': cleanId,
+    'source': meta.source,
+    'firstDate': meta.firstDate,
+    'lastDate': meta.lastDate,
+    'totalObservations': meta.points.length,
+    'observations': [
+      for (final p in pts) {'date': p.date, 'value': p.value},
+    ],
+  };
+}
+
+/// Reads cached earnings/SEC/macro attribution events for [symbol].
+Future<List<Map<String, dynamic>>> loadMarketDbEvents(
+  String symbol, {
+  String? startDate,
+  String? endDate,
+  bool includeMacro = true,
+}) async {
+  final db = await _getDb();
+  if (db == null) return const [];
+  final events = await db.getMarketEvents(
+    symbol,
+    startDate: startDate,
+    endDate: endDate,
+    includeMacro: includeMacro,
+  );
+  return [
+    for (final e in events)
+      {
+        'symbol': e.symbol,
+        'date': e.date,
+        'kind': e.kind.name,
+        'title': e.title,
+        'detail': e.detail,
+        if (e.url != null) 'url': e.url,
+        'source': e.source,
+      },
+  ];
+}

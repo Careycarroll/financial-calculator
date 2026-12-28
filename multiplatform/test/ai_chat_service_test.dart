@@ -479,4 +479,300 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('AiChatService usage & rate-limit guardrails', () {
+    test('extracts token usage and rate-limit headers across all 4 chat providers',
+        () async {
+      final svc = AiChatService(
+        client: MockClient((req) async {
+          if (req.url.host.contains('googleapis')) {
+            return http.Response(
+              jsonEncode({
+                'candidates': [
+                  {
+                    'content': {
+                      'parts': [
+                        {'text': 'G ok'},
+                      ],
+                    },
+                  },
+                ],
+                'usageMetadata': {
+                  'promptTokenCount': 120,
+                  'candidatesTokenCount': 45,
+                  'totalTokenCount': 165,
+                },
+              }),
+              200,
+            );
+          }
+          if (req.url.host == 'api.openai.com') {
+            return http.Response(
+              jsonEncode({
+                'choices': [
+                  {
+                    'message': {'content': 'O ok'},
+                  },
+                ],
+                'usage': {
+                  'prompt_tokens': 80,
+                  'completion_tokens': 20,
+                  'total_tokens': 100,
+                },
+              }),
+              200,
+              headers: {
+                'x-ratelimit-remaining-requests': '14',
+                'x-ratelimit-remaining-tokens': '18000',
+              },
+            );
+          }
+          if (req.url.host == 'api.anthropic.com') {
+            return http.Response(
+              jsonEncode({
+                'content': [
+                  {'type': 'text', 'text': 'A ok'},
+                ],
+                'usage': {'input_tokens': 55, 'output_tokens': 15},
+              }),
+              200,
+              headers: {
+                'anthropic-ratelimit-requests-remaining': '9',
+                'anthropic-ratelimit-requests-reset': '2026-12-27T22:00:00Z',
+              },
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'message': {'content': 'L ok'},
+              'prompt_eval_count': 40,
+              'eval_count': 10,
+            }),
+            200,
+          );
+        }),
+      );
+
+      final gem = await svc.sendMessage(
+        provider: AiProvider.gemini,
+        model: 'gemini-2.5-flash',
+        baseUrl: AiProvider.gemini.defaultBaseUrl,
+        apiKey: 'gk',
+        history: const [],
+        userMessage: 'hi',
+        groundWithCalculators: false,
+      );
+      expect(gem.usage?.inputTokens, 120);
+      expect(gem.usage?.outputTokens, 45);
+      expect(gem.usage?.effectiveTotal, 165);
+
+      final oai = await svc.sendMessage(
+        provider: AiProvider.openAi,
+        model: 'gpt-4o-mini',
+        baseUrl: AiProvider.openAi.defaultBaseUrl,
+        apiKey: 'ok',
+        history: const [],
+        userMessage: 'hi',
+        groundWithCalculators: false,
+      );
+      expect(oai.usage?.effectiveTotal, 100);
+      expect(oai.rateLimit?.remainingRequests, 14);
+      expect(oai.rateLimit?.remainingTokens, 18000);
+
+      final ant = await svc.sendMessage(
+        provider: AiProvider.anthropic,
+        model: 'claude-3-5-sonnet-latest',
+        baseUrl: AiProvider.anthropic.defaultBaseUrl,
+        apiKey: 'ak',
+        history: const [],
+        userMessage: 'hi',
+        groundWithCalculators: false,
+      );
+      expect(ant.usage?.effectiveTotal, 70);
+      expect(ant.rateLimit?.remainingRequests, 9);
+      expect(ant.rateLimit?.resetAt, DateTime.utc(2026, 12, 27, 22));
+
+      final oll = await svc.sendMessage(
+        provider: AiProvider.ollama,
+        model: 'llama3.2',
+        baseUrl: AiProvider.ollama.defaultBaseUrl,
+        apiKey: '',
+        history: const [],
+        userMessage: 'hi',
+        groundWithCalculators: false,
+      );
+      expect(oll.usage?.effectiveTotal, 50);
+    });
+
+    test('parses Gemini 429 RetryInfo and QuotaFailure daily vs per-minute',
+        () async {
+      final dailySvc = AiChatService(
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'error': {
+                'code': 429,
+                'status': 'RESOURCE_EXHAUSTED',
+                'message': 'Quota exceeded for key AIza_SECRET_99',
+                'details': [
+                  {
+                    '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                    'violations': [
+                      {
+                        'quotaMetric':
+                            'generativelanguage.googleapis.com/generate_content_free_tier_requests',
+                        'quotaId':
+                            'GenerateRequestsPerDayPerProjectPerModel-FreeTier',
+                      },
+                    ],
+                  },
+                  {
+                    '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+                    'retryDelay': '38.5s',
+                  },
+                ],
+              },
+            }),
+            429,
+          ),
+        ),
+      );
+
+      await expectLater(
+        dailySvc.sendMessage(
+          provider: AiProvider.gemini,
+          model: 'gemini-2.5-flash',
+          baseUrl: AiProvider.gemini.defaultBaseUrl,
+          apiKey: 'AIza_SECRET_99',
+          history: const [],
+          userMessage: 'hi',
+          groundWithCalculators: false,
+        ),
+        throwsA(
+          isA<AiRateLimitException>()
+              .having((e) => e.kind, 'kind', AiLimitKind.dailyQuotaExhausted)
+              .having((e) => e.isQuotaOrBillingExhausted, 'exhausted', isTrue)
+              .having(
+                (e) => e.quotaId,
+                'quotaId',
+                'GenerateRequestsPerDayPerProjectPerModel-FreeTier',
+              )
+              .having((e) => e.retryAfter?.inMilliseconds, 'retryAfter', 38500)
+              .having(
+                (e) => e.message,
+                'message',
+                allOf(
+                  contains('[REDACTED]'),
+                  isNot(contains('AIza_SECRET_99')),
+                ),
+              ),
+        ),
+      );
+
+      final rpmSvc = AiChatService(
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'error': {
+                'code': 429,
+                'status': 'RESOURCE_EXHAUSTED',
+                'message': 'Per minute limit exceeded',
+                'details': [
+                  {
+                    '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+                    'retryDelay': '12s',
+                  },
+                ],
+              },
+            }),
+            429,
+          ),
+        ),
+      );
+      await expectLater(
+        rpmSvc.sendMessage(
+          provider: AiProvider.gemini,
+          model: 'gemini-2.5-flash',
+          baseUrl: AiProvider.gemini.defaultBaseUrl,
+          apiKey: 'gem-key',
+          history: const [],
+          userMessage: 'hi',
+          groundWithCalculators: false,
+        ),
+        throwsA(
+          isA<AiRateLimitException>()
+              .having((e) => e.kind, 'kind', AiLimitKind.perMinuteRateLimit)
+              .having((e) => e.retryAfter?.inSeconds, 'retryAfter', 12),
+        ),
+      );
+    });
+
+    test('parseAiRetryDelay handles seconds, protobuf durations, HTTP-date, and clamps',
+        () {
+      final now = DateTime.utc(2026, 12, 27, 21, 0, 0);
+      expect(AiChatService.parseAiRetryDelay('25'), const Duration(seconds: 25));
+      expect(
+        AiChatService.parseAiRetryDelay('10.2s'),
+        const Duration(milliseconds: 10200),
+      );
+      expect(
+        AiChatService.parseAiRetryDelay(
+          'Sun, 27 Dec 2026 21:00:45 GMT',
+          nowUtc: now,
+        ),
+        const Duration(seconds: 45),
+      );
+      expect(
+        AiChatService.parseAiRetryDelay('99999'),
+        const Duration(minutes: 5),
+      );
+    });
+
+    test('trims old history messages and truncates oversized grounding JSON',
+        () async {
+      String? capturedBody;
+      final svc = AiChatService(
+        client: MockClient((req) async {
+          capturedBody = req.body;
+          return http.Response(
+            jsonEncode({
+              'message': {'content': 'Budgeted reply'},
+            }),
+            200,
+          );
+        }),
+      );
+
+      final history = [
+        for (int i = 0; i < 6; i++)
+          AiChatMessage(role: i.isEven ? 'user' : 'assistant', content: 'msg_$i'),
+      ];
+      final bigJson = '{"pad":"${'x' * 1200}"}';
+
+      final res = await svc.sendMessage(
+        provider: AiProvider.ollama,
+        model: 'llama3.2',
+        baseUrl: AiProvider.ollama.defaultBaseUrl,
+        apiKey: '',
+        history: history,
+        userMessage: 'retire at 58 with \$80k spend and 3.5% inflation',
+        groundWithCalculators: true,
+        maxHistoryMessages: 2,
+        maxGroundingChars: 500,
+        grounder: (s) async => GroundedToolRun(
+          toolId: s.toolId!,
+          label: s.label,
+          runId: 'run_budget',
+          safeForAutomation: true,
+          outputJson: bigJson,
+        ),
+      );
+
+      expect(res.historyTrimmedCount, 4);
+      expect(res.groundingTruncated, isTrue);
+      expect(capturedBody, isNot(contains('msg_0')));
+      expect(capturedBody, contains('msg_5'));
+      expect(capturedBody, contains('truncated'));
+    });
+  });
 }

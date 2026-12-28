@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/ai_tool_models.dart';
 import 'diagnostics_log.dart';
 import 'secure_key_store.dart';
 
@@ -62,21 +63,60 @@ extension AiProviderMeta on AiProvider {
         AiProvider.ollama => null,
         AiProvider.openAiCompatible => SecureKeyStore.aiCustomApiKey,
       };
+
+  /// Official provider usage / rate-limit dashboard URL (null for local/custom).
+  String? get usageDashboardUrl => switch (this) {
+        AiProvider.gemini => 'https://aistudio.google.com/rate-limit',
+        AiProvider.openAi => 'https://platform.openai.com/usage',
+        AiProvider.anthropic => 'https://console.anthropic.com/settings/limits',
+        AiProvider.ollama => null,
+        AiProvider.openAiCompatible => null,
+      };
 }
 
 /// Non-secret BYOK configuration persisted in `SharedPreferences`
 /// (`fc_ai_settings_v1`) and synced via `WorkspaceBackupService`.
 /// API keys NEVER live in this object — they live exclusively in [SecureKeyStore].
 class AiSettings {
+  static const int defaultDailyRequestWarnLimit = 20;
+  static const int defaultMaxHistoryMessages = 12;
+  static const int defaultMaxOutputTokens = 900;
+  static const int defaultMaxGroundingChars = 8000;
+  static const int defaultMaxToolRounds = 4;
+
   final AiProvider activeProvider;
   final Map<AiProvider, String> models;
   final Map<AiProvider, String> baseUrls;
+  final int? dailyRequestWarnLimit;
+  final int? dailyTokenWarnLimit;
+  final int maxHistoryMessages;
+  final int maxOutputTokens;
+  final int maxGroundingChars;
+  final AiToolMode toolMode;
+  final int maxToolRounds;
 
   const AiSettings({
     this.activeProvider = AiProvider.gemini,
     this.models = const {},
     this.baseUrls = const {},
+    this.dailyRequestWarnLimit = defaultDailyRequestWarnLimit,
+    this.dailyTokenWarnLimit,
+    this.maxHistoryMessages = defaultMaxHistoryMessages,
+    this.maxOutputTokens = defaultMaxOutputTokens,
+    this.maxGroundingChars = defaultMaxGroundingChars,
+    this.toolMode = AiToolMode.nativeTools,
+    this.maxToolRounds = defaultMaxToolRounds,
   });
+
+  static int? _parsePositiveInt(Object? raw) {
+    final n = switch (raw) {
+      int v => v,
+      num v => v.round(),
+      String v => int.tryParse(v.trim()),
+      _ => null,
+    };
+    return (n != null && n > 0) ? n : null;
+  }
 
   String modelFor(AiProvider provider) {
     final m = models[provider]?.trim();
@@ -92,11 +132,34 @@ class AiSettings {
     AiProvider? activeProvider,
     Map<AiProvider, String>? models,
     Map<AiProvider, String>? baseUrls,
+    int? dailyRequestWarnLimit,
+    bool clearDailyRequestWarnLimit = false,
+    int? dailyTokenWarnLimit,
+    bool clearDailyTokenWarnLimit = false,
+    int? maxHistoryMessages,
+    int? maxOutputTokens,
+    int? maxGroundingChars,
+    AiToolMode? toolMode,
+    int? maxToolRounds,
   }) =>
       AiSettings(
         activeProvider: activeProvider ?? this.activeProvider,
         models: models ?? this.models,
         baseUrls: baseUrls ?? this.baseUrls,
+        dailyRequestWarnLimit: clearDailyRequestWarnLimit
+            ? null
+            : (dailyRequestWarnLimit ?? this.dailyRequestWarnLimit),
+        dailyTokenWarnLimit: clearDailyTokenWarnLimit
+            ? null
+            : (dailyTokenWarnLimit ?? this.dailyTokenWarnLimit),
+        maxHistoryMessages: (maxHistoryMessages ?? this.maxHistoryMessages)
+            .clamp(2, 40),
+        maxOutputTokens: (maxOutputTokens ?? this.maxOutputTokens)
+            .clamp(128, 4096),
+        maxGroundingChars: (maxGroundingChars ?? this.maxGroundingChars)
+            .clamp(2000, 32000),
+        toolMode: toolMode ?? this.toolMode,
+        maxToolRounds: (maxToolRounds ?? this.maxToolRounds).clamp(1, 6),
       );
 
   Map<String, dynamic> toJson() => {
@@ -107,6 +170,13 @@ class AiSettings {
         'baseUrls': {
           for (final e in baseUrls.entries) e.key.name: e.value,
         },
+        'dailyRequestWarnLimit': dailyRequestWarnLimit,
+        'dailyTokenWarnLimit': dailyTokenWarnLimit,
+        'maxHistoryMessages': maxHistoryMessages,
+        'maxOutputTokens': maxOutputTokens,
+        'maxGroundingChars': maxGroundingChars,
+        'toolMode': toolMode.name,
+        'maxToolRounds': maxToolRounds,
       };
 
   factory AiSettings.fromJson(Map<String, dynamic> json) {
@@ -139,10 +209,39 @@ class AiSettings {
         }
       }
     }
+    final reqWarn = json.containsKey('dailyRequestWarnLimit')
+        ? _parsePositiveInt(json['dailyRequestWarnLimit'])
+        : defaultDailyRequestWarnLimit;
+    final tokWarn = _parsePositiveInt(json['dailyTokenWarnLimit']);
+    final maxHist =
+        (_parsePositiveInt(json['maxHistoryMessages']) ?? defaultMaxHistoryMessages)
+            .clamp(2, 40);
+    final maxOut =
+        (_parsePositiveInt(json['maxOutputTokens']) ?? defaultMaxOutputTokens)
+            .clamp(128, 4096);
+    final maxGround =
+        (_parsePositiveInt(json['maxGroundingChars']) ?? defaultMaxGroundingChars)
+            .clamp(2000, 32000);
+    final rawMode = json['toolMode']?.toString();
+    final mode = AiToolMode.values
+            .where((m) => m.name == rawMode)
+            .firstOrNull ??
+        AiToolMode.nativeTools;
+    final maxRounds =
+        (_parsePositiveInt(json['maxToolRounds']) ?? defaultMaxToolRounds)
+            .clamp(1, 6);
+
     return AiSettings(
       activeProvider: active,
       models: models,
       baseUrls: baseUrls,
+      dailyRequestWarnLimit: reqWarn,
+      dailyTokenWarnLimit: tokWarn,
+      maxHistoryMessages: maxHist,
+      maxOutputTokens: maxOut,
+      maxGroundingChars: maxGround,
+      toolMode: mode,
+      maxToolRounds: maxRounds,
     );
   }
 }
@@ -195,6 +294,15 @@ class AiProviderConfig extends ChangeNotifier {
     required AiProvider activeProvider,
     required String model,
     String? baseUrl,
+    int? dailyRequestWarnLimit,
+    bool updateDailyRequestWarnLimit = false,
+    int? dailyTokenWarnLimit,
+    bool updateDailyTokenWarnLimit = false,
+    int? maxHistoryMessages,
+    int? maxOutputTokens,
+    int? maxGroundingChars,
+    AiToolMode? toolMode,
+    int? maxToolRounds,
   }) async {
     final nextModels = Map<AiProvider, String>.from(_settings.models);
     final trimmedModel = model.trim();
@@ -218,6 +326,24 @@ class AiProviderConfig extends ChangeNotifier {
       activeProvider: activeProvider,
       models: nextModels,
       baseUrls: nextUrls,
+      dailyRequestWarnLimit: updateDailyRequestWarnLimit
+          ? ((dailyRequestWarnLimit != null && dailyRequestWarnLimit > 0)
+              ? dailyRequestWarnLimit
+              : null)
+          : _settings.dailyRequestWarnLimit,
+      dailyTokenWarnLimit: updateDailyTokenWarnLimit
+          ? ((dailyTokenWarnLimit != null && dailyTokenWarnLimit > 0)
+              ? dailyTokenWarnLimit
+              : null)
+          : _settings.dailyTokenWarnLimit,
+      maxHistoryMessages:
+          (maxHistoryMessages ?? _settings.maxHistoryMessages).clamp(2, 40),
+      maxOutputTokens:
+          (maxOutputTokens ?? _settings.maxOutputTokens).clamp(128, 4096),
+      maxGroundingChars:
+          (maxGroundingChars ?? _settings.maxGroundingChars).clamp(2000, 32000),
+      toolMode: toolMode ?? _settings.toolMode,
+      maxToolRounds: (maxToolRounds ?? _settings.maxToolRounds).clamp(1, 6),
     );
     notifyListeners();
 

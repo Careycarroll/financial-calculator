@@ -6,6 +6,28 @@ import '../services/portfolio_store.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 
+/// Opens the Portfolio Saver, Editor & Loader dialog directly from launchers
+/// such as the Home Getting Started card.
+Future<void> showPortfolioManagerDialog(
+  BuildContext context, {
+  List<PortfolioHolding> currentHoldings = const [],
+  String currentBenchmark = 'VOO',
+  ValueChanged<SavedPortfolio>? onLoadPortfolio,
+}) async {
+  try {
+    await PortfolioStore.instance.ensureLoaded();
+  } catch (_) {}
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (_) => _PortfolioManagerDialog(
+      currentHoldings: currentHoldings,
+      currentBenchmark: currentBenchmark,
+      onLoadPortfolio: onLoadPortfolio,
+    ),
+  );
+}
+
 /// Reusable header button that opens the Portfolio Saver, Editor & Loader dialog.
 class PortfolioPickerButton extends StatelessWidget {
   final List<PortfolioHolding> Function() currentHoldings;

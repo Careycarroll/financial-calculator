@@ -140,6 +140,22 @@ class AutoImportService extends ChangeNotifier {
         _lastStatus =
             'Updated with ${p.errors} error(s) • ${p.rowsUpserted} rows, ${p.skipped} skipped';
         _lastError = '${p.errors} symbol(s) failed (offline or rate-limited).';
+        for (final e in p.failedYahoo.entries) {
+          DiagnosticsLog.instance.log(
+            'SyncService',
+            'Yahoo ${e.key}: ${e.value}',
+            tag: DiagnosticTag.error,
+            isError: true,
+          );
+        }
+        for (final e in p.failedFred.entries) {
+          DiagnosticsLog.instance.log(
+            'SyncService',
+            'FRED ${e.key}: ${e.value}',
+            tag: DiagnosticTag.error,
+            isError: true,
+          );
+        }
       } else if (p != null) {
         _lastStatus =
             'Up to date • ${p.rowsUpserted} rows, ${p.skipped} skipped';
@@ -152,6 +168,11 @@ class AutoImportService extends ChangeNotifier {
     } catch (e) {
       _lastError = e.toString();
       _lastStatus = 'Sync failed (offline or rate-limited).';
+      DiagnosticsLog.reportRecoverable(
+        'AutoImport',
+        'Background sync failed',
+        e,
+      );
       await ApiKeys.setLastAutoImportStatus(_lastStatus);
     } finally {
       _syncing = false;

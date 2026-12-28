@@ -16,6 +16,8 @@ class StudioGuideContent {
   final String toolId;
   final String title;
   final String summary;
+  final List<String> quickSteps;
+  final List<String> nextToolIds;
   final List<String> howToRead;
   final List<GuideMetricEntry> keyMetrics;
   final List<String> pitfalls;
@@ -25,11 +27,18 @@ class StudioGuideContent {
     required this.toolId,
     required this.title,
     required this.summary,
+    this.quickSteps = const [],
+    this.nextToolIds = const [],
     this.howToRead = const [],
     this.keyMetrics = const [],
     this.pitfalls = const [],
     this.limitations,
   });
+
+  /// Returns the 3 concise inline steps for the expandable `ⓘ` info strip,
+  /// falling back to [howToRead] for guides without explicit [quickSteps].
+  List<String> get effectiveQuickSteps =>
+      quickSteps.isNotEmpty ? quickSteps : howToRead.take(3).toList();
 
   /// Renders this guide as clean shareable Markdown.
   String toMarkdown() {
@@ -75,6 +84,12 @@ const Map<String, StudioGuideContent> kStudioGuides = {
     title: 'Portfolio Optimization Studio',
     summary:
         'Solves for optimal asset weights under multiple mandates (Max Sharpe, Min Vol, Risk Parity, HRP, Min CVaR, Utility) using Ledoit-Wolf shrinkage or sample covariance.',
+    quickSteps: [
+      'Select your asset basket and covariance estimator (Ledoit-Wolf or HRP for stability).',
+      'Compare Provided vs. Optimal weights, Sharpe, CVaR, and condition number.',
+      'Send weights to Backtest or Factor X-Ray, or pin the run to Journal.',
+    ],
+    nextToolIds: ['portfolio_backtest', 'factor_xray', 'tail_risk'],
     howToRead: [
       'Compare Provided vs. Optimal weights side-by-side to see where risk concentrates.',
       'Check condition number (κ): high κ signals unstable covariance inversion — prefer Ledoit-Wolf or HRP.',
@@ -172,6 +187,12 @@ const Map<String, StudioGuideContent> kStudioGuides = {
     title: 'Portfolio Backtest Studio',
     summary:
         'Simulates historical portfolio wealth paths with configurable rebalancing rules, cashflows, leverage, expense ratio, per-ticker half-spreads, regime breakdowns, and factor attribution.',
+    quickSteps: [
+      'Pick holdings, weights, benchmark, and rebalancing cadence.',
+      'Review CAGR alongside Max Drawdown, Sortino, and friction-adjusted returns.',
+      'Check Factor X-Ray or Tail Risk next, then pin the run.',
+    ],
+    nextToolIds: ['factor_xray', 'tail_risk', 'portfolio_optimizer'],
     howToRead: [
       'Evaluate CAGR together with Max Drawdown, Sortino, and underwater duration — not ending balance alone.',
       'Toggle per-ticker half-spreads to test whether rebalancing benefits survive real bid-ask friction.',
@@ -438,6 +459,12 @@ const Map<String, StudioGuideContent> kStudioGuides = {
     title: 'Monte Carlo & Financial Goals',
     summary:
         'Simulates thousands of stochastic nominal and inflation-adjusted wealth trajectories using parameterized or historical block-bootstrap returns, glide paths, withdrawal rules, and goals.',
+    quickSteps: [
+      'Set starting balance, contributions, horizon, and return/volatility inputs.',
+      'Check P10/P25 outcomes and goal success rates — not just the median.',
+      'Test Dynamic Withdrawals or stress-test regimes, then pin the run.',
+    ],
+    nextToolIds: ['dynamic_withdrawal', 'retirement_fire', 'regime_switching'],
     howToRead: [
       'Plan against conservative percentiles (P10/P25), not just the median (P50) path.',
       'Check max SWR 90%/95% targets to test spending flexibility during adverse sequences.',
@@ -489,6 +516,12 @@ const Map<String, StudioGuideContent> kStudioGuides = {
     title: 'Fixed Income & Bond Analytics',
     summary:
         'Computes bond pricing, Yield to Maturity (YTM), Macaulay/Modified duration, convexity, spot/forward yield curves, and Key Rate Duration (KRD) sensitivities.',
+    quickSteps: [
+      'Enter coupon, maturity, yield/price, and shock assumptions.',
+      'Inspect duration, convexity, and KRD bars for rate-curve sensitivity.',
+      'Continue to TIPS Ladder or Portfolio Backtest to integrate fixed income.',
+    ],
+    nextToolIds: ['tips_ladder', 'portfolio_backtest'],
     howToRead: [
       'Estimate first-order price shock as ΔP/P ≈ −ModDur·Δy + 0.5·Conv·(Δy)².',
       'Inspect KRD bars to see whether a bond is exposed to front-end Fed policy or long-end inflation expectations.',
@@ -516,6 +549,12 @@ const Map<String, StudioGuideContent> kStudioGuides = {
     title: 'Retirement, FIRE & Projections',
     summary:
         'Projects Lean, Regular, Fat, and Coast FIRE milestones, savings-rate timelines, compounding paths, and guardrail drawdown sustainability.',
+    quickSteps: [
+      'Enter age, savings, contributions, spending, and real return/inflation assumptions.',
+      'Review FIRE milestones and safe withdrawal sensitivity in real dollars.',
+      'Stress-test spending rules in Dynamic Withdrawals or Monte Carlo.',
+    ],
+    nextToolIds: ['monte_carlo', 'dynamic_withdrawal', 'social_security'],
     howToRead: [
       'Use real (inflation-adjusted) dollars to avoid overstating purchasing power decades ahead.',
       'Compare spending guardrails to test how flexible withdrawals raise safe retirement age.',
@@ -725,6 +764,12 @@ const Map<String, StudioGuideContent> kStudioGuides = {
     title: 'Factor X-Ray & ETF Overlap',
     summary:
         'Combines return-based multi-factor OLS decomposition with look-through ETF constituent overlap, duplicate exposure flags, and effective holdings (1 / HHI).',
+    quickSteps: [
+      'Load your portfolio tickers (or paste custom ETF constituent holdings).',
+      'Inspect factor betas, pairwise overlap >= 60%, and effective holdings.',
+      'Re-check weights in Optimizer or inspect tail co-exceedance next.',
+    ],
+    nextToolIds: ['portfolio_optimizer', 'factor_regression', 'tail_risk'],
     howToRead: [
       'Factor beta bars show portfolio excess-return sensitivity and variance contribution alongside statistical significance (* / ** / ***).',
       'Weighted overlap measures the sum of min(w_A, w_B) across shared holdings; >= 60% flags redundant fund pairs.',
@@ -855,6 +900,12 @@ const Map<String, StudioGuideContent> kStudioGuides = {
     title: 'Dynamic Retirement Withdrawals',
     summary:
         'Compares Fixed Real, Guyton-Klinger guardrails, Variable Percentage Withdrawal (VPW), and CAPE-based spending rules across identical fat-tailed return paths with Gompertz-Makeham mortality-weighted survival.',
+    quickSteps: [
+      'Set portfolio balance, initial spending, retirement age, and return model.',
+      'Compare survival probabilities vs. spending volatility across all 4 strategies.',
+      'Pair with Social Security or TIPS Ladder to lock in a spending floor.',
+    ],
+    nextToolIds: ['social_security', 'tips_ladder', 'monte_carlo'],
     howToRead: [
       'Compare mortality-weighted survival alongside fixed-horizon survival to reflect actual longevity probabilities.',
       'Weigh higher survival rates against spending volatility and worst-5% annual spending.',
@@ -902,6 +953,12 @@ const Map<String, StudioGuideContent> kStudioGuides = {
     title: 'Tail Risk & Copula Diagnostics',
     summary:
         'Compares Gaussian, Cornish-Fisher, historical, IID bootstrap, and circular block bootstrap VaR/CVaR alongside Gaussian vs. Student-t copula joint crash co-exceedance.',
+    quickSteps: [
+      'Select 2+ tickers and choose confidence level (95% or 99%).',
+      'Compare Gaussian vs. Cornish-Fisher vs. bootstrap VaR/CVaR and copula stress.',
+      'Run Regime Switching or adjust weights in Optimizer if tails cluster.',
+    ],
+    nextToolIds: ['regime_switching', 'portfolio_optimizer', 'factor_xray'],
     howToRead: [
       'Watch for Cornish-Fisher non-monotonicity warnings when skewness or excess kurtosis is extreme; prefer historical or bootstrap CVaR.',
       'Compare IID vs. block bootstrap cumulative tails to detect volatility clustering.',
@@ -1060,6 +1117,12 @@ const Map<String, StudioGuideContent> kStudioGuides = {
     title: 'Tax-Loss Harvesting & Wash-Sale Tracker',
     summary:
         'Scans taxable lots for harvestable unrealized losses, enforces ±30-day wash-sale checks across accounts and substantially-identical ETF groups, and ranks substitute ETFs net of trading friction.',
+    quickSteps: [
+      'Add or import taxable lots plus any recent buys across taxable/IRA accounts.',
+      'Review flagged ±30-day wash-sale conflicts and ranked substitute ETFs.',
+      'Confirm net tax alpha exceeds friction, then export or review tax location.',
+    ],
+    nextToolIds: ['tax_location', 'trading_friction', 'balance_sheet'],
     howToRead: [
       'Resolve any flagged wash-sale rows (including DRIP/IRA buys within ±30 calendar days) before placing trades.',
       'Focus on Net Tax Alpha = Gross Tax Savings − Round-Trip Spread/Slippage Friction.',
@@ -1084,6 +1147,12 @@ const Map<String, StudioGuideContent> kStudioGuides = {
     title: 'Visual Pipeline Canvas',
     summary:
         'Visual DAG editor over the pure-Dart pipeline_runner recipe schema (schemaVersion: 1). Chain calculation engines and utility audits using \$ref bindings, deterministic seeds, asOfDate cutoffs, and combined RunMemoExporter Markdown.',
+    quickSteps: [
+      'Pick a starter template or paste a JSON recipe from your external AI.',
+      'Inspect node inputs, \$ref bindings, and dependency edges.',
+      'Click Run Pipeline and copy the combined Markdown memo or replay token.',
+    ],
+    nextToolIds: ['portfolio_backtest', 'factor_xray', 'monte_carlo'],
     howToRead: [
       'Solid accent arrows represent \$ref output-to-input data bindings; dashed arrows represent dependsOn ordering links.',
       'Click any node to edit dependencies, \$ref bindings, or raw inputs JSON; drag nodes to organize the layout.',

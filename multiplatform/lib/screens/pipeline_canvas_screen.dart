@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/pipeline_dag_engine.dart';
 import '../models/tool_io_envelope.dart';
+import '../services/market_db_loader_stub.dart'
+    if (dart.library.io) '../services/market_db_loader_io.dart'
+    as market_db;
 import '../services/pipeline_execution_service.dart';
 import '../services/pipeline_recipe_store.dart';
 import '../theme/app_theme.dart';
@@ -62,7 +65,10 @@ class _PipelineCanvasScreenState extends State<PipelineCanvasScreen> {
   @override
   void initState() {
     super.initState();
-    _executor = widget.executionService ?? PipelineExecutionService();
+    _executor = widget.executionService ??
+        PipelineExecutionService(
+          externalFundResolver: market_db.loadMarketDbTicker,
+        );
     final initial = _store.recipes.first;
     _loadSavedIntoEditor(initial, notify: false);
     _store.ensureLoaded().then((_) {

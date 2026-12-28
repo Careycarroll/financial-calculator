@@ -10,10 +10,12 @@ import 'features/investment_db/data/auto_import_service.dart';
 import 'models/tool_io_envelope.dart';
 import 'screens/home_studios_screen.dart';
 import 'services/ai_provider_config.dart';
+import 'services/ai_usage_tracker.dart';
 import 'services/balance_sheet_store.dart';
 import 'services/deep_link_bridge.dart';
 import 'services/diagnostics_log.dart';
 import 'services/display_settings.dart';
+import 'services/guided_help_service.dart';
 import 'services/hypothesis_store.dart';
 import 'services/mcp_inbox_service.dart';
 import 'services/numeric_watchdog.dart';
@@ -26,6 +28,7 @@ import 'services/workspace_context.dart';
 import 'theme/app_theme.dart';
 import 'widgets/ai_chat_dialog.dart';
 import 'widgets/command_palette_dialog.dart';
+import 'widgets/objective_brief_dialog.dart';
 import 'widgets/scenario_compiler_dialog.dart';
 import 'widgets/settings_dialog.dart';
 import 'widgets/studio_guide_dialog.dart';
@@ -38,9 +41,24 @@ void main() {
   // Route unhandled Flutter framework errors into in-app DiagnosticsLog.
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
+    String message = details.exceptionAsString();
+    try {
+      final info = details.informationCollector?.call();
+      if (info != null) {
+        for (final node in info) {
+          final desc = node.toString();
+          if (desc.contains('relevant error-causing widget')) {
+            message = '$message\n  $desc';
+            break;
+          }
+        }
+      }
+    } catch (_) {
+      // Keep base exception string if diagnostics collection fails.
+    }
     DiagnosticsLog.instance.log(
       'FLUTTER',
-      details.exceptionAsString(),
+      message,
       tag: DiagnosticTag.error,
       isError: true,
     );
@@ -146,6 +164,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final GlobalKey _studioActionsKey = GlobalKey();
   bool _paletteOpen = false;
   bool _settingsOpen = false;
+  bool _aiDrawerOpen = false;
+  bool _aiDrawerMounted = false;
+  String? _aiInitialPrompt;
   ToolIoEnvelope? _pendingDeepLinkEnvelope;
   String? _deepLinkError;
 
@@ -164,6 +185,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     TaxLotsStore.instance.ensureLoaded();
     PipelineRecipeStore.instance.ensureLoaded();
     AiProviderConfig.instance.ensureLoaded();
+    AiUsageTracker.instance.ensureLoaded();
+    GuidedHelpService.instance.ensureLoaded();
     AutoImportService.instance.loadAndMaybeRun();
     McpInboxService.instance.drainIfPresent();
     WorkspaceContext.instance.addListener(_onWorkspaceNav);
@@ -293,6 +316,42 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     StudioScaffold.activeToggleSidebar.value?.call();
   }
 
+  void _toggleAiDrawer({String? initialPrompt}) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width < 960) {
+      showAiChatDialog(
+        context,
+        initialPrompt: initialPrompt,
+        onOpenStudio: _openToolById,
+      );
+      return;
+    }
+    final trimmed = initialPrompt?.trim();
+    setState(() {
+      if (trimmed != null && trimmed.isNotEmpty) {
+        _aiInitialPrompt = trimmed;
+        _aiDrawerMounted = true;
+        _aiDrawerOpen = true;
+      } else {
+        _aiDrawerOpen = !_aiDrawerOpen;
+        if (_aiDrawerOpen) _aiDrawerMounted = true;
+      }
+    });
+  }
+
+  void _routeFromObjectiveBrief(
+    String studioToolId, {
+    ToolIoEnvelope? envelope,
+  }) {
+    _openToolById(studioToolId);
+    if (envelope != null) {
+      setState(() {
+        _pendingDeepLinkEnvelope = envelope;
+        _deepLinkError = null;
+      });
+    }
+  }
+
   List<CommandPaletteAction> _paletteActions(BuildContext context) => [
         CommandPaletteAction(
           id: 'open-settings',
@@ -301,6 +360,27 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           icon: Icons.settings_outlined,
           shortcut: 'Cmd/Ctrl+,',
           onExecute: () => _showDisplaySettingsDialog(context),
+        ),
+        CommandPaletteAction(
+          id: 'objective-brief',
+          label: 'Investing Objective & External AI Brief',
+          subtitle: 'Generate a privacy-gated Master Prompt or paste AI JSON back',
+          icon: Icons.assignment_outlined,
+          onExecute: () => showObjectiveBriefDialog(
+            context,
+            onRouteToStudio: _routeFromObjectiveBrief,
+          ),
+        ),
+        CommandPaletteAction(
+          id: 'paste-ai-plan',
+          label: 'Paste AI Plan / JSON',
+          subtitle: 'Inspect & route an external AI envelope or pipeline recipe',
+          icon: Icons.paste_outlined,
+          onExecute: () => showObjectiveBriefDialog(
+            context,
+            onRouteToStudio: _routeFromObjectiveBrief,
+            initialTab: 1,
+          ),
         ),
         CommandPaletteAction(
           id: 'open-backup',
@@ -322,12 +402,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         CommandPaletteAction(
           id: 'ask-ai-assistant',
           label: 'Ask AI Assistant (BYOK)',
-          subtitle: 'Chat with Gemini, OpenAI, Claude, or local Ollama',
-          icon: Icons.chat_bubble_outline,
-          onExecute: () => showAiChatDialog(
-            context,
-            onOpenStudio: _openToolById,
-          ),
+          subtitle: 'Toggle AI side drawer (Gemini, OpenAI, Claude, or Ollama)',
+          icon: Icons.auto_awesome,
+          shortcut: 'Cmd/Ctrl+J',
+          onExecute: _toggleAiDrawer,
         ),
         CommandPaletteAction(
           id: 'import-tickers',
@@ -419,6 +497,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 ),
                 onSelected: _toggleActiveSidebar,
               ),
+              PlatformMenuItem(
+                label: 'Toggle AI Assistant',
+                shortcut: const SingleActivator(
+                  LogicalKeyboardKey.keyJ,
+                  meta: true,
+                ),
+                onSelected: _toggleAiDrawer,
+              ),
             ],
           ),
         ],
@@ -485,7 +571,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= 760;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWide = screenWidth >= 760;
+    final canDockAiDrawer = screenWidth >= 960;
+    final aiDrawerWidth = screenWidth >= 1440 ? 400.0 : 360.0;
     final domainIdx = studioDomains.indexWhere(
       (d) => d.domain == _selectedDomain,
     );
@@ -514,61 +603,99 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       child: Align(
                         alignment: Alignment.bottomCenter,
                         child: Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Command Palette (Cmd/Ctrl+K)',
-                                onPressed: () => _openCommandPalette(context),
-                                icon: Icon(
-                                  Icons.search,
-                                  size: 19,
-                                  color: AppColors.textSecondary,
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Ask AI Assistant (Cmd/Ctrl+J)',
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.all(6),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 34,
+                                    minHeight: 34,
+                                  ),
+                                  onPressed: _toggleAiDrawer,
+                                  icon: Icon(
+                                    Icons.auto_awesome,
+                                    size: 19,
+                                    color: _aiDrawerOpen
+                                        ? AppColors.accent
+                                        : AppColors.textSecondary,
+                                  ),
                                 ),
-                              ),
-                              IconButton(
-                                tooltip: _railMode == 2
-                                    ? 'Switch to icons only'
-                                    : 'Hide navigation rail',
-                                onPressed: () => setState(
-                                  () => _railMode = _railMode == 2 ? 1 : 0,
+                                IconButton(
+                                  tooltip: 'Command Palette (Cmd/Ctrl+K)',
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.all(6),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 34,
+                                    minHeight: 34,
+                                  ),
+                                  onPressed: () => _openCommandPalette(context),
+                                  icon: Icon(
+                                    Icons.search,
+                                    size: 19,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
-                                icon: Icon(
-                                  _railMode == 2
-                                      ? Icons.keyboard_double_arrow_left
-                                      : Icons.visibility_off_outlined,
-                                  size: 18,
-                                  color: AppColors.textSecondary,
+                                IconButton(
+                                  tooltip: _railMode == 2
+                                      ? 'Switch to icons only'
+                                      : 'Hide navigation rail',
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.all(6),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 34,
+                                    minHeight: 34,
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _railMode = _railMode == 2 ? 1 : 0,
+                                  ),
+                                  icon: Icon(
+                                    _railMode == 2
+                                        ? Icons.keyboard_double_arrow_left
+                                        : Icons.visibility_off_outlined,
+                                    size: 18,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
-                              ),
-                              ListenableBuilder(
-                                listenable: Listenable.merge([
-                                  DisplaySettings.instance,
-                                  DiagnosticsLog.instance,
-                                ]),
-                                builder: (context, _) {
-                                  final hasErr = kDebugMode &&
-                                      DiagnosticsLog.instance.hasErrors;
-                                  return IconButton(
-                                    tooltip: 'Settings & Color Pattern Builder',
-                                    onPressed: () =>
-                                        _showDisplaySettingsDialog(context),
-                                    icon: Badge(
-                                      isLabelVisible: hasErr,
-                                      backgroundColor: AppColors.negative,
-                                      child: Icon(
-                                        Icons.settings_outlined,
-                                        size: 20,
-                                        color: hasErr
-                                            ? AppColors.negative
-                                            : AppColors.textSecondary,
+                                ListenableBuilder(
+                                  listenable: Listenable.merge([
+                                    DisplaySettings.instance,
+                                    DiagnosticsLog.instance,
+                                  ]),
+                                  builder: (context, _) {
+                                    final hasErr = kDebugMode &&
+                                        DiagnosticsLog.instance.hasErrors;
+                                    return IconButton(
+                                      tooltip:
+                                          'Settings & Color Pattern Builder',
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.all(6),
+                                      constraints: const BoxConstraints(
+                                        minWidth: 34,
+                                        minHeight: 34,
                                       ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
+                                      onPressed: () =>
+                                          _showDisplaySettingsDialog(context),
+                                      icon: Badge(
+                                        isLabelVisible: hasErr,
+                                        backgroundColor: AppColors.negative,
+                                        child: Icon(
+                                          Icons.settings_outlined,
+                                          size: 20,
+                                          color: hasErr
+                                              ? AppColors.negative
+                                              : AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -592,6 +719,31 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   VerticalDivider(width: 1, color: AppColors.border),
                 ],
                 Expanded(child: _buildDomainContent(context)),
+                if (canDockAiDrawer && _aiDrawerMounted)
+                  Visibility(
+                    visible: _aiDrawerOpen,
+                    maintainState: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        VerticalDivider(width: 1, color: AppColors.border),
+                        SizedBox(
+                          width: aiDrawerWidth,
+                          child: Material(
+                            color: AppColors.surface,
+                            child: AiChatPanel(
+                              compact: true,
+                              showHeader: true,
+                              initialPrompt: _aiInitialPrompt,
+                              onClose: () =>
+                                  setState(() => _aiDrawerOpen = false),
+                              onOpenStudio: _openToolById,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             )
           : SafeArea(child: _buildDomainContent(context)),
@@ -638,6 +790,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             _toggleActiveSidebar,
         const SingleActivator(LogicalKeyboardKey.backslash, control: true):
             _toggleActiveSidebar,
+        const SingleActivator(LogicalKeyboardKey.keyJ, meta: true):
+            _toggleAiDrawer,
+        const SingleActivator(LogicalKeyboardKey.keyJ, control: true):
+            _toggleAiDrawer,
       },
       child: Focus(autofocus: true, child: scaffold),
     );
@@ -668,6 +824,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               tools: _allTools,
               onOpenTool: _openTool,
               onStartWorkflow: _startWorkflow,
+              onOpenAiKeysSettings: () => _showDisplaySettingsDialog(
+                context,
+                initialCategory: SettingsCategory.aiKeys,
+              ),
+              onOpenObjectiveBrief: () => showObjectiveBriefDialog(
+                context,
+                onRouteToStudio: _routeFromObjectiveBrief,
+              ),
             )
           : domainTools
                 .firstWhere(
@@ -712,6 +876,33 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              ValueListenableBuilder<VoidCallback?>(
+                valueListenable: StudioScaffold.activeToggleInfo,
+                builder: (_, toggleInfo, _) => toggleInfo == null
+                    ? const SizedBox.shrink()
+                    : ValueListenableBuilder<bool>(
+                        valueListenable: StudioScaffold.activeInfoExpanded,
+                        builder: (_, expanded, _) => IconButton(
+                          tooltip: expanded
+                              ? 'Hide studio info strip'
+                              : 'Show studio info strip',
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 28,
+                            minHeight: 28,
+                          ),
+                          icon: Icon(
+                            expanded ? Icons.info : Icons.info_outline,
+                            size: 18,
+                            color: expanded
+                                ? AppColors.accent
+                                : AppColors.textSecondary,
+                          ),
+                          onPressed: toggleInfo,
+                        ),
+                      ),
+              ),
               ValueListenableBuilder(
                 valueListenable: StudioScaffold.activeGuide,
                 builder: (_, guide, _) => guide == null
@@ -967,93 +1158,158 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   void _showDiagnosticsDialog(BuildContext context) {
+    bool copied = false;
+    Timer? resetTimer;
     showDialog<void>(
       context: context,
-      builder: (_) => ListenableBuilder(
-        listenable: DiagnosticsLog.instance,
-        builder: (ctx, _) {
-          final entries = DiagnosticsLog.instance.entries;
-          return AlertDialog(
-            backgroundColor: AppColors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: AppColors.border, width: 1.5),
-            ),
-            title: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Debug Log (${entries.length}) · ${kIsWeb ? 'Web' : 'Desktop'}',
-                ),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    TextButton(
-                      onPressed: () {
-                        final text = entries
-                            .map(
-                              (e) =>
-                                  '[${e.timestamp.toIso8601String()}] [${e.source}] ${e.message}',
-                            )
-                            .join('\n');
-                        Clipboard.setData(ClipboardData(text: text));
-                      },
-                      child: const Text('Copy'),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setDialogState) => ListenableBuilder(
+          listenable: DiagnosticsLog.instance,
+          builder: (ctx, _) {
+            final entries = DiagnosticsLog.instance.entries;
+            return AlertDialog(
+              backgroundColor: AppColors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: AppColors.border, width: 1.5),
+              ),
+              title: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Debug Log (${entries.length}) · ${kIsWeb ? 'Web' : 'Desktop'}',
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    TextButton(
-                      onPressed: DiagnosticsLog.instance.clear,
-                      child: const Text('Clear'),
-                    ),
-                  ],
+                  ),
+                  const SizedBox(width: 8),
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      TextButton.icon(
+                        onPressed: entries.isEmpty
+                            ? null
+                            : () async {
+                                final text = entries
+                                    .map(
+                                      (e) =>
+                                          '[${e.timestamp.toIso8601String()}] [${e.source}] ${e.message}',
+                                    )
+                                    .join('\n');
+                                await Clipboard.setData(
+                                  ClipboardData(text: text),
+                                );
+                                if (!ctx.mounted) return;
+                                setDialogState(() => copied = true);
+                                resetTimer?.cancel();
+                                resetTimer = Timer(
+                                  const Duration(seconds: 2),
+                                  () {
+                                    if (ctx.mounted) {
+                                      setDialogState(() => copied = false);
+                                    }
+                                  },
+                                );
+                              },
+                        icon: Icon(
+                          copied ? Icons.check : Icons.copy,
+                          size: 15,
+                        ),
+                        label: Text(copied ? 'Copied' : 'Copy'),
+                      ),
+                      TextButton(
+                        onPressed: entries.isEmpty
+                            ? null
+                            : DiagnosticsLog.instance.clear,
+                        child: const Text('Clear'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 560,
+                height: 320,
+                child: entries.isEmpty
+                    ? Center(
+                        child: Text(
+                          'No diagnostic events recorded yet.',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                      )
+                    : SelectionArea(
+                        child: ListView.builder(
+                          itemCount: entries.length,
+                          itemBuilder: (_, i) {
+                            final e = entries[i];
+                            final line = '[${e.source}] ${e.message}';
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      line,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: e.isError
+                                            ? AppColors.negative
+                                            : AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Copy entry',
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 24,
+                                      minHeight: 24,
+                                    ),
+                                    icon: Icon(
+                                      Icons.copy,
+                                      size: 13,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                    onPressed: () => Clipboard.setData(
+                                      ClipboardData(
+                                        text:
+                                            '[${e.timestamp.toIso8601String()}] $line',
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Close'),
                 ),
               ],
-            ),
-            content: SizedBox(
-              width: 560,
-              height: 320,
-              child: entries.isEmpty
-                  ? Center(
-                      child: Text(
-                        'No diagnostic events recorded yet.',
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: entries.length,
-                      itemBuilder: (_, i) {
-                        final e = entries[i];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text(
-                            '[${e.source}] ${e.message}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: e.isError
-                                  ? AppColors.negative
-                                  : AppColors.textSecondary,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Close'),
-              ),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
-    ).whenComplete(() => _settingsOpen = false);
+    ).whenComplete(() {
+      resetTimer?.cancel();
+      _settingsOpen = false;
+    });
   }
 
-  void _showDisplaySettingsDialog(BuildContext context) {
+  void _showDisplaySettingsDialog(
+    BuildContext context, {
+    SettingsCategory initialCategory = SettingsCategory.appearance,
+  }) {
     if (_settingsOpen) return;
     _settingsOpen = true;
     showAppSettingsDialog(
       context,
+      initialCategory: initialCategory,
       onOpenToolId: _openToolById,
       onOpenDiagnostics: () => _showDiagnosticsDialog(context),
     ).whenComplete(() => _settingsOpen = false);

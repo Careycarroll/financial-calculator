@@ -7,9 +7,12 @@ import '../features/investment_db/data/auto_import_service.dart';
 import '../services/ai_chat_service.dart';
 import '../services/diagnostics_log.dart';
 import '../services/display_settings.dart';
+import '../services/guided_help_service.dart';
 import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import 'ai_settings_dialog.dart';
+import 'cli_setup_panel.dart';
+import 'fred_key_panel.dart';
 import 'workspace_assumptions_bar.dart';
 import 'workspace_backup_dialog.dart';
 
@@ -123,6 +126,7 @@ class _AppSettingsDialogState extends State<AppSettingsDialog> {
         ds,
         DiagnosticsLog.instance,
         AutoImportService.instance,
+        GuidedHelpService.instance,
         WorkspaceContext.instance,
       ]),
       builder: (context, _) {
@@ -672,6 +676,20 @@ class _AppSettingsDialogState extends State<AppSettingsDialog> {
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 title: const Text(
+                  'Show Getting Started Card on Home',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Checklist for API keys, Market DB sync, portfolio, objective brief, and pinned runs.',
+                  style: TextStyle(fontSize: 11),
+                ),
+                value: !GuidedHelpService.instance.dismissed,
+                onChanged: (v) => GuidedHelpService.instance.setDismissed(!v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
                   'Show Alerts Digest on Home',
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
@@ -710,15 +728,32 @@ class _AppSettingsDialogState extends State<AppSettingsDialog> {
         _sectionCard(
           title: 'FRED Market Data API Key',
           subtitle:
-              'Managed inside Market DB Setup and stored strictly in OS Keychain / Keystore (no .env fallback).',
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.storage_outlined, size: 16),
-            label: const Text('Open Market DB Setup'),
-            onPressed: () {
-              Navigator.of(context).pop();
-              widget.onOpenToolId('market-db-setup');
-            },
+              'Stored strictly in OS Keychain / Keystore (no .env fallback). Shared with Market DB Setup.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const FredKeyPanel(),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.storage_outlined, size: 15),
+                label: const Text('Open Market DB Setup'),
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  widget.onOpenToolId('market-db-setup');
+                },
+              ),
+            ],
           ),
+        ),
+        _sectionCard(
+          title: 'Headless CLI & MCP',
+          subtitle:
+              'Run all 29 deterministic engines or attach a local MCP server without needing Flutter or a repo clone.',
+          child: const CliSetupPanel(),
         ),
       ],
     );

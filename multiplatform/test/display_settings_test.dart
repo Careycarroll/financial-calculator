@@ -41,8 +41,10 @@ void main() {
     await tester.tap(settingsBtn);
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Display & Readability'), findsOneWidget);
-    await tester.tap(find.text('Night Comfort (125%)'));
+    expect(find.text('Settings'), findsOneWidget);
+    final nightComfort = find.text('Night Comfort (125%)');
+    await tester.ensureVisible(nightComfort);
+    await tester.tap(nightComfort);
     await tester.pump(const Duration(milliseconds: 100));
 
     await tester.tap(find.text('Done'));

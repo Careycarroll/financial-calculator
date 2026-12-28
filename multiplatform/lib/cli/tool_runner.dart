@@ -147,25 +147,59 @@ class HeadlessToolRunner {
   }
 
   /// Resolves and parses the bundled `factor_data.json` dataset.
+  /// Builds ordered candidate paths for `assets/data/factor_data.json`,
+  /// including executable-relative locations for bundled desktop CLI installs.
+  static List<String> datasetCandidatePaths({
+    String? factorDataPath,
+    String? currentDir,
+    String? resolvedExecutable,
+    Uri? scriptUri,
+  }) {
+    final cwd = currentDir ?? Directory.current.path;
+    final candidates = <String>[
+      if (factorDataPath != null && factorDataPath.isNotEmpty) factorDataPath,
+      p.join(cwd, 'assets', 'data', 'factor_data.json'),
+      p.join(cwd, 'multiplatform', 'assets', 'data', 'factor_data.json'),
+    ];
+    if (resolvedExecutable != null && resolvedExecutable.isNotEmpty) {
+      final exeDir = p.dirname(resolvedExecutable);
+      candidates.add(
+        p.normalize(p.join(exeDir, '..', 'assets', 'data', 'factor_data.json')),
+      );
+      candidates.add(
+        p.normalize(p.join(exeDir, 'assets', 'data', 'factor_data.json')),
+      );
+    }
+    if (scriptUri != null) {
+      try {
+        final scriptDir = File.fromUri(scriptUri).parent.path;
+        candidates.add(
+          p.normalize(
+            p.join(scriptDir, '..', 'assets', 'data', 'factor_data.json'),
+          ),
+        );
+      } catch (_) {}
+    }
+    return candidates;
+  }
+
   Future<FactorDataset> loadDataset() async {
     if (_dataset != null) return _dataset!;
-    final candidates = <String>[
-      if (config.factorDataPath != null) config.factorDataPath!,
-      p.join(Directory.current.path, 'assets', 'data', 'factor_data.json'),
-      p.join(
-        Directory.current.path,
-        'multiplatform',
-        'assets',
-        'data',
-        'factor_data.json',
-      ),
-    ];
+    String? resolvedExe;
     try {
-      final scriptDir = File.fromUri(Platform.script).parent.path;
-      candidates.add(
-        p.normalize(p.join(scriptDir, '..', 'assets', 'data', 'factor_data.json')),
-      );
+      resolvedExe = Platform.resolvedExecutable;
     } catch (_) {}
+    Uri? scriptUri;
+    try {
+      scriptUri = Platform.script;
+    } catch (_) {}
+
+    final candidates = datasetCandidatePaths(
+      factorDataPath: config.factorDataPath,
+      currentDir: Directory.current.path,
+      resolvedExecutable: resolvedExe,
+      scriptUri: scriptUri,
+    );
 
     for (final path in candidates) {
       final file = File(path);

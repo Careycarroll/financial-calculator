@@ -24,3 +24,23 @@ Future<HypothesisMacroContext?> loadMarketDbMacroSnapshot(
   String asOfDate,
 ) async =>
     null;
+
+Future<Map<String, dynamic>?> loadMarketDbSeriesProvenance(
+  String symbol,
+) async =>
+    null;
+
+Future<Map<String, dynamic>> loadMarketDbFredSeries({
+  String? seriesId,
+  String? asOfDate,
+  int limit = 120,
+}) async =>
+    {'available': false, 'series': const [], 'observations': const []};
+
+Future<List<Map<String, dynamic>>> loadMarketDbEvents(
+  String symbol, {
+  String? startDate,
+  String? endDate,
+  bool includeMacro = true,
+}) async =>
+    const [];

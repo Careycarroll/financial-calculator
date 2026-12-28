@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../models/formula_trace.dart';
 import '../models/studio_guide_registry.dart';
 import '../models/tool_io_envelope.dart';
+import '../navigation/deep_link.dart';
 import '../services/perf_timer.dart';
+import '../services/workspace_context.dart';
 import '../theme/app_theme.dart';
 import 'formula_inspector_dialog.dart';
 import 'portfolio_saver_dialog.dart';
@@ -37,14 +39,22 @@ class StudioScaffold extends StatefulWidget {
       activeJsonIo =
       ValueNotifier<({String toolId, void Function(ToolIoEnvelope) onImport})?>(null);
 
-  /// Clears top-bar studio chrome (`⋮` actions trigger and `?` guide button).
-  /// Called on navigation switches so cached `IndexedStack` studios never leave
-  /// stale controls behind on non-[StudioScaffold] views (#304).
+  /// Toggle callback and expanded state for the inline `ⓘ` studio info strip.
+  static final ValueNotifier<VoidCallback?> activeToggleInfo =
+      ValueNotifier<VoidCallback?>(null);
+  static final ValueNotifier<bool> activeInfoExpanded =
+      ValueNotifier<bool>(false);
+
+  /// Clears top-bar studio chrome (`⋮` actions trigger, `ⓘ` info toggle, and
+  /// `?` guide button). Called on navigation switches so cached `IndexedStack`
+  /// studios never leave stale controls behind on non-[StudioScaffold] views.
   static void clearActiveChrome() {
     activeActionsTrigger.value = null;
     activeGuide.value = null;
     activeToggleSidebar.value = null;
     activeJsonIo.value = null;
+    activeToggleInfo.value = null;
+    activeInfoExpanded.value = false;
   }
 
   final String title;
@@ -80,9 +90,11 @@ class StudioScaffold extends StatefulWidget {
 
 class _StudioScaffoldState extends State<StudioScaffold> {
   bool _showSidebar = true;
+  bool _showInfoPanel = false;
   void Function(BuildContext)? _registeredTrigger;
   StudioGuideContent? _registeredGuide;
   VoidCallback? _registeredToggleSidebar;
+  VoidCallback? _registeredToggleInfo;
   ({String toolId, void Function(ToolIoEnvelope) onImport})? _registeredJsonIo;
 
   @override
@@ -90,8 +102,13 @@ class _StudioScaffoldState extends State<StudioScaffold> {
     final trigger = _registeredTrigger;
     final guide = _registeredGuide;
     final toggle = _registeredToggleSidebar;
+    final toggleInfo = _registeredToggleInfo;
     final jsonIo = _registeredJsonIo;
-    if (trigger != null || guide != null || toggle != null || jsonIo != null) {
+    if (trigger != null ||
+        guide != null ||
+        toggle != null ||
+        toggleInfo != null ||
+        jsonIo != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (trigger != null &&
             StudioScaffold.activeActionsTrigger.value == trigger) {
@@ -103,6 +120,11 @@ class _StudioScaffoldState extends State<StudioScaffold> {
         if (toggle != null &&
             StudioScaffold.activeToggleSidebar.value == toggle) {
           StudioScaffold.activeToggleSidebar.value = null;
+        }
+        if (toggleInfo != null &&
+            StudioScaffold.activeToggleInfo.value == toggleInfo) {
+          StudioScaffold.activeToggleInfo.value = null;
+          StudioScaffold.activeInfoExpanded.value = false;
         }
         if (jsonIo != null && StudioScaffold.activeJsonIo.value == jsonIo) {
           StudioScaffold.activeJsonIo.value = null;
@@ -253,79 +275,122 @@ class _StudioScaffoldState extends State<StudioScaffold> {
           )
         : null;
 
+    final VoidCallback? toggleInfoFn = guide == null && widget.subtitle.isEmpty
+        ? null
+        : () {
+            if (!mounted) return;
+            final next = !_showInfoPanel;
+            setState(() => _showInfoPanel = next);
+            StudioScaffold.activeInfoExpanded.value = next;
+          };
+
     final isActive = TickerMode.valuesOf(context).enabled;
     if (isActive) {
       _registeredTrigger = triggerFn;
       _registeredGuide = guide;
       _registeredToggleSidebar = toggleFn;
+      _registeredToggleInfo = toggleInfoFn;
       _registeredJsonIo = jsonIoHandle;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && TickerMode.valuesOf(context).enabled) {
           StudioScaffold.activeActionsTrigger.value = triggerFn;
           StudioScaffold.activeGuide.value = guide;
           StudioScaffold.activeToggleSidebar.value = toggleFn;
+          StudioScaffold.activeToggleInfo.value = toggleInfoFn;
+          StudioScaffold.activeInfoExpanded.value = _showInfoPanel;
           StudioScaffold.activeJsonIo.value = jsonIoHandle;
         }
       });
     }
 
+    final infoStrip = _showInfoPanel
+        ? _StudioInfoStrip(
+            title: widget.title,
+            summary: guide?.summary ?? widget.subtitle,
+            steps: guide?.effectiveQuickSteps ?? const [],
+            nextToolIds: guide?.nextToolIds ?? const [],
+            onLoadExample: (jsonIoHandle != null &&
+                    kToolExampleInputs[jsonIoHandle.toolId] != null)
+                ? () => jsonIoHandle.onImport(
+                      ToolIoEnvelope.now(
+                        tool: jsonIoHandle.toolId,
+                        inputs: Map<String, dynamic>.from(
+                          kToolExampleInputs[jsonIoHandle.toolId]!,
+                        ),
+                      ),
+                    )
+                : null,
+            onClose: () {
+              setState(() => _showInfoPanel = false);
+              StudioScaffold.activeInfoExpanded.value = false;
+            },
+          )
+        : null;
+
     final isCollapsed = widget.sidebar != null && !_showSidebar;
     final bodyContent = SizedBox(
       width: double.infinity,
-      child: widget.sidebar == null
-          ? _buildSectionsColumn()
-          : !_showSidebar
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _EdgeCollapseHandle(
-                      isCollapsed: true,
-                      onTap: () => setState(() => _showSidebar = true),
-                    ),
-                    Expanded(child: _buildSectionsColumn()),
-                  ],
-                )
-              : LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isWide = constraints.maxWidth >= 1040;
-                    final content = isWide
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SizedBox(
-                                width: 270,
-                                child: _buildSidebarWithHideControl(),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(child: _buildSectionsColumn()),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildSidebarWithHideControl(),
-                              const SizedBox(height: 6),
-                              _buildSectionsColumn(),
-                            ],
-                          );
-                    return Stack(
-                      clipBehavior: Clip.none,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ?infoStrip,
+          widget.sidebar == null
+              ? _buildSectionsColumn()
+              : !_showSidebar
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        content,
-                        Positioned(
-                          top: 0,
-                          bottom: 0,
-                          left: isWide ? 244 : null,
-                          right: isWide ? null : 2,
-                          child: _EdgeCollapseHandle(
-                            isCollapsed: false,
-                            onTap: () => setState(() => _showSidebar = false),
-                          ),
+                        _EdgeCollapseHandle(
+                          isCollapsed: true,
+                          onTap: () => setState(() => _showSidebar = true),
                         ),
+                        Expanded(child: _buildSectionsColumn()),
                       ],
-                    );
-                  },
-                ),
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide = constraints.maxWidth >= 1040;
+                        final content = isWide
+                            ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    width: 270,
+                                    child: _buildSidebarWithHideControl(),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: _buildSectionsColumn()),
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildSidebarWithHideControl(),
+                                  const SizedBox(height: 6),
+                                  _buildSectionsColumn(),
+                                ],
+                              );
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            content,
+                            Positioned(
+                              top: 0,
+                              bottom: 0,
+                              left: isWide ? 244 : null,
+                              right: isWide ? null : 2,
+                              child: _EdgeCollapseHandle(
+                                isCollapsed: false,
+                                onTap: () =>
+                                    setState(() => _showSidebar = false),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+        ],
+      ),
     );
 
     final horizontalLeft = isCollapsed ? 0.0 : 8.0;
@@ -1415,6 +1480,123 @@ class _EditableMetricValueState extends State<_EditableMetricValue> {
 
 /// Edge hover zone that reveals a compact chevron pill to collapse or expand
 /// the studio control panel without permanently consuming layout space.
+class _StudioInfoStrip extends StatelessWidget {
+  final String title;
+  final String summary;
+  final List<String> steps;
+  final List<String> nextToolIds;
+  final VoidCallback? onLoadExample;
+  final VoidCallback onClose;
+
+  const _StudioInfoStrip({
+    required this.title,
+    required this.summary,
+    required this.steps,
+    required this.nextToolIds,
+    required this.onLoadExample,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.info_outline, size: 16, color: AppColors.accent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Hide studio info',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                icon: const Icon(Icons.close, size: 15),
+                onPressed: onClose,
+              ),
+            ],
+          ),
+          if (summary.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              summary,
+              style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
+            ),
+          ],
+          if (steps.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            for (int i = 0; i < steps.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  '${i + 1}. ${steps[i]}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+          ],
+          if (onLoadExample != null || nextToolIds.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (onLoadExample != null)
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 28),
+                    ),
+                    onPressed: onLoadExample,
+                    icon: const Icon(Icons.play_lesson_outlined, size: 14),
+                    label: const Text(
+                      'Load Example',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                for (final id in nextToolIds)
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(
+                      'Next: ${id.replaceAll('_', ' ')}',
+                      style: const TextStyle(fontSize: 10.5),
+                    ),
+                    onPressed: () => WorkspaceContext.instance
+                        .requestOpenTool(studioToolIdForEnvelopeTool(id)),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _EdgeCollapseHandle extends StatefulWidget {
   final bool isCollapsed;
   final VoidCallback onTap;

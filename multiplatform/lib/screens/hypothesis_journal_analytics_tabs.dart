@@ -222,7 +222,7 @@ extension _HypothesisJournalAnalyticsTabsPart on _HypothesisJournalScreenState {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'Swap vs. Hold Trading Friction Check (#225)',
+              'Swap vs. Hold Trading Friction Check',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 12),

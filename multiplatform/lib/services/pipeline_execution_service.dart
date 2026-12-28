@@ -41,9 +41,19 @@ import 'factor_dataset_loader.dart';
 /// [PipelineDagEngine] and the 29 pure-Dart `*_json_adapter.dart` engines
 /// (#244). Contains zero `dart:io` or SQLite imports.
 class PipelineExecutionService {
-  PipelineExecutionService({this.datasetOverride});
+  PipelineExecutionService({
+    this.datasetOverride,
+    this.externalFundResolver,
+  });
 
   final FactorDataset? datasetOverride;
+
+  /// Optional external series lookup (e.g. `market_db.loadMarketDbTicker` on
+  /// desktop/mobile) so synced Market DB tickers work inside pipelines and
+  /// BYOK tool calls while keeping this service Web-safe.
+  final Future<FactorFund?> Function(String symbol, {String? asOfDate})?
+      externalFundResolver;
+
   FactorDataset? _cachedDataset;
 
   Future<FactorDataset> _getDataset() async {
@@ -231,7 +241,7 @@ class PipelineExecutionService {
     final requestedTickers = _extractTickers(inputs, ds);
     final resolved = <FactorFund>[];
     for (final t in requestedTickers) {
-      final f = _resolveFund(t, ds, inlineFunds, asOfYm);
+      final f = await _resolveFund(t, ds, inlineFunds, asOfYm);
       if (f != null) resolved.add(f);
     }
     if (resolved.isEmpty && (tool != 'synthetic_benchmark' || synthNeedsUniverse)) {
@@ -257,7 +267,8 @@ class PipelineExecutionService {
         );
       case 'portfolio_backtest':
         final benchSym = (inputs['benchmarkTicker'] as String?) ?? 'MKT';
-        final bench = _resolveFund(benchSym, ds, inlineFunds, asOfYm) ?? mkt;
+        final bench =
+            (await _resolveFund(benchSym, ds, inlineFunds, asOfYm)) ?? mkt;
         return runPortfolioBacktestFromEnvelope(
           ToolIoEnvelope.now(
             tool: tool,
@@ -292,7 +303,7 @@ class PipelineExecutionService {
         final benchSym = inputs['benchmarkTicker'] as String?;
         final bench = benchSym == null
             ? null
-            : _resolveFund(benchSym, ds, inlineFunds, asOfYm);
+            : await _resolveFund(benchSym, ds, inlineFunds, asOfYm);
         return runPortfolioOptimizerFromEnvelope(
           ToolIoEnvelope.now(
             tool: tool,
@@ -306,7 +317,8 @@ class PipelineExecutionService {
       case 'capm':
         final focus = resolved.first;
         final benchSym = (inputs['benchmarkTicker'] as String?) ?? 'MKT';
-        final bench = _resolveFund(benchSym, ds, inlineFunds, asOfYm) ?? mkt;
+        final bench =
+            (await _resolveFund(benchSym, ds, inlineFunds, asOfYm)) ?? mkt;
         final pairs = alignFundAndBenchmark(
           focus.returns,
           bench.returns,
@@ -385,10 +397,12 @@ class PipelineExecutionService {
       case 'tactical_allocation':
         final safeSym = inputs['safeHavenTicker'] as String?;
         final benchSym = inputs['benchmarkTicker'] as String?;
-        final safeHaven =
-            safeSym == null ? null : _resolveFund(safeSym, ds, inlineFunds, asOfYm);
-        final bench =
-            benchSym == null ? null : _resolveFund(benchSym, ds, inlineFunds, asOfYm);
+        final safeHaven = safeSym == null
+            ? null
+            : await _resolveFund(safeSym, ds, inlineFunds, asOfYm);
+        final bench = benchSym == null
+            ? null
+            : await _resolveFund(benchSym, ds, inlineFunds, asOfYm);
         return runTacticalAllocationFromEnvelope(
           ToolIoEnvelope.now(
             tool: tool,
@@ -408,7 +422,7 @@ class PipelineExecutionService {
         final benchSym = inputs['benchmarkTicker'] as String?;
         final bench = (benchSym == null
                 ? null
-                : _resolveFund(benchSym, ds, inlineFunds, asOfYm)) ??
+                : await _resolveFund(benchSym, ds, inlineFunds, asOfYm)) ??
             (resolved.length >= 2 ? resolved[1] : mkt);
         return runManagerPerformanceFromEnvelope(
           ToolIoEnvelope.now(
@@ -467,12 +481,12 @@ class PipelineExecutionService {
     }
   }
 
-  FactorFund? _resolveFund(
+  Future<FactorFund?> _resolveFund(
     String rawSymbol,
     FactorDataset ds,
     Map<String, FactorFund> inlineFunds,
     String? asOfYm,
-  ) {
+  ) async {
     final sym = rawSymbol.trim().toUpperCase();
     if (sym.isEmpty) return null;
     if (inlineFunds.containsKey(sym)) {
@@ -480,6 +494,12 @@ class PipelineExecutionService {
     }
     if (sym == 'MKT') {
       return trimFactorFundAsOf(_mktProxy(ds.factorSeries), asOfYm);
+    }
+    if (externalFundResolver != null) {
+      final external = await externalFundResolver!(sym, asOfDate: asOfYm);
+      if (external != null) {
+        return trimFactorFundAsOf(external, asOfYm);
+      }
     }
     for (final f in ds.preloadedFunds) {
       if (f.ticker.toUpperCase() == sym) {
